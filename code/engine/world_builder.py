@@ -23,12 +23,9 @@ Object definitions:
 """
 
 # import built in modules
-import math
 import random
 import copy
-import os
 import sqlite3
-import pkgutil
 import importlib
 
 # import custom packages
@@ -1452,44 +1449,6 @@ def load_world(world, map_objects, defending_faction):
 
 
 # ------------------------------------------------------------------------------
-def spawn_aligned_pile(
-    world, point_a, point_b, spawn_string, separation_distance, count, second_layer=True
-):
-    """spawn an aligned pile like a wood pile"""
-    # point_a - initial spawn point
-    # point_b - direction in which the pile grows to
-    # spawn_string - name of the object to spawn
-    # separation_distance - distance betwween objects
-
-    rotation = engine.math_2d.get_rotation(point_a, point_b)
-    heading = engine.math_2d.get_heading_from_rotation(rotation)
-
-    # bottom layer
-    current_coords = point_a
-    for x in range(count):
-        current_coords = engine.math_2d.moveAlongVector(
-            separation_distance, current_coords, heading, 1
-        )
-
-        x = spawn_object(world, current_coords, spawn_string, True)
-        x.rotation_angle = rotation
-        x.heading = copy.copy(heading)
-
-    if second_layer:
-        current_coords = engine.math_2d.moveAlongVector(
-            separation_distance / 3, point_a, heading, 1
-        )
-        for x in range(int(count / 2)):
-            current_coords = engine.math_2d.moveAlongVector(
-                separation_distance, current_coords, heading, 1
-            )
-
-            x = spawn_object(world, current_coords, spawn_string, True)
-            x.rotation_angle = rotation
-            x.heading = copy.copy(heading)
-
-
-# ------------------------------------------------------------------------------
 def spawn_container_body(name, world_object, image_index):
     """spawns a custom container for a body"""
     # name
@@ -1512,39 +1471,6 @@ def spawn_container_body(name, world_object, image_index):
     # containers normally update to handle leaks - this is no update for performance considerations
     z.no_update = True
     z.wo_start()
-
-
-# ------------------------------------------------------------------------------
-def spawn_drop_canister(world, world_coords, CRATE_TYPE):
-    """generates different crate types with contents"""
-
-    z = spawn_object(world, world_coords, "german_drop_canister", True)
-
-    if CRATE_TYPE == "mixed_supply":
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_german_guns, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_german_guns, False)
-        )
-        z.ai.inventory.append(
-            spawn_object(world, world_coords, "panzerfaust_60", False)
-        )
-        z.ai.inventory.append(
-            spawn_object(world, world_coords, "panzerfaust_100", False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_consumables_common, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_consumables_common, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_medical, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_medical, False)
-        )
 
 
 # ------------------------------------------------------------------------------

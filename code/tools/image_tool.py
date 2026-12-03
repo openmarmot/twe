@@ -1293,11 +1293,6 @@ class ImageTool():
 
 
     #------------------------------------------------------------------------------
-    def get_mouse_screen_coords(self):
-        x,y=pygame.mouse.get_pos()
-        return [x,y]
-
-    #------------------------------------------------------------------------------
     def get_mouse_world_coords(self):
         ''' return world coords of mouse'''
         x, y = pygame.mouse.get_pos()
@@ -1305,11 +1300,6 @@ class ImageTool():
         world_x = (x - translation[0]) / self.scale
         world_y = (y - translation[1]) / self.scale
         return [world_x, world_y]
-
-    #-----------------------------------------------------------------------------
-    def get_player_screen_coords(self):
-        ''' return player screen coordinates'''
-        return [self.screen_size[0]/2,self.screen_size[1]/2]
 
     #------------------------------------------------------------------------------
     def get_translation(self):

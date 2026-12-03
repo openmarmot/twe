@@ -313,8 +313,6 @@ class GameSession:
         self.on_log = on_log
         self.proc = None
         self.placed = False
-        self._lines = []
-        self._log_lock = threading.Lock()
         self._xlock = threading.Lock()
         self._display = X11.XOpenDisplay(None)
         if not self._display:
@@ -341,8 +339,6 @@ class GameSession:
         self._win = None
         self.placed = False
         self._fitted = None
-        with self._log_lock:
-            self._lines = []
         self.proc = subprocess.Popen(
             cmd,
             cwd=str(self.twe_root / "code"),
@@ -360,10 +356,6 @@ class GameSession:
             return
         for line in proc.stdout:
             text = line.rstrip("\n")
-            with self._log_lock:
-                self._lines.append(text)
-                if len(self._lines) > 5000:
-                    del self._lines[:1000]
             if self.on_log:
                 self.on_log(text)
         code = proc.wait()
@@ -456,19 +448,6 @@ class GameSession:
         buf = io.BytesIO()
         image.save(buf, format="JPEG", quality=80, optimize=True)
         return buf.getvalue()
-
-    def recent_log(self, limit=30):
-        with self._log_lock:
-            lines = self._lines[-limit:]
-        return "\n".join(lines)
-
-    def identity_line(self):
-        with self._log_lock:
-            lines = list(self._lines)
-        for line in reversed(lines):
-            if line.startswith("You are now "):
-                return line
-        return ""
 
     def press(self, key):
         symbol = PRESS_KEYS.get(key)

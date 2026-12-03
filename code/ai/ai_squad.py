@@ -107,10 +107,3 @@ class AISquad():
         else:
             engine.log.add_data('error',f'AISquad.add_to_squad() unknown object type {WORLD_OBJECT.name}',True)
 
-
-    #---------------------------------------------------------------------------
-    def reset_squad_variable(self):
-        # this is called by world builder after it adds the members
-        for b in self.members:
-            if b.is_human:
-                b.ai.squad=self
