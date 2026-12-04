@@ -73,8 +73,6 @@ class AIGun():
         self.calculated_range=0
 
 
-        # spread
-        #self.spread=15
 
         # internal counter of rounds fired
         self.rounds_fired=0
@@ -84,7 +82,7 @@ class AIGun():
         self.rounds_fired_type={}
 
         # the object that actually equipped this weapon. either a turret or a human
-        # set by ai_man.event_inventory or worldbuilder for turrets
+        # set by ai_human.event_inventory or worldbuilder for turrets
         self.equipper=None
 
         # type pistol/rifle/semi auto rifle/submachine gun/assault rifle/machine gun/antitank launcher

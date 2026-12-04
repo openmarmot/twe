@@ -77,7 +77,6 @@ def calculate_acceleration(force, rolling_resistance, drag_coefficient, air_dens
         'gravity':g,
         'acceleration':acceleration
     }
-    #print(results)
     return acceleration
 
 #------------------------------------------------------------------------------
@@ -210,7 +209,6 @@ def calculate_offset_coords_and_rotation(base_coords,base_rotation,offset_obj_co
     rotation_affected_offset=[offset_obj_coords[0]-base_coords[0],offset_obj_coords[1]-base_coords[1]]
 
     # apply rotation to get the true offset at zero rotation
-    #true_offset=get_vector_rotation(rotation_affected_offset,base_rotation)
     true_offset=get_vector_rotation(rotation_affected_offset,base_rotation)
 
     # get offset rotation
@@ -285,7 +283,7 @@ def get_distance(coords1, coords2):
     x=coords1[0]-coords2[0]
     y=coords1[1]-coords2[1]
     distance=math.sqrt(x*x+y*y)
-    #return round(distance,1) # turns out this is pretty slow and not needed
+    # rounding the distance is slow and not needed
     return distance
 
 #------------------------------------------------------------------------------

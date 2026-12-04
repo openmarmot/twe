@@ -66,7 +66,7 @@ def create(world, world_coords):
 
     z.ai.max_speed = 367.04
     z.ai.max_offroad_speed = 177.6
-    # z.ai.rotation_speed=30. # !! note rotation speeds <40 seem to cause ai to lose control
+    # rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0
     z.collision_radius = 100
     z.bounding_circles.append([[-54.0, 0.0], 40])

@@ -24,7 +24,6 @@ from ai.ai_faction_strategic import AIFactionStrategic
 from ai.ai_bank import AIBank
 import engine.map_generator
 
-#global variables
 
 
 class StrategicMap():
@@ -254,10 +253,8 @@ class StrategicMap():
                 );
                 '''
 
-                # Execute the SQL command to create the table
                 try:
                     cursor.execute(create_table_sql)
-                    # Commit the transaction
                     conn.commit()
                 except sqlite3.Error as e:
                     print(f"An error occurred: {e}")
@@ -279,10 +276,8 @@ class StrategicMap():
         );
         '''
 
-        # Execute the SQL command to create the table
         try:
             cursor.execute(create_table_sql)
-            # Commit the transaction
             conn.commit()
         except sqlite3.Error as e:
             print(f"An error occurred: {e}")
@@ -300,10 +295,8 @@ class StrategicMap():
         );
         '''
 
-        # Execute the SQL command to create the table
         try:
             cursor.execute(create_table_sql)
-            # Commit the transaction
             conn.commit()
         except sqlite3.Error as e:
             print(f"An error occurred: {e}")
@@ -322,10 +315,8 @@ class StrategicMap():
         );
         '''
 
-        # Execute the SQL command to create the table
         try:
             cursor.execute(create_table_sql)
-            # Commit the transaction
             conn.commit()
         except sqlite3.Error as e:
             print(f"An error occurred: {e}")
@@ -333,7 +324,6 @@ class StrategicMap():
             conn.rollback()
 
 
-        # Close the connection
         conn.close()
 
     #---------------------------------------------------------------------------
@@ -376,10 +366,6 @@ class StrategicMap():
     def generate_initial_map_features(self):
         '''generate map feature placement'''
 
-        # i think we also need to generate the features themselves
-        # after that they get saved automatically when the map is saved?
-        # and then maybe the list of objects for the map gets checked on 
-        # load for airports or whatever and the bools get flipped to true?
 
         west_column=[]
         east_column=[]
@@ -433,7 +419,6 @@ class StrategicMap():
             if map.town:
                 map_areas.append('town')
 
-            # used += but i think map.map_objects is empty at this point 
             map.map_objects+=engine.map_generator.generate_map(map_areas)
 
 
@@ -472,23 +457,17 @@ class StrategicMap():
     def generate_save_filename(self,length=8):
         # Characters to choose from
         chars = string.ascii_letters + string.digits
-        # Generate random part of the filename
         random_part = ''.join(random.choice(chars) for _ in range(length))
         
-        # Get current date and time
         now = datetime.now()
-        # Format the timestamp as YYYYMMDD_HHMMSS
         timestamp = now.strftime("%Y%m%d_%H%M%S")
         
-        # Combine with 'save' prefix, timestamp, and random part
         return f"saves/save_{timestamp}_{random_part}.sqlite"
 
     #---------------------------------------------------------------------------
     def get_map_names_from_tables(self):
-        # Connect to the SQLite database
         connection = sqlite3.connect(self.save_file_name)
         
-        # Create a cursor object to execute SQL commands
         cursor = connection.cursor()
         
         # SQL query to get all table names
@@ -499,14 +478,11 @@ class StrategicMap():
         AND name LIKE 'map_%';
         """)
         
-        # Fetch all results
         tables = cursor.fetchall()
         
-        # Extract table names from the tuples returned by fetchall
         # remove the 'map_' prefix
         table_names = [table[0].replace('map_','') for table in tables]
         
-        # Close the connection
         connection.close()
         return table_names
 
@@ -515,7 +491,6 @@ class StrategicMap():
         '''handle keydown events. called by graphics engine'''
         # these are for one off (not repeating) key presses
 
-        #print('key ',KEY)
         self.strategic_menu.handle_input(key)
 
     #---------------------------------------------------------------------------
@@ -539,20 +514,16 @@ class StrategicMap():
             cursor.execute(select_all_sql)
             rows = cursor.fetchall()
 
-            # Iterate through each row and create a new MapObject
             for row in rows:
                 id, world_builder_identity, name, world_coords, rotation, inventory = row
 
-                # Convert stored string data into correct formats
                 world_coords = [float(world_coords.split(',')[0]),float(world_coords.split(',')[1])]
                 rotation = float(rotation)
                 # inventory will be '' in the db when it is empty. we want it to be [] not [''] 
                 inventory = inventory.split(',') if inventory != '' else []
 
-                # Create a new MapObject instance
                 map_object = MapObject(world_builder_identity, name, world_coords, rotation, inventory)
 
-                # Add the MapObject instance to the list
                 map_square.map_objects.append(map_object)
 
         # update map data
@@ -604,14 +575,12 @@ class StrategicMap():
             self.strategic_ai[faction]=ai
 
         
-        # close sqlite connection
         conn.close()
 
     #------------------------------------------------------------------------------
     def load_world(self,map_square,spawn_faction):
         '''called by strategic_menu. handles handoff from strategic map to world mode and loads a map->world'''
 
-        # should look into just moving this into strategic menu
 
         # eventually we need to work out who was already on this map and who is attacking
         defending_faction=random.choice(['german','soviet','none','contested'])
@@ -631,7 +600,6 @@ class StrategicMap():
             table_name='map_'+map.name
 
             # clear table data first 
-            # SQL to delete all rows from the table
             delete_sql = '''
             DELETE FROM {table};
             '''.format(table=table_name)
@@ -663,17 +631,13 @@ class StrategicMap():
                 VALUES (?, ?, ?, ?, ?)
                 '''.format(table=table_name)
 
-                # Preparing data for executemany
                 rows = [(item['world_builder_identity'], item['name'], item['world_coords'], 
                         item['rotation'], item['inventory']) for item in data_list]
 
                 cursor.executemany(insert_sql, rows)
                 conn.commit()
 
-                # Print how many rows were inserted
-                #print(f"{cursor.rowcount} rows were inserted into {table_name}")
 
-        # Close the connection
         conn.close()
     
     #------------------------------------------------------------------------------
@@ -722,7 +686,6 @@ class StrategicMap():
                 'factions_accepted': ','.join(str(item) for item in bank.factions_accepted)
             }
 
-            # Insert the data into the table
             insert_sql = '''
             INSERT INTO banks 
             (name, currencies_accepted, commodities_accepted, bank_internal_account, account_increment, exchange_markup, factions_accepted)
@@ -739,7 +702,6 @@ class StrategicMap():
                 data['factions_accepted']
             ))
 
-            # Commit the changes
             conn.commit()
 
             # - save the account data -
@@ -760,16 +722,12 @@ class StrategicMap():
                 VALUES (?, ?, ?)
                 '''
 
-                # Preparing data for executemany
                 rows = [(item['bank_name'], item['account_number'], item['holdings']) for item in data_list]
 
                 cursor.executemany(insert_sql, rows)
                 conn.commit()
 
-                # Print how many rows were inserted
-                #print(f"{cursor.rowcount} rows were inserted into {table_name}")
 
-        # Close the connection
         conn.close()
 
     #---------------------------------------------------------------------------
@@ -799,7 +757,6 @@ class StrategicMap():
                 'treasury_account_number': str(ai.treasury_account_number)
             }
 
-            # Insert the data into the table
             insert_sql = '''
             INSERT INTO strategic_ai 
             (faction, treasury_bank_name, treasury_account_number)
@@ -812,10 +769,8 @@ class StrategicMap():
                 data['treasury_account_number']
             ))
 
-            # Commit the changes
             conn.commit()
 
-        # Close the connection
         conn.close()
 
     #---------------------------------------------------------------------------

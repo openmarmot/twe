@@ -35,9 +35,6 @@ from engine.graphics_2d_pygame import Graphics_2D_Pygame
 
 #global variables
 
-#screen_size = (1200,900)
-#screen_size = (1920,1080)
-#screen_size = None # this is full screen
 screen_size = "auto"
 
 #------------------------------------------------------------------------------
@@ -110,5 +107,3 @@ def run():
 if __name__ == "__main__":
     run()
 
-#import cProfile as profile
-#profile.run('run()')

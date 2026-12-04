@@ -20,7 +20,6 @@ import engine.battlegroup_generator
 import engine.math_2d
 
 
-#global variables
 
 
 # ------------------------------------------------------------------------------
@@ -207,7 +206,6 @@ class GameMenu():
 
     #---------------------------------------------------------------------------
     def __init__(self,graphics_engine):
-        # called/created by world.__init__
 
         self.active_menu='start' # which menu type (debug/weapon/vehicle/etc)
         self.menu_state='none' # where you are in the menu
@@ -219,7 +217,6 @@ class GameMenu():
         # used for multiple page layouts
         self.current_page=0
 
-        #
         self.player_spawn_faction=""
 
         # index into world_builder.scenario_data for the Scenario menu
@@ -291,14 +288,12 @@ class GameMenu():
     def load_save_menu(self, key):
         '''load save menu'''
         if self.menu_state == 'none':
-            # self.graphics_engine.world.is_paused = False
             self.text_queue = []
             self.text_queue.append('Load a save game')
             self.text_queue.append('--- List of Save files ---')
 
             save_file_names = []
 
-            # Add a list of all file names in ./saves to save_file_names
             save_folder = './saves'
             if os.path.exists(save_folder):
                 save_file_names = [f for f in os.listdir(save_folder) if os.path.isfile(os.path.join(save_folder, f)) and f.endswith('.sqlite')]
@@ -308,7 +303,6 @@ class GameMenu():
                 self.text_queue.append('Press [Esc] to return to the main menu')
             else:
 
-                # Dynamically print a key and the corresponding save file name from save_file_names
                 files_per_page = 9
                 total_pages = (len(save_file_names) + files_per_page - 1) // files_per_page
 
@@ -325,7 +319,6 @@ class GameMenu():
                         self.text_queue.append("[-] - Previous page")
 
 
-                # Handle the key selection for more than 10 save files
                 if key is not None:
                     if key.isdigit():
                         key_index = int(key) - 1
@@ -345,7 +338,6 @@ class GameMenu():
     def start_menu(self, key):
         '''start menu'''
         if self.menu_state=='none':
-            #self.graphics_engine.world.is_paused=False
             self.text_queue=[]
             self.text_queue.append('TWE: To Whatever End')
             self.text_queue.append('---------------')
@@ -1314,7 +1306,6 @@ class GameMenu():
     def update(self,time_passed_seconds):
         '''update'''
 
-        # should maybe check if a menu is active first. no need for this to be constantly running
         # make the menu auto close after a period of time
 
         pass

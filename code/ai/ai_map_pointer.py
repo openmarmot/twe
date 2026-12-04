@@ -10,7 +10,6 @@ notes :
 #import custom packages
 import engine.math_2d
 
-#global variables
 
 class AIMapPointer():
     def __init__(self, owner):

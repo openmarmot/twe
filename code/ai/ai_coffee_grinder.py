@@ -10,9 +10,7 @@ notes :
 import engine.world_builder
 
 
-# this is for objects that don't need AI
 
-#global variables
 
 class AICoffeeGrinder():
     def __init__(self, owner):

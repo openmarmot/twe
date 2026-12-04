@@ -10,7 +10,6 @@ notes :
 import engine.math_2d
 import engine.log
 
-#global variables
 
 class WorldGridSquare:
     """Represents a grid square in the 2D game world."""

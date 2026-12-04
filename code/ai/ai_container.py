@@ -11,7 +11,6 @@ import copy
 
 #import custom packages
 
-#global variables
 
 class AIContainer():
     def __init__(self, owner):
@@ -30,10 +29,6 @@ class AIContainer():
         # 1 is fully intact, 0 is full of holes
         self.container_integrity=1
 
-        # this is in the base object
-        # these are in liters 
-        #self.total_volume = 0
-        #self.used_volume = 0 # filled volume
 
     #---------------------------------------------------------------------------
     def update(self):
@@ -111,8 +106,6 @@ class AIContainer():
 
         if event=='add_inventory':
             self.event_add_inventory(event_data)
-        #elif EVENT=='collision':
-        #    self.event_collision(event_data)
         elif event=='remove_inventory':
             self.event_remove_inventory(event_data)
         else:

@@ -37,14 +37,12 @@ class AIHumanSquadLeader:
             return False
 
         # this is a list of TacticalOrder objects
-        # for now i think its always only one
         orders = task_mem["orders"]
 
         if len(orders) == 0:
             self.tactical_decision()
             return False
 
-        # i think we will just focus on the first one
         order = orders[0]
 
         if order.order_defend_area:
@@ -134,7 +132,6 @@ class AIHumanSquadLeader:
     def tactical_decision(self):
         """the squad leader makes a tactical decision and generates a new order"""
 
-        # close_world_area=self.owner.world.get_closest_object(self.owner.world_coords,self.owner.world.world_areas,3000)
 
         # - are we currently in combat?
 
