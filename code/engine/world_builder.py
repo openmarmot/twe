@@ -434,8 +434,6 @@ def add_standard_loadout(wo, world, loadout):
 def convert_map_objects_to_world_objects(world, map_objects):
     """handles converting map_objects to world_objects and spawns them"""
 
-    # note - unsure whether it is best to spawn the objects at this time or not.
-    # for now i'm going to spawn them here
 
     for map_object in map_objects:
         # world_area_ is a special case object
@@ -470,7 +468,6 @@ def convert_map_objects_to_world_objects(world, map_objects):
                 # add in the saved inventory
                 # remember that map_object.inventory is a array of world_builder_identity names
                 if len(map_object.inventory) > 0:
-                    # print('inventory',map_object.inventory)
                     # need to prevent duplicates. this could be better
                     for a in map_object.inventory:
                         already_exists = False
@@ -1373,9 +1370,7 @@ def load_sqlite_squad_data():
 
     cursor.execute("SELECT * FROM squad_data")
 
-    # Fetch all column names
     column_names = [description[0] for description in cursor.description]
-    # Fetch all rows from the table
     rows = cursor.fetchall()
 
     # Convert rows to dictionary, excluding the 'id' field
@@ -1388,7 +1383,6 @@ def load_sqlite_squad_data():
         key = row_dict.pop("name")
         squad_data[key] = row_dict
 
-    # Close the database connection
     conn.close()
 
 

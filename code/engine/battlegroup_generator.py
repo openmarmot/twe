@@ -414,7 +414,6 @@ def create_random_battlegroup(faction, funds, squad_data, year=1944):
 
     while cost < funds:
         added = False
-        # random.shuffle(categories)  # Randomize order to avoid bias
 
         for cat_dict, min_num, max_num, cat_name in categories:
             if cat_dict:

@@ -16,7 +16,6 @@ import engine.penetration_calculator
 from engine.vehicle_order import VehicleOrder
 from engine.tactical_order import TacticalOrder
 
-# import engine.global_exchange_rates
 
 
 class AIHumanVehicleGunner:
@@ -105,7 +104,6 @@ class AIHumanVehicleGunner:
         ):
             if turret.ai.handle_fire():
                 fire_mission.rounds_fired += 1
-                # engine.log.add_data('note',f'{turret.name} fired a indirect fire round',True)
 
         # thats pretty much it. think can stop the engagement when we've fired enough as indirect fire weapons are fairly slow firing
 
@@ -519,7 +517,6 @@ class AIHumanVehicleGunner:
         if turret.ai.coaxial_weapon:
             if turret.ai.coaxial_weapon.ai.damaged:
                 # don't want this because it soft locks the gunner
-                # weapons_damaged=True
                 # do this instead which will prevent engaging with the coax, but will still allow primary weapon engagement
                 out_of_ammo_coax = True
             if turret.ai.coaxial_weapon.ai.action_jammed:
@@ -537,7 +534,6 @@ class AIHumanVehicleGunner:
             return
 
         if turret_jammed:
-            # # if this was the primary turret the vehicle will be marked disabled.
             self.owner.ai.memory["task_vehicle_crew"]["current_action"] = (
                 VehicleCrewAction.TURRET_JAMMED
             )
@@ -546,7 +542,6 @@ class AIHumanVehicleGunner:
 
         # need to figure out what we do if anything for a damaged coax
         if weapons_damaged:
-            # if this was the primary weapon in a primary turret the vehicle will be marked disabled (if not a transport)
             self.owner.ai.memory["task_vehicle_crew"]["current_action"] = (
                 VehicleCrewAction.WEAPONS_DAMAGED
             )
@@ -975,7 +970,6 @@ class AIHumanVehicleGunner:
                 )
                 return
 
-        # if we got this far then we are set to fire i guess
         self.calculate_turret_aim_indirect(
             turret, fire_mission.world_coords, turret.ai.primary_weapon
         )

@@ -10,7 +10,6 @@ notes : A (gun) magazine is a object that holds projectiles
 
 #import custom packages
 
-#global variables
 
 class AIMagazine():
     def __init__(self, owner):

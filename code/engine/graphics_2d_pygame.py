@@ -295,10 +295,8 @@ class Graphics_2D_Pygame:
         # need to know if the button is still pressed
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                # pygame.quit()
                 self.quit = True
             if event.type == pygame.KEYDOWN:
-                # print(event.key)
                 translated_key = self.key_down_translations.get(event.key, "none")
 
                 if self.mode == 0:
@@ -341,7 +339,6 @@ class Graphics_2D_Pygame:
                 if event.button == 5:
                     self.world.zoom_out()
             if event.type == pygame.MOUSEMOTION:
-                # print(str(event.pos))
                 pass
 
         # handle key press (continuous input)
@@ -998,7 +995,6 @@ class Graphics_2D_Pygame:
                     self.color_black,
                 )
 
-            # german count
             if c.german_count > 0:
                 self.small_font.render_to(
                     self.screen,
@@ -1277,8 +1273,6 @@ class Graphics_2D_Pygame:
             # bullets are very visible
             self.background.fill((128, 102, 77))
 
-            # self.background.fill((201,184,171))
-            # self.background.fill((171,149,131))
         # strategic screen
         elif desired_mode == 2:
             self.mode = 2

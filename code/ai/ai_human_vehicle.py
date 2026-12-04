@@ -19,7 +19,6 @@ from ai.ai_human_vehicle_gunner import AIHumanVehicleGunner
 from ai.ai_human_vehicle_driver import AIHumanVehicleDriver
 from ai.ai_human_vehicle_commander import AIHumanVehicleCommander
 from ai.ai_human_vehicle_crew_action import VehicleCrewAction
-# import engine.global_exchange_rates
 
 
 class AIHumanVehicle:

@@ -15,7 +15,6 @@ import copy
 import engine.math_2d
 import engine.log
 
-#global variables
 
 class AISquad():
     def __init__(self,world):

@@ -289,21 +289,15 @@ def load_projectile_data():
 
     if loaded==False:
 
-        # Connect to the SQLite database
         conn = sqlite3.connect('data/data.sqlite')
 
-        # Create a cursor object
         cursor = conn.cursor()
 
-        #cursor.execute("SELECT name,projectile_material,case_material,grain_weight,velocity,contact_effect,shrapnel_count FROM projectile_data")
         cursor.execute("SELECT * FROM projectile_data")
-        # Fetch all column names
         column_names = [description[0] for description in cursor.description]
 
-        # Fetch all rows from the table
         rows = cursor.fetchall()
 
-        # Close the database connection
         conn.close()
 
         projectile_data={}
@@ -314,7 +308,6 @@ def load_projectile_data():
             projectile_data[key] = row_dict
 
         print('Projectile data load complete')
-        #print(projectile_data)
         loaded=True
 
     else:

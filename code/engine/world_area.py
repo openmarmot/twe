@@ -13,21 +13,18 @@ import copy
 #import custom packages
 import engine.math_2d
 
-#global variables
 
 class WorldArea():
     def __init__(self,WORLD):
 
         # created by world_builder.generate_world_area
 
-        # should world area have a list of the objects in it ???
 
         self.name='none'
 
         # the ever present WORLD reference
         self.world=WORLD
 
-        # radius? circumference?
         # this is used to determine the sphere of coverage for what is considered 'in' the area
         self.size=3000
 

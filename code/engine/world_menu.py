@@ -71,13 +71,10 @@ class World_Menu:
         if key == "tilde":
             if self.active_menu == "debug":
                 self.deactivate_menu()
-                # self.world.is_paused=False
             else:
                 if self.active_menu != "death":
                     self.deactivate_menu()
                     self.active_menu = "debug"
-                    # self.world.is_paused=True
-                    # print('Game Paused')
         elif key == "esc":
             # exit any active menu
             if self.active_menu != "death":
@@ -178,7 +175,6 @@ class World_Menu:
                 self.hit_marker_menu(None)
             else:
                 print("warn - generic menu activated")
-                # just dump everything else in here for now
                 self.active_menu = "generic"
                 self.generic_item_menu(None)
 
@@ -193,7 +189,6 @@ class World_Menu:
 
     # ---------------------------------------------------------------------------
     def change_vehicle_role_menu(self, key):
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- Change Vehicle Role --")
         currentRole = self.world.player.ai.memory["task_vehicle_crew"]["vehicle_role"]
@@ -221,7 +216,6 @@ class World_Menu:
 
     # ---------------------------------------------------------------------------
     def coffee_grinder_menu(self, key):
-        # print out the basic menu
         self.text_queue.append("-- Coffee Grinder Menu --")
 
         beans = None
@@ -264,7 +258,6 @@ class World_Menu:
             self.world.player.world_coords, self.selected_object.world_coords
         )
         if self.menu_state == "none":
-            # print out the basic menu
             self.text_queue.append("-- " + self.selected_object.name + " --")
             if self.selected_object.description:
                 self.text_queue.append(self.selected_object.description)
@@ -409,7 +402,6 @@ class World_Menu:
     # ---------------------------------------------------------------------------
     def debug_menu(self, key):
         if self.menu_state == "none":
-            # print out the basic menu
             # eventually 'spawn' should get its own submenu
             self.text_queue = []
             self.text_queue.append("--Debug Menu (~ to exit) --")
@@ -504,8 +496,6 @@ class World_Menu:
                 self.menu_state = "spawn_weapons"
                 key = None
             elif key == "3":
-                # self.menu_state='spawn_squads'
-                # key=None
                 pass
             elif key == "4":
                 self.menu_state = "spawn_misc"
@@ -964,10 +954,7 @@ class World_Menu:
                     True,
                 )
             elif key == "7":
-                # engine.world_builder.spawn_object(self.world, [self.world.player.world_coords[0]+40,self.world.player.world_coords[1]],'concrete_square',True)
                 count = 30
-                # coords=engine.math_2d.get_grid_coords(self.world.player.world_coords,50,count)
-                # rotation=random.randint(0,360)
                 rotation = 270
                 coords = engine.math_2d.get_column_coords(
                     self.world.player.world_coords, 80, count, rotation, 2
@@ -977,7 +964,6 @@ class World_Menu:
                         self.world, coords.pop(), "concrete_square", True
                     )
                     temp.rotation_angle = random.choice([0, 90, 180, 270])
-                    # temp.rotation_angle=rotation
             elif key == "8":
                 temp = engine.world_builder.spawn_object(
                     self.world,
@@ -1004,7 +990,6 @@ class World_Menu:
     # ---------------------------------------------------------------------------
     def eat_drink_menu(self, key):
 
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- Eat/Drink Menu --")
         self.text_queue.append(
@@ -1043,7 +1028,6 @@ class World_Menu:
                 "vehicle_role"
             ].vehicle
 
-            # print out the basic menu
             self.text_queue = []
             self.text_queue.append("-- Engine Menu --")
             self.text_queue.append("Transmission: " + vehicle.ai.current_gear)
@@ -1091,7 +1075,6 @@ class World_Menu:
     # ---------------------------------------------------------------------------
     def exit_world_menu(self, key):
         """handle exiting the world -> strategic map"""
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- Exit World Menu --")
         self.text_queue.append(
@@ -1118,7 +1101,6 @@ class World_Menu:
     # ---------------------------------------------------------------------------
     def first_aid_menu(self, key):
 
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- First Aid Menu --")
         self.text_queue.append(
@@ -1164,7 +1146,6 @@ class World_Menu:
         # in the future should distribute across the tanks
         fuel_tank = self.selected_object.ai.fuel_tanks[0]
 
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- Fuel Menu: " + self.selected_object.name + " --")
         self.text_queue.append("Fuel Can Contents: " + fuel.name)
@@ -1199,7 +1180,6 @@ class World_Menu:
             self.deactivate_menu()
             return
 
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- " + self.selected_object.name + " --")
         if self.selected_object.description:
@@ -1224,7 +1204,6 @@ class World_Menu:
             self.world.player.world_coords, self.selected_object.world_coords
         )
         if self.menu_state == "none":
-            # print out the basic menu
             self.text_queue = []
             self.text_queue.append("-- " + self.selected_object.name + " --")
             if self.selected_object.description:
@@ -1244,7 +1223,6 @@ class World_Menu:
 
     def hit_marker_menu(self, key):
 
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- hit marker --")
         self.text_queue.append(
@@ -1284,7 +1262,6 @@ class World_Menu:
             # do this so that ALL the text shows up
             distance = 0
 
-        # print out the basic menu
         name = ""
         faction = ""
         if distance < 500:
@@ -1517,7 +1494,6 @@ class World_Menu:
     # ---------------------------------------------------------------------------
     def radio_menu(self, key):
 
-        # print out the basic menu
         self.text_queue = []
         self.text_queue.append("-- Radio Menu --")
         self.text_queue.append("Radio: " + self.selected_object.name)
@@ -1607,7 +1583,6 @@ class World_Menu:
         )
         if self.menu_state == "none":
             squad = self.world.player.ai.squad
-            # print out the basic menu
             self.text_queue = []
             self.text_queue.append("-- Squad Menu --")
             self.text_queue.append("Faction: " + squad.faction)
@@ -1652,7 +1627,6 @@ class World_Menu:
 
         # base storage menu
         if self.menu_state == "none":
-            # print out the basic menu
             self.text_queue = []
             self.text_queue.append(
                 "-- Storage Menu: " + self.selected_object.name + " --"
@@ -1690,7 +1664,6 @@ class World_Menu:
                 if self.current_page > 0:
                     self.text_queue.append("[-] - Previous page")
 
-            # Handle the key selection for more than 10 save files
             if key is not None:
                 if key.isdigit():
                     key_index = int(key) - 1
@@ -1790,7 +1763,6 @@ class World_Menu:
                 if self.current_page > 0:
                     self.text_queue.append("[-] - Previous page")
 
-            # Handle the key selection for more than 10 save files
             if key is not None:
                 if key.isdigit():
                     key_index = int(key) - 1
@@ -2049,8 +2021,6 @@ class World_Menu:
                     self.world.player.ai.switch_task_enter_vehicle(
                         self.selected_object, None
                     )
-                    # honestly this menu is kinda ugly. maybe better to leave it off
-                    # self.world.display_vehicle_text=True
                     self.world.text_queue.append("[ You climb into the vehicle ]")
                     self.deactivate_menu()
                 if key == "3":
@@ -2161,8 +2131,6 @@ class World_Menu:
                 self.text_queue.append(
                     "rotation angle: " + str(self.selected_object.rotation_angle)
                 )
-                # self.text_queue.append('fuel type: '+self.selected_object.ai.fuel_type)
-                # self.text_queue.append('fuel amount: '+str(self.selected_object.ai.fuel))
                 self.text_queue.append(
                     "throttle: " + str(self.selected_object.ai.throttle)
                 )
@@ -2260,7 +2228,6 @@ class World_Menu:
     # ---------------------------------------------------------------------------
     def update(self):
 
-        # should maybe check if a menu is active first. no need for this to be constantly running
         # make the menu auto close after a period of time
         self.time_since_input += self.world.time_passed_seconds
         if (

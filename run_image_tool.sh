@@ -1,6 +1,5 @@
 #!/bin/bash
 # Sprite alignment / image tool GUI
-# Usage: bash start_image_tool.sh
 
 cd "$(dirname "$0")"
 python3 -m venv venv

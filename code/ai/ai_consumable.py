@@ -9,7 +9,6 @@ notes :
 
 #import custom packages
 
-#global variables
 
 class AIConsumable():
     def __init__(self, owner):

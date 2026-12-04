@@ -18,7 +18,6 @@ from engine.vehicle_order import VehicleOrder
 from engine.tactical_order import TacticalOrder
 from engine.fire_mission import FireMission
 
-# import engine.global_exchange_rates
 
 
 class AIHumanVehicleCommander:

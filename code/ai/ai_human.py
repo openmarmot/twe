@@ -27,7 +27,6 @@ from ai.ai_human_radio_operator import AIHumanRadioOperator
 from ai.ai_human_squad_leader import AIHumanSquadLeader
 from ai.ai_human_command import AIHumanCommand
 from ai.ai_human_trader import AIHumanTrader
-# import engine.global_exchange_rates
 
 # global variables
 
@@ -116,7 +115,6 @@ class AIHuman:
         self.primary_weapon = None
         self.throwable = None
         self.antitank = None
-        # self.melee=None
         # objects that are large_human_pickup. only one at a time
         self.large_pickup = None
 
@@ -171,14 +169,14 @@ class AIHuman:
         # the ai group that this human is a part of
         self.squad = None
 
-        # # target lists. these are refreshed by evaluate_targets
+        # target lists. these are refreshed by evaluate_targets
         self.human_targets = []
         self.vehicle_targets = []
 
         self.last_target_eval_time = 0
         self.target_eval_rate = random.uniform(0.1, 0.9)
 
-        # # used to prevent repeats
+        # used to prevent repeats
         self.last_speak = ""
 
     # ---------------------------------------------------------------------------
@@ -388,7 +386,6 @@ class AIHuman:
         if distance > 1000 and not weapon.ai.bipod:
             target_coords = [target_coords[0] + adjust0, target_coords[1] + adjust1]
 
-        # for now i'm thinking no other conditions at this range
         if distance > 2000:
             target_coords = [target_coords[0] + adjust0, target_coords[1] + adjust1]
 
@@ -512,8 +509,6 @@ class AIHuman:
     def check_ammo(self, gun, object_with_inventory):
         """check ammo and magazines for a gun. return ammo_gun,ammo_inventory,magazine_count"""
         # gun - a world object with ai_gun
-        # check_inventory - bool. if true also check inventory
-        # return [ammo in gun, ammo in inventory]
         ammo_gun = 0
         if getattr(gun.ai, "multi_barrel", False):
             ammo_gun = gun.ai.rounds_loaded()
@@ -1287,7 +1282,6 @@ class AIHuman:
                 self.throwable = None
                 # equipper is used to figure out who threw the grenade
                 # need a better way to handle this in the future
-                # EVENT_DATA.ai.equipper=None
                 self.update_equipment_slots()
             elif self.antitank == event_data:
                 self.antitank = None
@@ -1637,7 +1631,6 @@ class AIHuman:
             )
             return
 
-        # not sure what to do here yet. will have to think of some standard events
         if event == "add_inventory":
             self.event_add_inventory(event_data)
         elif event == "collision":
@@ -1655,7 +1648,6 @@ class AIHuman:
             else:
                 pass
                 # this actually happens pretty frequently
-                # engine.log.add_data('warn','ai_human.handle_event vehicle_hit but user is not in vehicle',True)
 
         else:
             engine.log.add_data(
@@ -1833,7 +1825,6 @@ class AIHuman:
             self.add_journal_entry(f"Picked up: {world_object.name}")
 
             self.event_add_inventory(world_object)
-            # remove from world
             self.owner.world.remove_queue.append(world_object)
 
     # ---------------------------------------------------------------------------
@@ -1852,7 +1843,6 @@ class AIHuman:
                         role.role_occupied = False
 
                         if role.is_driver:
-                            # this may not do anything. i think it regresses to zero
                             # turn on the brakes to prevent roll away
                             vehicle.ai.brake_power = 1
 
@@ -2433,7 +2423,6 @@ class AIHuman:
                 role.role_occupied = False
 
                 if role.role_name == "driver":
-                    # this may not do anything. i think it regresses to zero
                     # turn on the brakes to prevent roll away
                     vehicle.ai.brake_power = 1
 
@@ -2619,8 +2608,6 @@ class AIHuman:
                     )
 
             else:
-                # if self.memory['current_task'] not in ['None','task_sit_down','']:
-                #    engine.log.add_data('debug',f"ai_human.update() task {self.memory['current_task']} not in memory",True)
                 self.switch_task_think()
 
             # identify and categorize targets. should not be run for the player as it can result in new current_task
@@ -2849,7 +2836,6 @@ class AIHuman:
                 "body: " + self.owner.name, self.owner, 2
             )
 
-            # remove from world
             self.owner.world.remove_queue.append(self.owner)
 
             if self.owner.is_player:
@@ -2859,8 +2845,6 @@ class AIHuman:
                 # fake input to get the text added
                 self.owner.world.world_menu.handle_input("none")
 
-            # print death message
-            # print(dm)
 
     # ---------------------------------------------------------------------------
     def update_large_pickup_position(self):
@@ -3225,7 +3209,6 @@ class AIHuman:
             )
 
         if vehicle_role.role_name == "driver":
-            # this may not do anything. i think it regresses to zero
             # turn on the brakes to prevent roll away
             vehicle_role.vehicle.ai.brake_power = 1
 
@@ -3473,7 +3456,6 @@ class AIHuman:
             )
             return
 
-        # if we get this far we are close enough to work on the vehicle
         # engine
         for b in current_vehicle.ai.engines:
             if b.ai.damaged:
@@ -3487,7 +3469,6 @@ class AIHuman:
         # clear out this vehicle so a new one is picked next cycle
         self.memory["task_mechanic"]["current_vehicle"] = None
 
-        # update this stat counter so i can track if this ever actually happens.. lol
         self.owner.world.mechanic_fixes += 1
 
     # ---------------------------------------------------------------------------
@@ -3522,13 +3503,11 @@ class AIHuman:
             self.switch_task_move_to_location(patient.world_coords, patient)
             return
 
-        # if we get this far we are close enough to treat the patient
         patient.ai.bleeding = False
         patient.ai.blood_pressure += 15
         self.memory["task_medic"]["current_patient"] = None
         self.speak("You will live soldier. All patched up.")
 
-        # update this stat counter so i can track if this ever actually happens.. lol
         self.owner.world.medic_heals += 1
 
     # ---------------------------------------------------------------------------

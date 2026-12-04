@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 4 2026
+- removed leftover commented-out code, debug prints, and comments that described old behavior or only restated the next line
+
+-------------------------------
 December 3 2026
 - removed unused helpers left behind after rewrites: the old turret aim, the original coordinate placer and the max-separation variant, collision_sort, generate_map_area_simple, spawn_aligned_pile, spawn_drop_canister, and reset_squad_variable
 - removed screen-coordinate helpers nothing calls, and the ai-play log buffer that nothing reads

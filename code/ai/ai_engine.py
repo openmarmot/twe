@@ -11,9 +11,7 @@ notes : represents an engine. (car engine, jet engine, etc)
 #import custom packages
 import engine.math_2d
 
-# this is for objects that don't need AI
 
-#global variables
 
 class AIEngine():
     def __init__(self, owner):

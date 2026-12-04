@@ -170,12 +170,10 @@ class AIVehicle:
         # whether the crew needs is_afv_trained
         self.requires_afv_training = False
 
-        #
         self.towed_object = None
         self.tow_offset = [150, 0]
         self.in_tow = False  # whether this vehicle is being towed currently
 
-        #
         self.inventory = []
 
         # this is computed. should not be set by anything else
@@ -630,7 +628,6 @@ class AIVehicle:
         # EVENT - text describing event
         # event_data - most likely a world_object but could be anything
 
-        # not sure what to do here yet. will have to think of some standard events
         if event == "add_inventory":
             self.event_add_inventory(event_data)
         elif event == "collision":
@@ -882,7 +879,6 @@ class AIVehicle:
             self.wheel_steering, time_passed
         )
 
-        # is this wanted??
         # return throttle to neutral
         # we want this to happen no matter what if the vehicle is disabled
         # otherwise there can be a continious smoke output from throttle>0 with no movement
@@ -996,7 +992,6 @@ class AIVehicle:
                 True,
             )
 
-        # engine.world_builder.spawn_object(self.owner.world,event_data.world_coords,'dirt',True)
         engine.world_builder.spawn_sparks(
             self.owner.world, projectile.world_coords, random.randint(1, 2)
         )

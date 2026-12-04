@@ -185,7 +185,6 @@ class World:
         # checked by graphics_2d_pygame render
         self.display_weapon_range = False
 
-        #
         self.grid_manager = WorldGridManager()
 
         # Discrete zoom levels. Lower values = zoomed out (see farther).
@@ -272,7 +271,6 @@ class World:
     # ---------------------------------------------------------------------------
     def check_map_bounds(self):
         """check if anything is out of bounds"""
-        # this could be better
 
         check_objects = self.grid_manager.get_objects_from_all_grid_squares(True, True)
         for b in check_objects:
@@ -556,7 +554,6 @@ class World:
         """handle keydown events. called by graphics engine"""
         # these are for one off (not repeating) key presses
 
-        # print('key ',key)
         self.world_menu.handle_input(key)
 
         if self.player.ai.in_vehicle():
@@ -870,7 +867,6 @@ class World:
             self.player = random.choice(candidates)
             self.player.is_player = True
             if self.player.ai.in_vehicle():
-                # not sure if we have to do anything if in a vehicle
                 pass
             else:
                 self.player.ai.memory["current_task"] = "task_player_control"
@@ -917,8 +913,6 @@ class World:
         # spawn player
         self.spawn_player()
 
-        # run a immediate debug for useful info
-        #engine.self_debug_world.start(self)
 
     # ---------------------------------------------------------------------------
     def toggle_hit_markers(self):

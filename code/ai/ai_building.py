@@ -12,9 +12,7 @@ notes :
 import engine.math_2d
 import random
 
-# this is for objects that don't need AI
 
-#global variables
 
 class AIBuilding():
     def __init__(self, owner):
@@ -35,7 +33,6 @@ class AIBuilding():
             self.time_since_vis_update=0
             # check distance to player
             b=engine.math_2d.get_distance(self.owner.world_coords,self.owner.world.player.world_coords)
-            #print(str(b))
             if b<self.show_interior_distance:
                 # show the inside
                 self.owner.image_index=1
@@ -51,7 +48,6 @@ class AIBuilding():
     #---------------------------------------------------------------------------
     def event_collision(self,event_data):
         if event_data.is_projectile:
-            #self.health-=random.randint(25,75)
             engine.world_builder.spawn_object(self.owner.world,event_data.world_coords,'dirt',True)
         elif event_data.is_grenade:
             print('The mighty building laughs at your puny grenade')
@@ -63,9 +59,7 @@ class AIBuilding():
         # EVENT - text describing event
         # event_data - most likely a world_object but could be anything
 
-        # not sure what to do here yet. will have to think of some standard events
         if EVENT=='add_inventory':
-            #self.event_add_inventory(event_data)
             pass
         elif EVENT=='collision':
             self.event_collision(event_data)

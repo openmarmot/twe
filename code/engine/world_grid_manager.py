@@ -10,7 +10,6 @@ notes :
 from engine.world_grid_square import WorldGridSquare
 import engine.log
 
-#global variables
 
 class WorldGridManager:
     def __init__(self, grid_size=1000):
@@ -136,7 +135,6 @@ class WorldGridManager:
     #---------------------------------------------------------------------------
     def update_world_objects(self):
         '''update the world objects in the grid'''
-        #objects=self.get_all_objects()
         objects=self.get_all_wo_update()
         for wo in objects:
             wo.update()

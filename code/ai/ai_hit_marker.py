@@ -14,7 +14,6 @@ import engine.log
 import random
 
 
-#global variables
 
 class AIHitMarker():
     def __init__(self, owner):

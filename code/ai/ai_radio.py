@@ -22,7 +22,6 @@ class AIRadio():
         self.battery = None # option for a single battery
         self.transmisson_power_range=[0,10]
         self.transmission_power = 5  # current transmission power
-        #self.antenna_type = antenna_type  # e.g., 'standard'
         self.volume_range=[0,10]
         self.volume = 5  # Default volume level
         self.power_on = False  # whenther power is on or off
