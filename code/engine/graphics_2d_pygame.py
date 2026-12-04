@@ -269,20 +269,6 @@ class Graphics_2D_Pygame:
         return [x, y]
 
     # ------------------------------------------------------------------------------
-    def get_mouse_world_coords(self):
-        """return world coords of mouse"""
-        x, y = pygame.mouse.get_pos()
-        translation = self.get_translation()
-        world_x = (x - translation[0]) / self.world.scale
-        world_y = (y - translation[1]) / self.world.scale
-        return [world_x, world_y]
-
-    # -----------------------------------------------------------------------------
-    def get_player_screen_coords(self):
-        """return player screen coordinates"""
-        return self.screen_center
-
-    # ------------------------------------------------------------------------------
     def get_translation(self):
         """returns integer translation for world to screen coords.
 

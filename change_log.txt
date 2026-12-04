@@ -1,6 +1,11 @@
 TWE Project : Change Log
 
 -------------------------------
+December 3 2026
+- removed unused helpers left behind after rewrites: the old turret aim, the original coordinate placer and the max-separation variant, collision_sort, generate_map_area_simple, spawn_aligned_pile, spawn_drop_canister, and reset_squad_variable
+- removed screen-coordinate helpers nothing calls, and the ai-play log buffer that nothing reads
+
+-------------------------------
 November 26 2026
 - O-240 frag round for the 45 mm. the T-70 rack is 17 BR-240 and 28 O-240, plus the BR-240 already in the gun
 - Tiger I turret face is the 120 mm mantlet
