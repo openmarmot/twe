@@ -10,7 +10,6 @@
 
 // import built in modules
 import * as random from "../ts_compat/random.js";
-import { copy } from "../ts_compat/copy.js";
 import { PyError, py_bool, py_in, py_len, py_list_pop, py_min_key, py_not, py_print, py_round, py_str } from "../ts_compat/py_runtime.js";
 
 // import custom packages
@@ -23,9 +22,6 @@ import * as world_radio from "./world_radio.js";
 import { WorldGridManager } from "./world_grid_manager.js";
 import * as self_debug_world from "./self_debug_world.js";
 import { VehicleCrewAction } from "../ai/ai_human_vehicle_crew_action.js";
-import { WorldObject } from "./world_object.js";
-import { AIMapPointer } from "../ai/ai_map_pointer.js";
-
 void self_debug_world;
 void VehicleCrewAction;
 
@@ -111,39 +107,6 @@ function zoom_index(levels: number[], scale: number): number {
         indexes.push(i);
     }
     return py_min_key(indexes, (i: number) => Math.abs(levels[i] - scale));
-}
-
-// world_builder.py defines this. The TS module may not have exported it yet.
-// Look it up on each call so a later export is a live binding. Until then the
-// body below is the same function.
-function spawn_map_pointer(world: any, target_coords: any, type: any): void {
-    const fn = (world_builder as any).spawn_map_pointer;
-    if (typeof fn === "function") {
-        fn(world, target_coords, type);
-        return;
-    }
-    const pin_coords = copy(target_coords);
-    if (type === "normal") {
-        const z = new WorldObject(world, ["map_pointer_green"], AIMapPointer);
-        z.ai.target_coords = pin_coords;
-        z.render_level = 4;
-        z.is_map_pointer = true;
-        z.wo_start();
-    }
-    if (type === "blue") {
-        const z = new WorldObject(world, ["map_pointer_blue"], AIMapPointer);
-        z.ai.target_coords = pin_coords;
-        z.render_level = 4;
-        z.is_map_pointer = true;
-        z.wo_start();
-    }
-    if (type === "orange") {
-        const z = new WorldObject(world, ["map_pointer_orange"], AIMapPointer);
-        z.ai.target_coords = pin_coords;
-        z.render_level = 4;
-        z.is_map_pointer = true;
-        z.wo_start();
-    }
 }
 
 export function explosion_power(distance: any, explosion_radius: any, lethal_radius: any = null, edge_power: any = 0): number {
@@ -1255,7 +1218,7 @@ export class World {
             py_print("map enabled :", "green= world area");
 
             for (const b of this.world_areas) {
-                spawn_map_pointer(this, b.world_coords, "normal");
+                world_builder.spawn_map_pointer(this, b.world_coords, "normal");
             }
         }
     }
