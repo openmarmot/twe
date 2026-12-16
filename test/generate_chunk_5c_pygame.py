@@ -14,7 +14,16 @@ from pathlib import Path
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
-import pygame
+try:
+    import pygame
+except ImportError:
+    sys.stderr.write(
+        "generate_chunk_5c_pygame.py needs the pygame module.\n"
+        "Install the project dependency with:\n"
+        "  pip install -r code/requirements.txt\n"
+        "That installs pygame-ce, which provides pygame.\n"
+    )
+    sys.exit(1)
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "test" / "fixtures" / "chunk_5c_pygame.json"

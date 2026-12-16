@@ -37,11 +37,7 @@
 
 import * as pygame from "./ts_compat/pygame_shim.js";
 import * as os_shim from "./ts_compat/os_shim.js";
-import {
-    Graphics_2D_Pygame,
-    bind_pending_modules,
-    missing_battle_loaders,
-} from "./engine/graphics_2d_pygame.js";
+import { Graphics_2D_Pygame } from "./engine/graphics_2d_pygame.js";
 import { py_print } from "./ts_compat/py_runtime.js";
 
 //global variables
@@ -59,18 +55,6 @@ function sleep(seconds: number): Promise<void> {
 }
 
 const G: any = globalThis;
-
-function show_boot_message(text: string): void {
-    py_print(text);
-    if (typeof G.document !== "undefined") {
-        const pre = G.document.createElement("pre");
-        pre.textContent = text;
-        pre.style.color = "#f0f0f0";
-        pre.style.padding = "16px";
-        pre.style.whiteSpace = "pre-wrap";
-        G.document.body.appendChild(pre);
-    }
-}
 
 //------------------------------------------------------------------------------
 export function parse_screen_size(text: any): number[] | null {
@@ -203,33 +187,6 @@ export async function run(): Promise<void> {
         for (const rel of files) {
             await pygame.image.preload("/" + rel);
         }
-    }
-
-    const missing = await bind_pending_modules();
-    const loaders = missing_battle_loaders();
-    if (missing.length) {
-        const lines = [
-            "TWE's canvas renderer is loaded. The simulation modules it constructs are not in this build, so the window cannot open yet.",
-            "",
-            "Still needed before the first frame:",
-        ];
-        for (const item of missing) {
-            lines.push("  " + item);
-        }
-        if (loaders.length) {
-            lines.push("Still needed before a battle can be built (world_builder is partial):");
-            for (const item of loaders) {
-                lines.push("  " + item);
-            }
-        }
-        lines.push("");
-        lines.push("Browser: npm run build && npm run serve, then open the printed URL.");
-        lines.push("Query flags match twe.py: ?screen-size=1280x720  ?quick-battle=civilian&option=2  ?ai-test=civilian&seconds=3");
-        show_boot_message(lines.join("\n"));
-        return;
-    }
-    if (loaders.length) {
-        py_print("Battle loading is not ported yet: " + loaders.join(", "));
     }
 
     const graphic_engine = new Graphics_2D_Pygame(chosen_size);

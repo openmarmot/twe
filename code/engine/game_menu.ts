@@ -12,8 +12,7 @@
 
 //import built in modules
 import * as random from "../ts_compat/random.js";
-import fs from "node:fs";
-import path from "node:path";
+import * as io from "../ts_compat/io.js";
 
 //import custom packages
 import * as world_builder from "./world_builder.js";
@@ -433,26 +432,13 @@ export class GameMenu {
             const save_file_names: string[] = [];
 
             const save_folder = "./saves";
-            if (fs.existsSync(save_folder)) {
-                // os.listdir is directory order. readdirSync on this Node sorts.
-                const listed: string[] = [];
-                const dir = fs.opendirSync(save_folder);
-                let entry = dir.readSync();
-                while (entry !== null) {
-                    listed.push(entry.name);
-                    entry = dir.readSync();
-                }
-                dir.closeSync();
+            if (io.exists(save_folder)) {
+                // os.listdir order, via io.list_dir. Not sorted.
+                const listed = io.list_dir(save_folder);
                 for (let i = 0; i < listed.length; i++) {
                     const f = listed[i];
-                    const full = path.join(save_folder, f);
-                    let is_file = false;
-                    try {
-                        is_file = fs.statSync(full).isFile();
-                    } catch (err) {
-                        is_file = false;
-                    }
-                    if (is_file && f.endsWith(".sqlite")) {
+                    const full = save_folder + "/" + f;
+                    if (io.is_file(full) && f.endsWith(".sqlite")) {
                         save_file_names.push(f);
                     }
                 }

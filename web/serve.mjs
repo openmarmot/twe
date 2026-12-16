@@ -113,6 +113,11 @@ function send(res, status, body, type) {
 
 const server = http.createServer((req, res) => {
     const url_path = (req.url || "/").split("?")[0];
+    if (url_path === "/favicon.ico") {
+        res.writeHead(204);
+        res.end();
+        return;
+    }
     if (url_path === "/__assets.json") {
         send(res, 200, JSON.stringify(asset_index()), "application/json; charset=utf-8");
         return;

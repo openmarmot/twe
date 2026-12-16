@@ -32,6 +32,94 @@ import path from "node:path";
 
 import { DatabaseSync } from "node:sqlite";
 
+const IS_NODE = typeof process !== "undefined" && process.versions != null && process.versions.node != null;
+
+// Browser saves live in localStorage when the page has it, and in this map
+// either way. Keys are the game's paths ("./saves/foo.sqlite"). Node never
+// reads this map. Fetch is not used: these calls are synchronous, same as
+// Python's open() and os.listdir.
+const browser_files = new Map<string, Uint8Array>();
+const BROWSER_PREFIX = "twe-file:";
+
+function browser_norm(file_path: string): string {
+    return String(file_path).replace(/\\/g, "/");
+}
+
+function browser_storage(): any {
+    const storage = (globalThis as any).localStorage;
+    if (storage && typeof storage.getItem === "function") {
+        return storage;
+    }
+    return null;
+}
+
+function browser_load(file_path: string): Uint8Array | null {
+    const key = browser_norm(file_path);
+    const memory = browser_files.get(key);
+    if (memory) {
+        return memory;
+    }
+    const storage = browser_storage();
+    if (!storage) {
+        return null;
+    }
+    const text = storage.getItem(BROWSER_PREFIX + key);
+    if (text == null) {
+        return null;
+    }
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    browser_files.set(key, bytes);
+    return bytes;
+}
+
+function browser_save(file_path: string, data: Uint8Array): void {
+    const key = browser_norm(file_path);
+    const copy = new Uint8Array(data);
+    browser_files.set(key, copy);
+    const storage = browser_storage();
+    if (!storage) {
+        return;
+    }
+    let binary = "";
+    for (let i = 0; i < copy.length; i++) {
+        binary += String.fromCharCode(copy[i]);
+    }
+    storage.setItem(BROWSER_PREFIX + key, btoa(binary));
+}
+
+function browser_child_names(dir_path: string): string[] {
+    const prefix = browser_norm(dir_path).replace(/\/$/, "") + "/";
+    const names: string[] = [];
+    const seen: any = {};
+    const consider = (full: string) => {
+        if (full.indexOf(prefix) !== 0) {
+            return;
+        }
+        const name = full.slice(prefix.length).split("/")[0];
+        if (name && !seen[name]) {
+            seen[name] = true;
+            names.push(name);
+        }
+    };
+    for (const key of browser_files.keys()) {
+        consider(key);
+    }
+    const storage = browser_storage();
+    if (storage) {
+        for (let i = 0; i < storage.length; i++) {
+            const stored = storage.key(i);
+            if (stored && stored.indexOf(BROWSER_PREFIX) === 0) {
+                consider(stored.slice(BROWSER_PREFIX.length));
+            }
+        }
+    }
+    return names;
+}
+
 export class SqliteError extends Error {
     kind: string;
 
@@ -43,27 +131,78 @@ export class SqliteError extends Error {
 }
 
 export function read_text(file_path: string): string {
+    if (!IS_NODE) {
+        const bytes = browser_load(file_path);
+        if (!bytes) {
+            throw new Error("ENOENT: " + file_path);
+        }
+        return new TextDecoder().decode(bytes);
+    }
     return fs.readFileSync(file_path, "utf8");
 }
 
 export function write_text(file_path: string, text: string): void {
+    if (!IS_NODE) {
+        browser_save(file_path, new TextEncoder().encode(text));
+        return;
+    }
     fs.writeFileSync(file_path, text, "utf8");
 }
 
 export function read_bytes(file_path: string): Uint8Array {
+    if (!IS_NODE) {
+        const bytes = browser_load(file_path);
+        if (!bytes) {
+            throw new Error("ENOENT: " + file_path);
+        }
+        return bytes;
+    }
     return fs.readFileSync(file_path);
 }
 
 export function write_bytes(file_path: string, data: Uint8Array): void {
+    if (!IS_NODE) {
+        browser_save(file_path, data);
+        return;
+    }
     fs.writeFileSync(file_path, data);
 }
 
 export function list_dir(dir_path: string): string[] {
-    return fs.readdirSync(dir_path);
+    if (!IS_NODE) {
+        return browser_child_names(dir_path);
+    }
+    // readdirSync sorts on this Node. os.listdir does not, so walk with opendir.
+    const names: string[] = [];
+    const dir = fs.opendirSync(dir_path);
+    let entry = dir.readSync();
+    while (entry !== null) {
+        names.push(entry.name);
+        entry = dir.readSync();
+    }
+    dir.closeSync();
+    return names;
 }
 
 export function exists(file_path: string): boolean {
+    if (!IS_NODE) {
+        if (browser_load(file_path)) {
+            return true;
+        }
+        return browser_child_names(file_path).length > 0;
+    }
     return fs.existsSync(file_path);
+}
+
+export function is_file(file_path: string): boolean {
+    if (!IS_NODE) {
+        return browser_load(file_path) != null;
+    }
+    try {
+        return fs.statSync(file_path).isFile();
+    } catch (_err) {
+        return false;
+    }
 }
 
 let scratch_serial = 0;

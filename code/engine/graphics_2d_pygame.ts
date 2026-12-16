@@ -13,9 +13,8 @@
  *  # pygame.key.get_pressed() and general input theory
  *  https://stackoverflow.com/questions/17372314/is-it-me-or-is-pygame-key-get-pressed-not-working
  *
- * world.ts and strategic_map.ts are ported by other agents. Their constructors
- * are live bindings loaded by bind_pending_modules(). A missing module does
- * not stop this file from loading, so the non-drawing tests can run.
+ * World and StrategicMap are constructed here. Their modules are static
+ * imports, so the bindings stay live.
  *
  * Loading threads: Python starts a threading.Thread and pumps events until
  * it finishes. The shim runs the target inside start(), so the pump loop
@@ -35,11 +34,8 @@ import * as math_2d from "./math_2d.js";
 import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
 import * as world_builder from "./world_builder.js";
-
-// Battle builders are still being ported in world_builder.ts. The namespace
-// import stays live; the cast only keeps this file typechecking until those
-// exports exist.
-const battle_builder = world_builder as any;
+import { World } from "./world.js";
+import { StrategicMap } from "./strategic_map.js";
 import * as log from "./log.js";
 import {
     dict_get,
@@ -57,82 +53,6 @@ import {
     py_or,
     py_print,
 } from "../ts_compat/py_runtime.js";
-
-let world_ns: any = null;
-let strategic_ns: any = null;
-
-function missing_module(err: any, needle: string): boolean {
-    const msg = String(err && (err.message || err));
-    const mark = "Cannot find module";
-    const at = msg.indexOf(mark);
-    if (at !== -1) {
-        const rest = msg.slice(at + mark.length);
-        const imported = rest.indexOf(" imported from ");
-        const missing_path = imported === -1 ? rest : rest.slice(0, imported);
-        return missing_path.indexOf(needle) !== -1;
-    }
-    if (msg.indexOf("Failed to fetch dynamically imported module") !== -1) {
-        return msg.indexOf(needle) !== -1;
-    }
-    return false;
-}
-
-export async function bind_pending_modules(): Promise<string[]> {
-    // Live module namespaces. Read .World / .StrategicMap at call time.
-    const missing: string[] = [];
-    const world_spec: string = "./world.js";
-    const strategic_spec: string = "./strategic_map.js";
-    try {
-        world_ns = await import(world_spec);
-    } catch (err) {
-        if (!missing_module(err, "world.js")) {
-            throw err;
-        }
-        world_ns = null;
-        missing.push("code/engine/world.ts exporting class World");
-    }
-    try {
-        strategic_ns = await import(strategic_spec);
-    } catch (err) {
-        if (!missing_module(err, "strategic_map.js")) {
-            throw err;
-        }
-        strategic_ns = null;
-        missing.push("code/engine/strategic_map.ts exporting class StrategicMap");
-    }
-    return missing;
-}
-
-export function missing_battle_loaders(): string[] {
-    const names = [
-        "load_quick_battle_map_objects",
-        "load_quick_battle_from_forces",
-        "load_scenario_map_objects",
-        "load_custom_scenario_map_objects",
-        "load_world",
-    ];
-    const missing: string[] = [];
-    for (const name of names) {
-        if (typeof (world_builder as any)[name] !== "function") {
-            missing.push("world_builder." + name);
-        }
-    }
-    return missing;
-}
-
-function new_world(): any {
-    if (!world_ns || typeof world_ns.World !== "function") {
-        throw new Error("code/engine/world.ts is not loaded (export class World)");
-    }
-    return new world_ns.World();
-}
-
-function new_strategic(engine: any): any {
-    if (!strategic_ns || typeof strategic_ns.StrategicMap !== "function") {
-        throw new Error("code/engine/strategic_map.ts is not loaded (export class StrategicMap)");
-    }
-    return new strategic_ns.StrategicMap(engine);
-}
 
 function islice(seq: any, stop: number): any[] {
     const out: any[] = [];
@@ -335,8 +255,8 @@ export class Graphics_2D_Pygame {
         // 2 - strategic_map
 
         this.game_menu = new GameMenu(this);
-        this.world = new_world();
-        this.strategic_map = new_strategic(this);
+        this.world = new World();
+        this.strategic_map = new StrategicMap(this);
         this.vehicle_diagnostics = new VehicleDiagnostics();
         this.saved_scale = null;
 
@@ -701,7 +621,7 @@ export class Graphics_2D_Pygame {
 
         this.load_battle_from_thread(
             player_spawn_faction,
-            battle_builder.load_quick_battle_map_objects,
+            world_builder.load_quick_battle_map_objects,
             [battle_option],
             "Creating quick battle map objects..."
         );
@@ -716,7 +636,7 @@ export class Graphics_2D_Pygame {
 
         this.load_battle_from_thread(
             player_spawn_faction,
-            battle_builder.load_quick_battle_from_forces,
+            world_builder.load_quick_battle_from_forces,
             [forces],
             "Creating quick battle map objects..."
         );
@@ -730,7 +650,7 @@ export class Graphics_2D_Pygame {
 
         this.load_battle_from_thread(
             player_spawn_faction,
-            battle_builder.load_scenario_map_objects,
+            world_builder.load_scenario_map_objects,
             [scenario],
             "Creating scenario map objects..."
         );
@@ -746,7 +666,7 @@ export class Graphics_2D_Pygame {
 
         this.load_battle_from_thread(
             player_spawn_faction,
-            battle_builder.load_custom_scenario_map_objects,
+            world_builder.load_custom_scenario_map_objects,
             [year, german_squads, soviet_squads],
             "Creating custom scenario..."
         );
@@ -763,13 +683,13 @@ export class Graphics_2D_Pygame {
         // responding
 
         // create a new world
-        this.world = new_world();
+        this.world = new World();
         this.world.player_spawn_faction = player_spawn_faction;
         this.world.map_square_name = map_square_name;
 
         // Start computation in a separate thread
         const thread = new threading.Thread({
-            target: battle_builder.load_world,
+            target: world_builder.load_world,
             args: [this.world, map_objects, defending_faction],
         });
         thread.start();
