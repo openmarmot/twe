@@ -5,7 +5,7 @@
  * all the code for self debug of the world state. this can be triggered through the debug menu (~)
  */
 
-import { py_bool, py_catch, py_eq, py_format, py_get, py_hasattr, py_in, py_items, py_iter, py_len, py_mapping_get, py_print, py_set, py_sorted, py_str, py_sum, py_values } from "../ts_compat/py_runtime.js";
+import { py_bool, py_catch, py_eq, py_format, py_get, py_hasattr, py_in, py_is_float_field, py_items, py_iter, py_len, py_mapping_get, py_print, py_set, py_sorted, py_str, py_str_num, py_sum, py_values } from "../ts_compat/py_runtime.js";
 
 import * as math_2d from "./math_2d.js";
 
@@ -483,7 +483,7 @@ export function check_vehicle_sanity(b: any, issues: any, world: any) {
             }
             if (py_bool((((_t: any) => py_bool(_t) ? (role.human) : _t)(role.role_occupied)))) {
                 if (py_bool((role.human.ai.blood_pressure < 30))) {
-                    issues.push(`${py_str(b.name)} crew ${py_str(role.human.name)} blood pressure (${py_str(role.human.ai.blood_pressure)}) low`);
+                    issues.push(`${py_str(b.name)} crew ${py_str(role.human.name)} blood pressure (${py_str_num(role.human.ai.blood_pressure, py_is_float_field(role.human.ai, "blood_pressure"))}) low`);
                 }
                 if (py_bool(!(py_in(world.grid_manager.get_all_objects(), role.human)))) {
                     issues.push(`${py_str(b.name)} crew ${py_str(role.human.name)} not in world objects`);

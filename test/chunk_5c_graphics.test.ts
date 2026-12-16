@@ -13,6 +13,7 @@ import { after, test } from "node:test";
 import { Graphics_2D_Pygame } from "../code/engine/graphics_2d_pygame.js";
 import * as log from "../code/engine/log.js";
 import * as pygame from "../code/ts_compat/pygame_shim.js";
+import { py_mark_float } from "../code/ts_compat/py_runtime.js";
 import { parse_screen_size } from "../code/twe.js";
 
 after(() => {
@@ -403,4 +404,30 @@ test("load_all_images skips non-png and __pycache__, overwrite flag", () => {
         pygame.image.load = original;
         fs.rmSync(root, { recursive: true, force: true });
     }
+});
+
+test("screenshot name matches str(round(world_seconds, 2))", () => {
+    const engine = bare();
+    engine.screenshot_folder = "shots";
+    engine.world = { world_seconds: 0 };
+    const paths: string[] = [];
+    const original = pygame.image.save;
+    pygame.image.save = ((_surf: any, filepath: string) => {
+        paths.push(filepath);
+    }) as any;
+    try {
+        engine.create_screenshot();
+        py_mark_float(engine.world, "world_seconds");
+        engine.world.world_seconds = 1;
+        engine.create_screenshot();
+        engine.world.world_seconds = 1.25;
+        engine.create_screenshot();
+    } finally {
+        pygame.image.save = original;
+    }
+    assert.deepEqual(paths, [
+        "shots/twe-0.png",
+        "shots/twe-1.0.png",
+        "shots/twe-1.25.png",
+    ]);
 });

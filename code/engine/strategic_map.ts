@@ -12,7 +12,7 @@
 import * as random from "../ts_compat/random.js";
 import * as math from "../ts_compat/math.js";
 import { SqliteError, sqlite_connect } from "../ts_compat/io.js";
-import { py_float, py_list_remove, py_print, py_str } from "../ts_compat/py_runtime.js";
+import { py_float, py_is_float_field, py_list_remove, py_mark_float, py_print, py_str, py_str_num } from "../ts_compat/py_runtime.js";
 import { py_int } from "../ts_compat/python_semantics.js";
 
 //import custom packages
@@ -29,10 +29,15 @@ import * as map_generator from "./map_generator.js";
 const ASCII_LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS = "0123456789";
 
-function join_str(items: any[]): string {
+function join_str(items: any[], as_float: boolean = false): string {
     const parts = [];
     for (let i = 0; i < items.length; i++) {
-        parts.push(py_str(items[i]));
+        const item = items[i];
+        if (typeof item === "number") {
+            parts.push(py_str_num(item, as_float));
+        } else {
+            parts.push(py_str(item));
+        }
     }
     return parts.join(",");
 }
@@ -603,6 +608,10 @@ export class StrategicMap {
                 inventory = inventory !== "" ? inventory.split(",") : [];
 
                 const map_object = new MapObject(world_builder_identity, name, world_coords, rotation, inventory);
+                // Loaded coords and rotation went through float(), so a whole
+                // value such as 100.0 saves as "100.0", not "100".
+                py_mark_float(map_object, "world_coords");
+                py_mark_float(map_object, "rotation");
 
                 map_square.map_objects.push(map_object);
             }
@@ -635,6 +644,7 @@ export class StrategicMap {
             bank.commodities_accepted = commodities_accepted.split(",");
             bank.factions_accepted = factions_accepted.split(",");
             bank.exchange_markup = py_float(exchange_markup);
+            py_mark_float(bank, "exchange_markup");
             bank.accounts = {};
             this.banks[bank.name] = bank;
         }
@@ -657,6 +667,7 @@ export class StrategicMap {
                 // catch empty accounts which are saved as ['']
                 if (data[0] !== "") {
                     holdings_dict[data[0]] = py_float(data[1]);
+                    py_mark_float(holdings_dict, data[0]);
                 }
             }
 
@@ -719,8 +730,8 @@ export class StrategicMap {
                 const b = map.map_objects[bi];
 
                 // string conversions
-                const world_coords = join_str(b.world_coords);
-                const rotation = py_str(b.rotation);
+                const world_coords = join_str(b.world_coords, py_is_float_field(b, "world_coords"));
+                const rotation = py_str_num(b.rotation, py_is_float_field(b, "rotation"));
                 const inventory = join_str(b.inventory);
                 data_list.push(
                     {
@@ -798,7 +809,7 @@ export class StrategicMap {
                 "commodities_accepted": join_str(bank.commodities_accepted),
                 "bank_internal_account": py_str(bank.bank_internal_account),
                 "account_increment": py_str(bank.account_increment),
-                "exchange_markup": py_str(bank.exchange_markup),
+                "exchange_markup": py_str_num(bank.exchange_markup, py_is_float_field(bank, "exchange_markup")),
                 "factions_accepted": join_str(bank.factions_accepted),
             };
 
@@ -826,7 +837,7 @@ export class StrategicMap {
                 const holding_keys = Object.keys(holdings_map);
                 for (let hi = 0; hi < holding_keys.length; hi++) {
                     const key = holding_keys[hi];
-                    holding_parts.push(key + ":" + py_str(holdings_map[key]));
+                    holding_parts.push(key + ":" + py_str_num(holdings_map[key], py_is_float_field(holdings_map, key)));
                 }
                 const holdings = holding_parts.join(",");
                 data_list.push(

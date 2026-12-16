@@ -7,7 +7,7 @@
  * any AI would be handled by ai_human
  */
 
-import { py_bool, py_eq, py_get, py_in, py_iter, py_len, py_list_remove, py_print, py_set, py_str } from "../ts_compat/py_runtime.js";
+import { py_bool, py_eq, py_get, py_in, py_iter, py_len, py_list_remove, py_mark_float, py_print, py_set, py_str } from "../ts_compat/py_runtime.js";
 import { py_floordiv, py_int, py_mod, py_range } from "../ts_compat/python_semantics.js";
 import { copy, deepcopy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
@@ -1501,7 +1501,7 @@ export class AIVehicle {
         // but then we should be modelling multiple alternators
         if (py_bool(this.engines_on)) {
             for (b of py_iter(this.batteries)) {
-                b.ai.recharge(charge);
+                b.ai.recharge(charge, true);
             }
         }
     }
@@ -1746,6 +1746,8 @@ export class AIVehicle {
                 // if elevator is zero then rate of climb will be zero
                 // if elevator is up (-1) then rate of climb will be negative
                 this.rate_of_climb = (((this.max_rate_of_climb * this.throttle) * this.elevator) + lift);
+                // lift is 9.8, so this sum is a float even when it lands on a whole number
+                py_mark_float(this, "rate_of_climb");
             }
         }
     }

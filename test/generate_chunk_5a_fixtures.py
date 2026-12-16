@@ -193,6 +193,7 @@ def world_snap(world):
         "player_faction": world.player_spawn_faction,
         "menu": world.world_menu.active_menu,
         "menu_state": world.world_menu.menu_state,
+        "menu_text": list(world.world_menu.text_queue),
         "text": list(world.text_queue),
         "debug_text": list(world.debug_text_queue),
         "vehicle_text": list(world.vehicle_text_queue),
@@ -384,21 +385,8 @@ def main():
     civilian_squad = make_squad(world, "civilian", [civilian])
 
     out["spawn_player"] = world.spawn_player()
-    # The player keeps task_player_control. The other soldiers think, walk,
-    # or idle. Squad leadership stays on someone whose task does not re-enter
-    # the squad-leader planner (that planner diverges from the Python AI
-    # port once both sides have live targets).
-    german_squad.squad_leader = world.player
-    walker = german_b if world.player is german_a else german_a
-    walker.ai.switch_task_move_to_location([520, 140], None)
-    soviet_b.ai.switch_task_move_to_location([620, 40], None)
-    soviet_squad.squad_leader = soviet_b
-    civilian_squad.squad_leader = civilian
-    for human in (german_a, german_b, soviet_a, soviet_b, civilian):
-        human.ai.last_target_eval_time = 0
-        human.ai.target_eval_rate = 100000
-        human.ai.human_targets = []
-        human.ai.vehicle_targets = []
+    # Squad leaders stay the first member of each squad, so the planner and
+    # target evaluation both run. The soviets can see the germans.
     out["exists_before_add"] = world.check_object_exists(german_a)
     world.process_add_remove_queue()
     out["exists_after_add"] = world.check_object_exists(german_a)
@@ -435,7 +423,7 @@ def main():
     out["after_spawn"] = world_snap(world)
 
     frames = []
-    for i in range(25):
+    for i in range(60):
         world.update(0.05, 60)
         if (i + 1) % 5 == 0:
             frames.append(world_snap(world))
@@ -475,6 +463,7 @@ def main():
             "fatigue": world.player.ai.fatigue,
             "task": world.player.ai.memory.get("current_task"),
             "menu": world.world_menu.active_menu,
+            "menu_text": list(world.world_menu.text_queue),
             "range": world.display_weapon_range,
             "scale": world.scale,
         })
@@ -492,6 +481,7 @@ def main():
         "task": world.player.ai.memory.get("current_task"),
         "menu": world.world_menu.active_menu,
         "menu_state": world.world_menu.menu_state,
+        "menu_text": list(world.world_menu.text_queue),
         "range": world.display_weapon_range,
         "scale": world.scale,
         "map": world.map_enabled,

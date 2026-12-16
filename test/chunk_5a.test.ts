@@ -204,6 +204,7 @@ function worldSnap(world: any): any {
         player_faction: world.player_spawn_faction,
         menu: world.world_menu.active_menu,
         menu_state: world.world_menu.menu_state,
+        menu_text: world.world_menu.text_queue.slice(),
         text: world.text_queue.slice(),
         debug_text: world.debug_text_queue.slice(),
         vehicle_text: world.vehicle_text_queue.slice(),
@@ -364,18 +365,6 @@ test("world matches the python simulation", () => {
     const civilianSquad = makeSquad(world, "civilian", [civilian]);
 
     check("spawn_player", world.spawn_player());
-    germanSquad.squad_leader = world.player;
-    const walker = world.player === german_a ? german_b : german_a;
-    walker.ai.switch_task_move_to_location([520, 140], null);
-    soviet_b.ai.switch_task_move_to_location([620, 40], null);
-    sovietSquad.squad_leader = soviet_b;
-    civilianSquad.squad_leader = civilian;
-    for (const human of [german_a, german_b, soviet_a, soviet_b, civilian]) {
-        human.ai.last_target_eval_time = 0;
-        human.ai.target_eval_rate = 100000;
-        human.ai.human_targets = [];
-        human.ai.vehicle_targets = [];
-    }
     check("exists_before_add", world.check_object_exists(german_a));
     world.process_add_remove_queue();
     check("exists_after_add", world.check_object_exists(german_a));
@@ -410,7 +399,7 @@ test("world matches the python simulation", () => {
     check("after_spawn", worldSnap(world));
 
     const frames = [];
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 60; i++) {
         world.update(0.05, 60);
         if ((i + 1) % 5 === 0) {
             frames.push(worldSnap(world));
@@ -454,6 +443,7 @@ test("world matches the python simulation", () => {
             fatigue: world.player.ai.fatigue,
             task: py_mapping_get(world.player.ai.memory, "current_task", null),
             menu: world.world_menu.active_menu,
+            menu_text: world.world_menu.text_queue.slice(),
             range: world.display_weapon_range,
             scale: world.scale,
         });
@@ -472,6 +462,7 @@ test("world matches the python simulation", () => {
         task: py_mapping_get(world.player.ai.memory, "current_task", null),
         menu: world.world_menu.active_menu,
         menu_state: world.world_menu.menu_state,
+        menu_text: world.world_menu.text_queue.slice(),
         range: world.display_weapon_range,
         scale: world.scale,
         map: world.map_enabled,

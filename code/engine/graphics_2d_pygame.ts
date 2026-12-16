@@ -50,8 +50,10 @@ import {
     py_getattr,
     py_hasattr,
     py_is_dict,
+    py_is_float_field,
     py_or,
     py_print,
+    py_str_round,
 } from "../ts_compat/py_runtime.js";
 
 function islice(seq: any, stop: number): any[] {
@@ -400,7 +402,7 @@ export class Graphics_2D_Pygame {
         }
         pygame.image.save(
             this.screen,
-            this.screenshot_folder + "/twe-" + py_float_str(py_round(this.world.world_seconds, 2)) + ".png"
+            this.screenshot_folder + "/twe-" + py_str_round(this.world.world_seconds, 2, py_is_float_field(this.world, "world_seconds")) + ".png"
         );
     }
 

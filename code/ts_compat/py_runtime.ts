@@ -841,8 +841,93 @@ export function py_float(value: any): number {
         return value ? 1 : 0;
     }
     const s = String(value).trim();
-    if (!/^[-+]?(?:(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|inf(?:inity)?|nan)$/i.test(s)) {
+    // Python accepts inf/infinity in any case. Number("inf") is NaN, so the
+    // inf forms are translated before the numeric parse.
+    const match = /^[+-]?(?:(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|inf(?:inity)?|nan)$/i.exec(s);
+    if (match === null) {
         throw new PyError("ValueError", "could not convert string to float: " + py_repr(value));
     }
+    const lower = s.toLowerCase();
+    if (lower === "inf" || lower === "+inf" || lower === "infinity" || lower === "+infinity") {
+        return Infinity;
+    }
+    if (lower === "-inf" || lower === "-infinity") {
+        return -Infinity;
+    }
+    if (lower === "nan" || lower === "+nan" || lower === "-nan") {
+        return NaN;
+    }
     return Number(s);
+}
+
+// Fields whose current value is a Python float, including whole numbers
+// such as 100.0. JS has one number type, so str() cannot tell 100 from
+// 100.0 unless the assignment that promoted the field recorded it.
+const FLOAT_FIELDS: WeakMap<object, Set<string>> = new WeakMap();
+
+export function py_mark_float(owner: any, field: string): void {
+    if (owner === null || typeof owner !== "object") {
+        return;
+    }
+    let set = FLOAT_FIELDS.get(owner);
+    if (set === undefined) {
+        set = new Set();
+        FLOAT_FIELDS.set(owner, set);
+    }
+    set.add(field);
+}
+
+export function py_unmark_float(owner: any, field: string): void {
+    if (owner === null || typeof owner !== "object") {
+        return;
+    }
+    const set = FLOAT_FIELDS.get(owner);
+    if (set !== undefined) {
+        set.delete(field);
+    }
+}
+
+export function py_is_float_field(owner: any, field: string): boolean {
+    if (owner === null || typeof owner !== "object") {
+        return false;
+    }
+    const set = FLOAT_FIELDS.get(owner);
+    return set !== undefined && set.has(field);
+}
+
+export function py_float_str(value: any): string {
+    // str() of a Python float. Whole values keep the trailing .0.
+    const text = py_str(value);
+    if (
+        typeof value === "number"
+        && Number.isFinite(value)
+        && text.indexOf(".") === -1
+        && text.indexOf("e") === -1
+        && text.indexOf("E") === -1
+    ) {
+        return text + ".0";
+    }
+    return text;
+}
+
+// str() of a number that may be a Python int or a Python float.
+// A non-integral value can only be a float. A whole value is an int
+// unless as_float says a float operation produced it.
+export function py_str_num(value: any, as_float: boolean = false): string {
+    const n = typeof value === "number" ? value : Number(value);
+    if (as_float || !Number.isInteger(n)) {
+        return py_float_str(n);
+    }
+    return py_str(n);
+}
+
+// str(round(value, ndigits)). Python round keeps the input's type, so
+// round(100, 1) is the int 100 and round(100.0, 1) is the float 100.0.
+export function py_str_round(value: any, ndigits: number, as_float: boolean = false): string {
+    const n = typeof value === "number" ? value : Number(value);
+    const rounded = py_round(n, ndigits);
+    if (as_float || !Number.isInteger(n)) {
+        return py_float_str(rounded);
+    }
+    return py_str(rounded);
 }

@@ -21,25 +21,16 @@ import * as log from "./log.js";
 import * as self_debug_world from "./self_debug_world.js";
 import { VehicleCrewAction } from "../ai/ai_human_vehicle_crew_action.js";
 import { PyError, dict_has, py_bool, py_floordiv, py_int, py_round_int } from "../ts_compat/python_semantics.js";
-import { py_mapping_get, py_print, py_round, py_str } from "../ts_compat/py_runtime.js";
+import { py_float_str, py_is_float_field, py_mapping_get, py_print, py_str, py_str_num, py_str_round } from "../ts_compat/py_runtime.js";
 
 void world_radio;
 
 // global variables
 
-function py_float_str(value: any): string {
-    // str() of a Python float. Whole values keep the trailing .0.
-    const text = py_str(value);
-    if (
-        typeof value === "number"
-        && Number.isFinite(value)
-        && text.indexOf(".") === -1
-        && text.indexOf("e") === -1
-        && text.indexOf("E") === -1
-    ) {
-        return text + ".0";
-    }
-    return text;
+function py_stat(ai: any, field: string, digits: number): string {
+    // str(round(field, digits)). The field starts as an int and becomes a
+    // float only after a float operation records that on the object.
+    return py_str_round(ai[field], digits, py_is_float_field(ai, field));
 }
 
 function py_isdigit(value: any): boolean {
@@ -810,16 +801,16 @@ export class World_Menu {
         this.text_queue = [];
         this.text_queue.push("-- Eat/Drink Menu --");
         this.text_queue.push(
-            "Blood Pressure: " + py_float_str(py_round(this.selected_object.ai.blood_pressure, 1))
+            "Blood Pressure: " + py_stat(this.selected_object.ai, "blood_pressure", 1)
         );
         this.text_queue.push(
-            "Hunger: " + py_float_str(py_round(this.selected_object.ai.hunger, 1))
+            "Hunger: " + py_stat(this.selected_object.ai, "hunger", 1)
         );
         this.text_queue.push(
-            "Thirst: " + py_float_str(py_round(this.selected_object.ai.thirst, 1))
+            "Thirst: " + py_stat(this.selected_object.ai, "thirst", 1)
         );
         this.text_queue.push(
-            "Fatigue " + py_float_str(py_round(this.selected_object.ai.fatigue, 1))
+            "Fatigue " + py_stat(this.selected_object.ai, "fatigue", 1)
         );
 
         const selectable_objects = [];
@@ -941,16 +932,16 @@ export class World_Menu {
         this.text_queue = [];
         this.text_queue.push("-- First Aid Menu --");
         this.text_queue.push(
-            "Blood Pressure: " + py_float_str(py_round(this.selected_object.ai.blood_pressure, 1))
+            "Blood Pressure: " + py_stat(this.selected_object.ai, "blood_pressure", 1)
         );
         this.text_queue.push(
-            "Hunger: " + py_float_str(py_round(this.selected_object.ai.hunger, 1))
+            "Hunger: " + py_stat(this.selected_object.ai, "hunger", 1)
         );
         this.text_queue.push(
-            "Thirst: " + py_float_str(py_round(this.selected_object.ai.thirst, 1))
+            "Thirst: " + py_stat(this.selected_object.ai, "thirst", 1)
         );
         this.text_queue.push(
-            "Fatigue " + py_float_str(py_round(this.selected_object.ai.fatigue, 1))
+            "Fatigue " + py_stat(this.selected_object.ai, "fatigue", 1)
         );
 
         const selectable_objects = [];
@@ -1204,16 +1195,16 @@ export class World_Menu {
             this.text_queue.push("--- Stats ---");
             this.text_queue.push(
                 "Blood Pressure: "
-                + py_float_str(py_round(this.selected_object.ai.blood_pressure, 1))
+                + py_stat(this.selected_object.ai, "blood_pressure", 1)
             );
             this.text_queue.push(
-                "Hunger: " + py_float_str(py_round(this.selected_object.ai.hunger, 1))
+                "Hunger: " + py_stat(this.selected_object.ai, "hunger", 1)
             );
             this.text_queue.push(
-                "Thirst: " + py_float_str(py_round(this.selected_object.ai.thirst, 1))
+                "Thirst: " + py_stat(this.selected_object.ai, "thirst", 1)
             );
             this.text_queue.push(
-                "Fatigue " + py_float_str(py_round(this.selected_object.ai.fatigue, 1))
+                "Fatigue " + py_stat(this.selected_object.ai, "fatigue", 1)
             );
             this.text_queue.push(
                 "Confirmed Kills: " + py_str(this.selected_object.ai.confirmed_kills)
@@ -1416,7 +1407,7 @@ export class World_Menu {
         if (this.selected_object.ai.battery !== null) {
             this.text_queue.push(
                 "Battery State of Charge: "
-                + py_float_str(py_round(this.selected_object.ai.battery.ai.state_of_charge, 2))
+                + py_str_round(this.selected_object.ai.battery.ai.state_of_charge, 2, py_is_float_field(this.selected_object.ai.battery.ai, "state_of_charge"))
                 + "/"
                 + py_str(this.selected_object.ai.battery.ai.max_capacity)
             );
@@ -2088,7 +2079,7 @@ export class World_Menu {
                 this.text_queue.push("Vehicle: " + py_str(this.selected_object.name));
                 this.text_queue.push("Current Vehicle Role: " + py_str(currentRole.role_name));
                 this.text_queue.push(
-                    "Your BP: " + py_float_str(this.world.player.ai.blood_pressure)
+                    "Your BP: " + py_str_num(this.world.player.ai.blood_pressure, py_is_float_field(this.world.player.ai, "blood_pressure"))
                 );
                 this.text_queue.push("");
 
@@ -2179,7 +2170,7 @@ export class World_Menu {
                 this.text_queue.push("distance from player: " + py_float_str(distance));
 
                 this.text_queue.push(
-                    "rotation angle: " + py_str(this.selected_object.rotation_angle)
+                    "rotation angle: " + py_float_str(this.selected_object.rotation_angle)
                 );
                 this.text_queue.push(
                     "throttle: " + py_str(this.selected_object.ai.throttle)
@@ -2191,7 +2182,7 @@ export class World_Menu {
                     "wheel steering: " + py_str(this.selected_object.ai.wheel_steering)
                 );
                 this.text_queue.push(
-                    "vehicle speed: " + py_str(this.selected_object.ai.current_speed)
+                    "vehicle speed: " + py_float_str(this.selected_object.ai.current_speed)
                 );
                 this.text_queue.push(
                     "acceleration: " + py_str(this.selected_object.ai.acceleration)
