@@ -201,12 +201,26 @@ export function py_try_int(value: any, fallback: number = 0): number {
     }
 }
 
+const HAS_OWN = Object.prototype.hasOwnProperty;
+
 export function py_bool(value: any): boolean {
-    if (value == null || value === false || value === 0 || value === "") {
-        return false;
+    // typeof first. Booleans, numbers, and strings are the common case.
+    // NaN is truthy in Python. -0 is falsy, and -0 === 0 in JavaScript.
+    const kind = typeof value;
+    if (kind === "boolean") {
+        return value;
     }
-    if (typeof value === "number" && Number.isNaN(value)) {
-        return true;
+    if (kind === "number") {
+        return value !== 0;
+    }
+    if (kind === "string") {
+        return value.length !== 0;
+    }
+    if (kind !== "object") {
+        return value != null;
+    }
+    if (value === null) {
+        return false;
     }
     if (Array.isArray(value)) {
         return value.length !== 0;
@@ -214,13 +228,16 @@ export function py_bool(value: any): boolean {
     if (value instanceof Map || value instanceof Set) {
         return value.size !== 0;
     }
-    if (typeof value === "object") {
-        const proto = Object.getPrototypeOf(value);
-        if (proto === Object.prototype || proto === null) {
-            return Object.keys(value).length !== 0;
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+        for (const key in value) {
+            if (HAS_OWN.call(value, key)) {
+                return true;
+            }
         }
-        return true;
+        return false;
     }
+    // Class instances stay true even with no fields.
     return true;
 }
 

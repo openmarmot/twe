@@ -7,15 +7,50 @@
  * and print formatting. See code/PORTING_TS.md.
  */
 
-import { dict_has, py_bool as py_bool_base, py_round, PyError } from "./python_semantics.js";
+import { dict_has, py_round, PyError } from "./python_semantics.js";
 
 export { PyError, py_round };
 
+const HAS_OWN = Object.prototype.hasOwnProperty;
+const PLAIN_OBJECT = Object.prototype;
+
 export function py_bool(value: any): boolean {
+    // typeof first so a boolean or a number never pays for instanceof.
+    const kind = typeof value;
+    if (kind === "boolean") {
+        return value;
+    }
+    if (kind === "number") {
+        return value !== 0;
+    }
+    if (kind === "string") {
+        return value.length !== 0;
+    }
+    if (kind !== "object") {
+        return value != null;
+    }
+    if (value === null) {
+        return false;
+    }
+    if (Array.isArray(value)) {
+        return value.length !== 0;
+    }
     if (value instanceof PyDict) {
         return value.size !== 0;
     }
-    return py_bool_base(value);
+    if (value instanceof Map || value instanceof Set) {
+        return value.size !== 0;
+    }
+    const proto = Object.getPrototypeOf(value);
+    if (proto === PLAIN_OBJECT || proto === null) {
+        for (const key in value) {
+            if (HAS_OWN.call(value, key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return true;
 }
 
 export function py_not(value: any): boolean {
@@ -269,6 +304,29 @@ function normalize_index(n: number, index: number): number {
 }
 
 export function py_get(obj: any, key: any): any {
+    // String keys on plain objects and class fields are the hot path
+    // (memory dicts). Own-property lookup returns before PyDict/Map.
+    if (typeof key === "string") {
+        if (obj !== null && typeof obj === "object") {
+            if (!Array.isArray(obj)) {
+                if (HAS_OWN.call(obj, key)) {
+                    return obj[key];
+                }
+                if (obj instanceof PyDict || obj instanceof Map) {
+                    if (!obj.has(key)) {
+                        throw new PyError("KeyError", String(key));
+                    }
+                    return obj.get(key);
+                }
+                throw new PyError("KeyError", String(key));
+            }
+            throw new PyError("TypeError", "list indices must be integers");
+        }
+        if (typeof obj === "string") {
+            throw new PyError("TypeError", "string indices must be integers");
+        }
+        throw new PyError("TypeError", "'NoneType' object is not subscriptable");
+    }
     if (typeof obj === "string") {
         if (typeof key !== "number") {
             throw new PyError("TypeError", "string indices must be integers");
@@ -299,7 +357,7 @@ export function py_get(obj: any, key: any): any {
         throw new PyError("TypeError", "'NoneType' object is not subscriptable");
     }
     if (typeof obj === "object") {
-        if (Object.prototype.hasOwnProperty.call(obj, key)) {
+        if (HAS_OWN.call(obj, key)) {
             return obj[key];
         }
         throw new PyError("KeyError", String(key));
@@ -308,6 +366,20 @@ export function py_get(obj: any, key: any): any {
 }
 
 export function py_set(obj: any, key: any, value: any): void {
+    // Plain-object string keys (memory writes) assign directly.
+    if (typeof key === "string" && obj !== null && typeof obj === "object" && !Array.isArray(obj)) {
+        const proto = Object.getPrototypeOf(obj);
+        if (proto === PLAIN_OBJECT || proto === null) {
+            obj[key] = value;
+            return;
+        }
+        if (obj instanceof PyDict || obj instanceof Map) {
+            obj.set(key, value);
+            return;
+        }
+        obj[key] = value;
+        return;
+    }
     if (Array.isArray(obj) || obj instanceof Uint8Array) {
         const i = normalize_index(obj.length, key);
         obj[i] = value;

@@ -286,6 +286,9 @@ import "./object_defs/weapons/throwables/panzerfaust_60.js";
 import "./object_defs/weapons/throwables/panzerschreck.js";
 import "./object_defs/weapons/throwables/rg_42_grenade.js";
 import "./object_defs/weapons/throwables/rpg43.js";
+import { py_round } from "../ts_compat/python_semantics.js";
+import { AIContainer } from "../ai/ai_container.js";
+import "./object_defs/humans/register_humans.js";
 import "./object_defs/vehicles/register_vehicles.js";
 
 // keeps the AI class imports live. their methods are the other direction.
@@ -1400,7 +1403,223 @@ export function spawn_heat_jet(
 }
 
 // ------------------------------------------------------------------------------
+// Human loadouts. Chunk 4B. These are the world_builder helpers the human
+// object definitions and ai_human call. Kept in one block so the vehicle
+// and menu ports can land around them.
+
+export const list_consumables_common = ["green_apple", "potato", "turnip", "cucumber", "pickle", "german_field_rations", "soviet_field_rations", "german_white_beans", "soviet_white_beans", "german_herrings", "soviet_herrings", "kvass", "canned_peas", "canned_carrots", "sauerkraut"];
+
+export const list_guns_pistols = [
+    "1911",
+    "ppk",
+    "tt33",
+    "c96",
+    "c96_red_9",
+    "walther_p38",
+    "luger_p08",
+    "nagant_m1895",
+];
+
+// ------------------------------------------------------------------------------
+export function add_random_pistol_to_inventory(wo: any, world: any): void {
+    // adds a random pistol to the inventory
+
+    const pistol_type = random.choice(list_guns_pistols);
+    const pistol = spawn_object(world, wo.world_coords, pistol_type, false);
+    wo.add_inventory(pistol);
+    const magazine_type = pistol.ai.magazine.world_builder_identity;
+    for (let _i = 0; _i < 2; _i++) {
+        wo.add_inventory(spawn_object(world, wo.world_coords, magazine_type, false));
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function add_standard_loadout(wo: any, world: any, loadout: any): void {
+    // adds a standard loadout to the world object
+    // loadout - list of strings that correspond to the loadout
+    // returns the world object with the loadout added
+
+    if (loadout === "dp28") {
+        wo.add_inventory(spawn_object(world, [0, 0], "dp28", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "dp28_magazine", false));
+        }
+    } else if (loadout === "fg42-type1") {
+        wo.add_inventory(spawn_object(world, [0, 0], "fg42-type1", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "fg42_type1_magazine", false));
+        }
+    } else if (loadout === "fg42-type2") {
+        wo.add_inventory(spawn_object(world, [0, 0], "fg42-type2", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "fg42_type2_magazine", false));
+        }
+    } else if (loadout === "g41w") {
+        wo.add_inventory(spawn_object(world, [0, 0], "g41w", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "g41w_magazine", false));
+        }
+    } else if (loadout === "kar98k") {
+        wo.add_inventory(spawn_object(world, [0, 0], "kar98k", false));
+        for (let _i = 0; _i < 12; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "kar98k_magazine", false));
+        }
+    } else if (loadout === "kar98k_schiessbecher") {
+        wo.add_inventory(spawn_object(world, [0, 0], "kar98k_schiessbecher", false));
+        for (let _i = 0; _i < 12; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "kar98k_magazine", false));
+        }
+
+        // this is likely excessive but it represents squad mates carrying grenades
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "schiessbecher_grenade", false));
+        }
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "schiessbecher_grenade_heat", false));
+        }
+    } else if (loadout === "k43") {
+        wo.add_inventory(spawn_object(world, [0, 0], "k43", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "k43_magazine", false));
+        }
+    } else if (loadout === "mg15") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mg15", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mg15_drum_magazine", false));
+        }
+    } else if (loadout === "mg34") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mg34", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mg34_drum_magazine", false));
+        }
+    } else if (loadout === "mg42") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mg42", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mg34_drum_magazine", false));
+        }
+    } else if (loadout === "mg26t") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mg26t", false));
+        for (let _i = 0; _i < 8; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mg26t_magazine", false));
+        }
+    } else if (loadout === "mosin_nagant") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mosin_nagant", false));
+        for (let _i = 0; _i < 12; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mosin_magazine", false));
+        }
+    } else if (loadout === "mp40") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mp40", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mp40_magazine", false));
+        }
+    } else if (loadout === "mp35") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mp35", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mp35_magazine", false));
+        }
+    } else if (loadout === "panzerschreck") {
+        wo.add_inventory(spawn_object(world, [0, 0], "panzerschreck", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "panzerschreck_magazine", false));
+        }
+    } else if (loadout === "pps43") {
+        wo.add_inventory(spawn_object(world, [0, 0], "pps43", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "pps43_magazine", false));
+        }
+    } else if (loadout === "ppsh41") {
+        wo.add_inventory(spawn_object(world, [0, 0], "ppsh41", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "ppsh41_box_magazine", false));
+        }
+    } else if (loadout === "ptrs_41") {
+        wo.add_inventory(spawn_object(world, [0, 0], "ptrs_41", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "ptrs_41_magazine", false));
+        }
+    } else if (loadout === "standard_german_gear") {
+        wo.add_inventory(spawn_object(world, [0, 0], "helmet_stahlhelm", false));
+        wo.add_inventory(spawn_object(world, [0, 0], "model24", false));
+        wo.add_inventory(spawn_object(world, [0, 0], "bandage", false));
+        wo.ai.wallet["German Military Script"] = py_round(random.uniform(0.05, 1.5), 2);
+    } else if (loadout === "standard_soviet_gear") {
+        wo.add_inventory(spawn_object(world, [0, 0], "helmet_ssh40", false));
+        wo.add_inventory(spawn_object(world, [0, 0], "rg_42_grenade", false));
+        wo.add_inventory(spawn_object(world, [0, 0], "bandage", false));
+        wo.ai.wallet["Soviet Ruble"] = py_round(random.uniform(0.05, 1.5), 2);
+    } else if (loadout === "stg44") {
+        wo.add_inventory(spawn_object(world, [0, 0], "stg44", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "stg44_magazine", false));
+        }
+    } else if (loadout === "svt40") {
+        wo.add_inventory(spawn_object(world, [0, 0], "svt40", false));
+        for (let _i = 0; _i < 6; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "svt40_magazine", false));
+        }
+    } else if (loadout === "kar98k-zf41") {
+        wo.add_inventory(spawn_object(world, [0, 0], "kar98k-zf41", false));
+        for (let _i = 0; _i < 12; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "kar98k_magazine", false));
+        }
+    } else if (loadout === "mp3008") {
+        wo.add_inventory(spawn_object(world, [0, 0], "mp3008", false));
+        for (let _i = 0; _i < 4; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "mp3008_magazine", false));
+        }
+    } else if (loadout === "nagant_m1895") {
+        wo.add_inventory(spawn_object(world, [0, 0], "nagant_m1895", false));
+        for (let _i = 0; _i < 3; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "nagant_m1895_magazine", false));
+        }
+    } else if (loadout === "tt33") {
+        wo.add_inventory(spawn_object(world, [0, 0], "tt33", false));
+        for (let _i = 0; _i < 2; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "tt33_magazine", false));
+        }
+    } else if (loadout === "vg1_5") {
+        wo.add_inventory(spawn_object(world, [0, 0], "vg1_5", false));
+        for (let _i = 0; _i < 4; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "stg44_magazine", false));
+        }
+    } else if (loadout === "walther_p38") {
+        wo.add_inventory(spawn_object(world, [0, 0], "walther_p38", false));
+        for (let _i = 0; _i < 2; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "p38_magazine", false));
+        }
+    } else if (loadout === "luger_p08") {
+        wo.add_inventory(spawn_object(world, [0, 0], "luger_p08", false));
+        for (let _i = 0; _i < 2; _i++) {
+            wo.add_inventory(spawn_object(world, [0, 0], "luger_p08_magazine", false));
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_container_body(name: any, world_object: any, image_index: any): void {
+    // spawns a custom container for a body
+    // name
+    // world_object - the world_object that is being replaced
+    // image_index - index of the image to be used - from the world object
+    const z = new WorldObject(
+        world_object.world, [world_object.image_list[image_index]], AIContainer
+    );
+    z.is_container = true;
+    z.name = name;
+    z.world_coords = copy(world_object.world_coords);
+    z.rotation_angle = world_object.rotation_angle;
+    z.ai.inventory = world_object.ai.inventory.slice();
+    z.world_builder_identity = "body";
+    z.volume = world_object.volume;
+    z.weight = world_object.weight;
+    z.collision_radius = world_object.collision_radius;
+    z.is_large_human_pickup = true;
+    z.is_body = true;
+    // containers normally update to handle leaks - this is no update for performance considerations
+    z.no_update = true;
+    z.wo_start();
+}
+
 // Chunk 4A vehicle lists. The vehicle definitions read these by name.
-// Squad lists, gun lists, and sqlite loading stay in world_builder.py.
 export const list_medical = ["bandage", "german_officer_first_aid_kit"];
 export const list_german_military_equipment = ["german_folding_shovel", "german_field_shovel"];
