@@ -4,7 +4,7 @@
  * notes : squad leader specific ai logic extracted from ai_human.py
  */
 
-import { py_any, py_bool, py_eq, py_get, py_in, py_iter, py_len, py_list_remove, py_mapping_get, py_set, py_str } from "../ts_compat/py_runtime.js";
+import { py_and, py_or, py_any, py_bool, py_eq, py_get, py_in, py_iter, py_len, py_list_remove, py_mapping_get, py_set, py_str } from "../ts_compat/py_runtime.js";
 
 import * as random from "../ts_compat/random.js";
 import { copy, deepcopy } from "../ts_compat/copy.js";
@@ -95,7 +95,7 @@ export class AIHumanSquadLeader {
                     cover_dist = (building.collision_radius * 0.5);
                     if (py_bool((bdist > cover_dist))) {
                         recent_fire = ((this.owner.grid_square.last_gun_fired + 30) > this.owner.world.world_seconds);
-                        if (py_bool((((_t: any) => py_bool(_t) ? _t : (recent_fire))(order.order_defend_area)))) {
+                        if (py_bool(py_or(order.order_defend_area, recent_fire))) {
                             if (py_bool(!(py_bool(this.owner.ai.in_vehicle())))) {
                                 this.owner.ai.switch_task_move_to_location(building.world_coords, null);
                                 return true;
@@ -188,7 +188,7 @@ export class AIHumanSquadLeader {
 
         if (py_bool((command_ai !== null))) {
             objective = py_mapping_get(command_ai.plan(), "objective");
-            if (py_bool((((_t: any) => py_bool(_t) ? ((command_ai.area_on_cooldown(objective) === false)) : _t)((((_t: any) => py_bool(_t) ? ((command_ai.area_is_ours(objective) === false)) : _t)((((_t: any) => py_bool(_t) ? (py_in(this.owner.world.world_areas, objective)) : _t)((objective !== null))))))))) {
+            if (py_bool((((_t: any) => py_bool(_t) ? ((command_ai.area_is_ours(objective) === false)) : _t)((((_t: any) => py_bool(_t) ? (py_in(this.owner.world.world_areas, objective)) : _t)((objective !== null)))))) && py_bool((command_ai.area_on_cooldown(objective) === false))) {
                 tactical_order = new TacticalOrder();
                 tactical_order.order_defend_area = true;
                 tactical_order.world_coords = copy(objective.get_location());
@@ -203,7 +203,7 @@ export class AIHumanSquadLeader {
         contested_area = null;
         for (area of py_iter(this.owner.world.world_areas)) {
             if (py_bool(area.is_contested)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? (command_ai.area_on_cooldown(area)) : _t)((command_ai !== null))))) {
+                if (py_bool((command_ai !== null)) && py_bool(command_ai.area_on_cooldown(area))) {
                     continue;
                 }
                 contested_area = area;
@@ -265,7 +265,7 @@ export class AIHumanSquadLeader {
 
             bdist = math_2d.get_distance(this.owner.world_coords, building.world_coords);
             cover_dist = (building.collision_radius * 0.5);
-            if (py_bool((((_t: any) => py_bool(_t) ? ((((_t: any) => py_bool(_t) ? _t : (recent_fire))(has_defend_order))) : _t)((bdist > cover_dist))))) {
+            if (py_bool((bdist > cover_dist)) && py_bool(py_or(has_defend_order, recent_fire))) {
                 if (py_bool(!(py_bool(this.owner.ai.in_vehicle())))) {
                     this.owner.ai.switch_task_move_to_location(building.world_coords, null);
                     this.owner.ai.speak(`Take cover in that ${py_str(building.name)}`);

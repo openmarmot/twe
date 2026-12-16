@@ -59,6 +59,8 @@ class FakeWorld(object):
         self.body_armor_bounces = 0
         self.friendly_fire = False
         self.weapon_use = {}
+        self.medic_heals = 0
+        self.mechanic_fixes = 0
         self.player = SimpleNamespace(world_coords=[100000, 100000], is_player=True)
         self.grid_manager = FakeGridManager()
         self.world_menu = SimpleNamespace(active_menu=None, menu_state="none")
@@ -93,10 +95,19 @@ class FakeWorld(object):
 
 
 class FakeGridManager(object):
+    def __init__(self):
+        self.near_squares = []
+        self.near_humans = []
+        self.near_vehicles = []
+
     def get_grid_squares_near_world_coords(self, coords, distance):
-        return []
+        return self.near_squares
 
     def get_objects_from_grid_squares_near_world_coords(self, coords, distance, humans, vehicles):
+        if humans:
+            return list(self.near_humans)
+        if vehicles:
+            return list(self.near_vehicles)
         return []
 
     def get_objects_from_all_grid_squares(self, humans, vehicles):
@@ -113,6 +124,8 @@ class FakeGrid(object):
         self.wo_objects_container = []
         self.wo_objects_furniture = []
         self.wo_objects_human = []
+        self.grid_size = 500
+        self.center = [0, 0]
 
     def get_terrain_type(self, coords):
         return self.terrain
@@ -461,6 +474,218 @@ def scenario_extra():
     }
 
 
+def scenario_engage():
+    random.seed(81011)
+    world = new_world()
+    human = spawn(world, "german_kar98k", [0, 0])
+    attach(human, world, "german")
+    enemy = spawn(world, "soviet_soldier", [100, 0])
+    attach(enemy, world, "soviet")
+    enemy.ai.terrain = 2
+    enemy.ai.last_shot_time = -1000
+    enemy.ai.recent_noise_or_move = False
+    enemy.ai.in_building = False
+    wall = SimpleNamespace(
+        world_coords=[50, 0], collision_radius=20, name="wall", is_building=True
+    )
+    world_builder.load_magazine(world, human.ai.primary_weapon.ai.magazine, None, False)
+    checks = {
+        "hides_tree": human.ai.terrain_hides_human(enemy, True),
+        "hides_open": human.ai.terrain_hides_human(
+            SimpleNamespace(is_human=True, ai=SimpleNamespace(
+                recently_fired=lambda: False,
+                terrain=0,
+                wearing_camo_still=lambda: False,
+            )),
+            True,
+        ),
+        "visible_900": human.ai.check_visibility(enemy, 900),
+        "los_blocked": human.ai.has_line_of_sight(enemy, [wall]),
+        "los_clear": human.ai.has_line_of_sight(enemy, []),
+    }
+    square = FakeGrid()
+    square.wo_objects_building.append(wall)
+    world.grid_manager.near_squares = [square]
+    world.grid_manager.near_humans = [enemy]
+    human.ai.evaluate_targets(3000)
+    checks["targets_behind_wall"] = len(human.ai.human_targets)
+    human.ai.switch_task_engage_enemy(enemy)
+    human.ai.memory["task_engage_enemy"]["last_think_time"] = 0
+    human.ai.memory["task_engage_enemy"]["think_interval"] = 0
+    human.world.world_seconds = 30
+    human.ai.update_task_engage_enemy()
+    checks["after_think"] = view(human)
+    if human.ai.memory.get("current_task") == "task_engage_enemy":
+        human.ai.memory["task_engage_enemy"]["last_think_time"] = human.world.world_seconds
+        human.ai.memory["task_engage_enemy"]["think_interval"] = 10
+        human.ai.update_task_engage_enemy()
+    checks["after_fire"] = view(human)
+
+    # vehicle branch: anti-tank, then a rifle that has to judge the kubel
+    random.seed(81012)
+    world = new_world()
+    at = spawn(world, "german_kar98k_panzerfaust", [0, 0])
+    attach(at, world, "german")
+    kubel = spawn(world, "german_kubelwagen", [400, 0])
+    kubel.ai.vehicle_disabled = False
+    kubel.ai.current_speed = 0
+    at.ai.switch_task_engage_enemy(kubel)
+    at.ai.memory["task_engage_enemy"]["last_think_time"] = 0
+    at.ai.memory["task_engage_enemy"]["think_interval"] = 0
+    at.world.world_seconds = 40
+    at.ai.update_task_engage_enemy()
+    checks["at_vehicle"] = view(at)
+    checks["at_vehicle"]["disabled"] = kubel.ai.vehicle_disabled
+
+    random.seed(81013)
+    world = new_world()
+    rifle = spawn(world, "german_kar98k", [0, 0])
+    attach(rifle, world, "german")
+    rifle.ai.throwable = None
+    rifle.ai.antitank = None
+    kubel = spawn(world, "german_kubelwagen", [500, 0])
+    kubel.ai.vehicle_disabled = False
+    kubel.ai.current_speed = 40
+    kubel.heading = [1, 0]
+    world_builder.load_magazine(world, rifle.ai.primary_weapon.ai.magazine, None, False)
+    rifle.ai.switch_task_engage_enemy(kubel)
+    rifle.ai.memory["task_engage_enemy"]["last_think_time"] = 0
+    rifle.ai.memory["task_engage_enemy"]["think_interval"] = 0
+    rifle.world.world_seconds = 40
+    rifle.ai.update_task_engage_enemy()
+    checks["rifle_vehicle"] = view(rifle)
+    return checks
+
+
+def scenario_out_of_ammo():
+    random.seed(81014)
+    world = new_world()
+    human = spawn(world, "german_kar98k", [0, 0])
+    squad = attach(human, world, "german")
+    human.ai.primary_weapon.ai.magazine.ai.projectiles = []
+    for item in human.ai.inventory:
+        if item.is_gun_magazine:
+            item.ai.projectiles = []
+    mate = spawn(world, "german_soldier", [40, 0])
+    mate.ai.squad = squad
+    squad.members.append(mate)
+    magazine = spawn(world, "kar98k_magazine", [40, 0])
+    world_builder.load_magazine(world, magazine, None, False)
+    mate.ai.event_add_inventory(magazine)
+    human.ai.switch_task_out_of_ammo()
+    human.ai.update_task_out_of_ammo()
+    found = human.ai.memory.get("task_get_object_from_human")
+    after_search = view(human)
+    after_search["fetch_from"] = None if found is None else found["human"].name
+    after_search["fetch_item"] = None if found is None else found["object"].world_builder_identity
+    if found is not None:
+        human.ai.update_task_get_object_from_human()
+    return {"search": after_search, "after_fetch": view(human)}
+
+
+def scenario_medic():
+    random.seed(81015)
+    world = new_world()
+    medic = spawn(world, "german_medic", [0, 0])
+    attach(medic, world, "german")
+    patient = spawn(world, "german_soldier", [3, 0])
+    attach(patient, world, "german")
+    patient.ai.blood_pressure = 40
+    patient.ai.bleeding = True
+    wounded = medic.ai.get_nearby_wounded_humans([patient], 1000)
+    medic.ai.switch_task_medic(wounded)
+    medic.ai.update_task_medic()
+    return {
+        "wounded": len(wounded),
+        "medic": view(medic),
+        "patient_blood": patient.ai.blood_pressure,
+        "patient_bleeding": patient.ai.bleeding,
+        "heals": world.medic_heals,
+    }
+
+
+def scenario_mechanic():
+    random.seed(81016)
+    world = new_world()
+    mech = spawn(world, "german_mechanic", [0, 0])
+    attach(mech, world, "german")
+    kubel = spawn(world, "german_kubelwagen", [4, 0])
+    kubel.grid_square = world.grid
+    world.grid.wo_objects_vehicle.append(kubel)
+    kubel.ai.vehicle_disabled = True
+    kubel.ai.engines[0].ai.damaged = True
+    if len(kubel.ai.turrets) > 0:
+        kubel.ai.turrets[0].ai.turret_jammed = True
+    damaged = mech.ai.get_nearby_damaged_vehicles(1000)
+    mech.ai.switch_task_mechanic(damaged)
+    mech.ai.update_task_mechanic()
+    return {
+        "found": len(damaged),
+        "mechanic": view(mech),
+        "disabled": kubel.ai.vehicle_disabled,
+        "engine_damaged": kubel.ai.engines[0].ai.damaged,
+        "fixes": world.mechanic_fixes,
+    }
+
+
+def scenario_loot():
+    random.seed(81017)
+    world = new_world()
+    human = spawn(world, "german_soldier", [0, 0])
+    attach(human, world, "german")
+    crate = spawn(world, "small_crate", [3, 0])
+    apple = spawn(world, "green_apple", [3, 0])
+    crate.add_inventory(apple)
+    second = spawn(world, "small_crate", [3, 1])
+    human.ai.switch_task_loot_container(crate, [crate, second], False)
+    human.ai.update_task_loot_container()
+    return view(human)
+
+
+def scenario_collision():
+    random.seed(81018)
+    world = new_world()
+    human = spawn(world, "german_soldier", [0, 0])
+    attach(human, world, "german")
+    shooter = spawn(world, "soviet_mosin_nagant", [300, 0])
+    attach(shooter, world, "soviet")
+    projectile = SimpleNamespace(
+        is_projectile=True,
+        is_grenade=False,
+        is_throwable=False,
+        name="9mm",
+        rotation_angle=15,
+        ai=SimpleNamespace(
+            projectile_type="9mm_124",
+            starting_coords=[80.4, 0],
+            shooter=shooter,
+            weapon=SimpleNamespace(name="mosin_nagant"),
+        ),
+    )
+    human.ai.event_collision(projectile)
+    result = view(human)
+    result["collision_log"] = list(human.ai.collision_log)
+    result["shooter_kills"] = shooter.ai.confirmed_kills
+    result["shooter_probable"] = shooter.ai.probable_kills
+    return result
+
+
+def scenario_flee():
+    random.seed(81019)
+    world = new_world()
+    human = spawn(world, "civilian_man", [0, 0])
+    attach(human, world, "civilian")
+    human.ai.prone = True
+    neighbor = FakeGrid()
+    neighbor.center = [500, 0]
+    neighbor.wo_objects_building.append(SimpleNamespace(
+        world_coords=[520, 10], collision_radius=20, name="barn", is_building=True
+    ))
+    world.grid_manager.near_squares = [world.grid, neighbor]
+    human.ai.civilian_flee_gunfire()
+    return view(human)
+
+
 def main():
     wrap_methods()
     reset_names()
@@ -475,6 +700,13 @@ def main():
         "vehicle": scenario_vehicle(),
         "squad_order": scenario_squad_order(),
         "extra": scenario_extra(),
+        "engage": scenario_engage(),
+        "out_of_ammo": scenario_out_of_ammo(),
+        "medic": scenario_medic(),
+        "mechanic": scenario_mechanic(),
+        "loot": scenario_loot(),
+        "collision": scenario_collision(),
+        "flee": scenario_flee(),
     }
     methods = sorted(
         name

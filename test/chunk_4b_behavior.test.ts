@@ -64,11 +64,27 @@ function deepEqual(actual: any, expected: any, path: string): void {
 }
 
 class FakeGridManager {
-    get_grid_squares_near_world_coords(_coords: any, _distance: any): any[] {
-        return [];
+    near_squares: any[];
+    near_humans: any[];
+    near_vehicles: any[];
+
+    constructor() {
+        this.near_squares = [];
+        this.near_humans = [];
+        this.near_vehicles = [];
     }
 
-    get_objects_from_grid_squares_near_world_coords(_coords: any, _distance: any, _humans: any, _vehicles: any): any[] {
+    get_grid_squares_near_world_coords(_coords: any, _distance: any): any[] {
+        return this.near_squares;
+    }
+
+    get_objects_from_grid_squares_near_world_coords(_coords: any, _distance: any, humans: any, vehicles: any): any[] {
+        if (humans) {
+            return this.near_humans.slice();
+        }
+        if (vehicles) {
+            return this.near_vehicles.slice();
+        }
         return [];
     }
 
@@ -86,6 +102,8 @@ class FakeGrid {
     wo_objects_container: any[];
     wo_objects_furniture: any[];
     wo_objects_human: any[];
+    grid_size: number;
+    center: number[];
 
     constructor() {
         this.last_gun_fired = -1000;
@@ -96,6 +114,8 @@ class FakeGrid {
         this.wo_objects_container = [];
         this.wo_objects_furniture = [];
         this.wo_objects_human = [];
+        this.grid_size = 500;
+        this.center = [0, 0];
     }
 
     get_terrain_type(_coords: any): number {
@@ -115,6 +135,8 @@ class FakeWorld {
     body_armor_bounces: number;
     friendly_fire: boolean;
     weapon_use: Record<string, number>;
+    medic_heals: number;
+    mechanic_fixes: number;
     player: any;
     grid_manager: FakeGridManager;
     world_menu: any;
@@ -132,6 +154,8 @@ class FakeWorld {
         this.body_armor_bounces = 0;
         this.friendly_fire = false;
         this.weapon_use = {};
+        this.medic_heals = 0;
+        this.mechanic_fixes = 0;
         this.player = { world_coords: [100000, 100000], is_player: true };
         this.grid_manager = new FakeGridManager();
         this.world_menu = { active_menu: null, menu_state: "none" };
@@ -525,6 +549,222 @@ function scenario_extra(): any {
     };
 }
 
+function scenario_engage(): any {
+    random.seed(81011);
+    const world = new FakeWorld();
+    const human = spawn(world, "german_kar98k", [0, 0]);
+    attach(human, world, "german");
+    const enemy = spawn(world, "soviet_soldier", [100, 0]);
+    attach(enemy, world, "soviet");
+    enemy.ai.terrain = 2;
+    enemy.ai.last_shot_time = -1000;
+    enemy.ai.recent_noise_or_move = false;
+    enemy.ai.in_building = false;
+    const wall = { world_coords: [50, 0], collision_radius: 20, name: "wall", is_building: true };
+    world_builder.load_magazine(world, human.ai.primary_weapon.ai.magazine, null, false);
+    const checks: Record<string, any> = {
+        hides_tree: human.ai.terrain_hides_human(enemy, true),
+        hides_open: human.ai.terrain_hides_human({
+            is_human: true,
+            ai: {
+                recently_fired: () => false,
+                terrain: 0,
+                wearing_camo_still: () => false,
+            },
+        }, true),
+        visible_900: human.ai.check_visibility(enemy, 900),
+        los_blocked: human.ai.has_line_of_sight(enemy, [wall]),
+        los_clear: human.ai.has_line_of_sight(enemy, []),
+    };
+    const square = new FakeGrid();
+    square.wo_objects_building.push(wall);
+    world.grid_manager.near_squares = [square];
+    world.grid_manager.near_humans = [enemy];
+    human.ai.evaluate_targets(3000);
+    checks["targets_behind_wall"] = human.ai.human_targets.length;
+    human.ai.switch_task_engage_enemy(enemy);
+    human.ai.memory["task_engage_enemy"]["last_think_time"] = 0;
+    human.ai.memory["task_engage_enemy"]["think_interval"] = 0;
+    human.world.world_seconds = 30;
+    human.ai.update_task_engage_enemy();
+    checks["after_think"] = view(human);
+    if (human.ai.memory["current_task"] === "task_engage_enemy") {
+        human.ai.memory["task_engage_enemy"]["last_think_time"] = human.world.world_seconds;
+        human.ai.memory["task_engage_enemy"]["think_interval"] = 10;
+        human.ai.update_task_engage_enemy();
+    }
+    checks["after_fire"] = view(human);
+
+    random.seed(81012);
+    const atWorld = new FakeWorld();
+    const at = spawn(atWorld, "german_kar98k_panzerfaust", [0, 0]);
+    attach(at, atWorld, "german");
+    let kubel = spawn(atWorld, "german_kubelwagen", [400, 0]);
+    kubel.ai.vehicle_disabled = false;
+    kubel.ai.current_speed = 0;
+    at.ai.switch_task_engage_enemy(kubel);
+    at.ai.memory["task_engage_enemy"]["last_think_time"] = 0;
+    at.ai.memory["task_engage_enemy"]["think_interval"] = 0;
+    at.world.world_seconds = 40;
+    at.ai.update_task_engage_enemy();
+    checks["at_vehicle"] = view(at);
+    checks["at_vehicle"]["disabled"] = kubel.ai.vehicle_disabled;
+
+    random.seed(81013);
+    const rifleWorld = new FakeWorld();
+    const rifle = spawn(rifleWorld, "german_kar98k", [0, 0]);
+    attach(rifle, rifleWorld, "german");
+    rifle.ai.throwable = null;
+    rifle.ai.antitank = null;
+    kubel = spawn(rifleWorld, "german_kubelwagen", [500, 0]);
+    kubel.ai.vehicle_disabled = false;
+    kubel.ai.current_speed = 40;
+    kubel.heading = [1, 0];
+    world_builder.load_magazine(rifleWorld, rifle.ai.primary_weapon.ai.magazine, null, false);
+    rifle.ai.switch_task_engage_enemy(kubel);
+    rifle.ai.memory["task_engage_enemy"]["last_think_time"] = 0;
+    rifle.ai.memory["task_engage_enemy"]["think_interval"] = 0;
+    rifle.world.world_seconds = 40;
+    rifle.ai.update_task_engage_enemy();
+    checks["rifle_vehicle"] = view(rifle);
+    return checks;
+}
+
+function scenario_out_of_ammo(): any {
+    random.seed(81014);
+    const world = new FakeWorld();
+    const human = spawn(world, "german_kar98k", [0, 0]);
+    const squad = attach(human, world, "german");
+    human.ai.primary_weapon.ai.magazine.ai.projectiles = [];
+    for (const item of human.ai.inventory) {
+        if (item.is_gun_magazine) {
+            item.ai.projectiles = [];
+        }
+    }
+    const mate = spawn(world, "german_soldier", [40, 0]);
+    mate.ai.squad = squad;
+    squad.members.push(mate);
+    const magazine = spawn(world, "kar98k_magazine", [40, 0]);
+    world_builder.load_magazine(world, magazine, null, false);
+    mate.ai.event_add_inventory(magazine);
+    human.ai.switch_task_out_of_ammo();
+    human.ai.update_task_out_of_ammo();
+    const found = Object.prototype.hasOwnProperty.call(human.ai.memory, "task_get_object_from_human")
+        ? human.ai.memory["task_get_object_from_human"]
+        : null;
+    const after_search = view(human);
+    after_search["fetch_from"] = found === null ? null : found["human"].name;
+    after_search["fetch_item"] = found === null ? null : found["object"].world_builder_identity;
+    if (found !== null) {
+        human.ai.update_task_get_object_from_human();
+    }
+    return { search: after_search, after_fetch: view(human) };
+}
+
+function scenario_medic(): any {
+    random.seed(81015);
+    const world = new FakeWorld();
+    const medic = spawn(world, "german_medic", [0, 0]);
+    attach(medic, world, "german");
+    const patient = spawn(world, "german_soldier", [3, 0]);
+    attach(patient, world, "german");
+    patient.ai.blood_pressure = 40;
+    patient.ai.bleeding = true;
+    const wounded = medic.ai.get_nearby_wounded_humans([patient], 1000);
+    medic.ai.switch_task_medic(wounded);
+    medic.ai.update_task_medic();
+    return {
+        wounded: wounded.length,
+        medic: view(medic),
+        patient_blood: patient.ai.blood_pressure,
+        patient_bleeding: patient.ai.bleeding,
+        heals: world.medic_heals,
+    };
+}
+
+function scenario_mechanic(): any {
+    random.seed(81016);
+    const world = new FakeWorld();
+    const mech = spawn(world, "german_mechanic", [0, 0]);
+    attach(mech, world, "german");
+    const kubel = spawn(world, "german_kubelwagen", [4, 0]);
+    kubel.grid_square = world.grid;
+    world.grid.wo_objects_vehicle.push(kubel);
+    kubel.ai.vehicle_disabled = true;
+    kubel.ai.engines[0].ai.damaged = true;
+    if (kubel.ai.turrets.length > 0) {
+        kubel.ai.turrets[0].ai.turret_jammed = true;
+    }
+    const damaged = mech.ai.get_nearby_damaged_vehicles(1000);
+    mech.ai.switch_task_mechanic(damaged);
+    mech.ai.update_task_mechanic();
+    return {
+        found: damaged.length,
+        mechanic: view(mech),
+        disabled: kubel.ai.vehicle_disabled,
+        engine_damaged: kubel.ai.engines[0].ai.damaged,
+        fixes: world.mechanic_fixes,
+    };
+}
+
+function scenario_loot(): any {
+    random.seed(81017);
+    const world = new FakeWorld();
+    const human = spawn(world, "german_soldier", [0, 0]);
+    attach(human, world, "german");
+    const crate = spawn(world, "small_crate", [3, 0]);
+    const apple = spawn(world, "green_apple", [3, 0]);
+    crate.add_inventory(apple);
+    const second = spawn(world, "small_crate", [3, 1]);
+    human.ai.switch_task_loot_container(crate, [crate, second], false);
+    human.ai.update_task_loot_container();
+    return view(human);
+}
+
+function scenario_collision(): any {
+    random.seed(81018);
+    const world = new FakeWorld();
+    const human = spawn(world, "german_soldier", [0, 0]);
+    attach(human, world, "german");
+    const shooter = spawn(world, "soviet_mosin_nagant", [300, 0]);
+    attach(shooter, world, "soviet");
+    const projectile = {
+        is_projectile: true,
+        is_grenade: false,
+        is_throwable: false,
+        name: "9mm",
+        rotation_angle: 15,
+        ai: {
+            projectile_type: "9mm_124",
+            starting_coords: [80.4, 0],
+            shooter: shooter,
+            weapon: { name: "mosin_nagant" },
+        },
+    };
+    human.ai.event_collision(projectile);
+    const result = view(human);
+    result["collision_log"] = human.ai.collision_log.slice();
+    result["shooter_kills"] = shooter.ai.confirmed_kills;
+    result["shooter_probable"] = shooter.ai.probable_kills;
+    return result;
+}
+
+function scenario_flee(): any {
+    random.seed(81019);
+    const world = new FakeWorld();
+    const human = spawn(world, "civilian_man", [0, 0]);
+    attach(human, world, "civilian");
+    human.ai.prone = true;
+    const neighbor = new FakeGrid();
+    neighbor.center = [500, 0];
+    neighbor.wo_objects_building.push({
+        world_coords: [520, 10], collision_radius: 20, name: "barn", is_building: true,
+    });
+    world.grid_manager.near_squares = [world.grid, neighbor];
+    human.ai.civilian_flee_gunfire();
+    return view(human);
+}
+
 test("ai_human behavior parity", () => {
     reset_names();
     const ran: Record<string, any> = {
@@ -538,6 +778,13 @@ test("ai_human behavior parity", () => {
         vehicle: scenario_vehicle(),
         squad_order: scenario_squad_order(),
         extra: scenario_extra(),
+        engage: scenario_engage(),
+        out_of_ammo: scenario_out_of_ammo(),
+        medic: scenario_medic(),
+        mechanic: scenario_mechanic(),
+        loot: scenario_loot(),
+        collision: scenario_collision(),
+        flee: scenario_flee(),
     };
     for (const key of Object.keys(fixture.scenarios)) {
         deepEqual(ran[key], fixture.scenarios[key], key);
@@ -546,7 +793,7 @@ test("ai_human behavior parity", () => {
 
 test("ai_human behavior coverage was recorded", () => {
     assert.ok(fixture.methods.length >= 90);
-    assert.ok(fixture.touched.length >= 60);
+    assert.ok(fixture.touched.length >= 85);
     const fraction = fixture.touched.length / fixture.methods.length;
-    assert.ok(fraction >= 0.6, "touched " + fixture.touched.length + "/" + fixture.methods.length);
+    assert.ok(fraction >= 0.85, "touched " + fixture.touched.length + "/" + fixture.methods.length);
 });

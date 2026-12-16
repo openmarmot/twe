@@ -10,7 +10,7 @@
  *
  */
 
-import { PyError, py_any, py_bool, py_catch, py_eq, py_float, py_get, py_getattr, py_in, py_iter, py_len, py_list, py_list_pop, py_list_remove, py_mapping_get, py_mapping_pop, py_print, py_round, py_set, py_sort_inplace, py_str } from "../ts_compat/py_runtime.js";
+import { py_and, py_or, PyError, py_any, py_bool, py_catch, py_eq, py_float, py_get, py_getattr, py_in, py_iter, py_len, py_list, py_list_pop, py_list_remove, py_mapping_get, py_mapping_pop, py_print, py_round, py_set, py_sort_inplace, py_str } from "../ts_compat/py_runtime.js";
 
 import * as random from "../ts_compat/random.js";
 import { copy } from "../ts_compat/copy.js";
@@ -330,7 +330,7 @@ export class AIHuman {
             side: any,
             close_distance: any;
         // only consider the round currently loaded in the gun
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (weapon.ai.action_jammed))(weapon.ai.damaged)))) {
+        if (py_bool(weapon.ai.damaged) || py_bool(weapon.ai.action_jammed)) {
             return [false, "weapon damaged"];
         }
         if (py_bool((weapon.ai.magazine === null))) {
@@ -463,7 +463,7 @@ export class AIHuman {
         // final results
         target_coords = [py_add(py_get(target_coords, 0), adjust0), py_add(py_get(target_coords, 1), adjust1)];
         // - compound effect for long range fire -
-        if (py_bool((((_t: any) => py_bool(_t) ? ((!(py_bool(weapon.ai.bipod)))) : _t)((distance > 1000))))) {
+        if (py_bool((distance > 1000)) && py_bool((!(py_bool(weapon.ai.bipod))))) {
             target_coords = [py_add(py_get(target_coords, 0), adjust0), py_add(py_get(target_coords, 1), adjust1)];
         }
         if (py_bool((distance > 2000))) {
@@ -624,7 +624,7 @@ export class AIHuman {
             fullest_count: any,
             item: any,
             count: any;
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : ((this.squad === null)))((gun === null))))) {
+        if (py_bool((gun === null)) || py_bool((this.squad === null))) {
             return [null, null];
         }
         gun_id = gun.world_builder_identity;
@@ -632,7 +632,7 @@ export class AIHuman {
         best_magazine = null;
         best_distance = null;
         for (member of py_iter(this.squad.members)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : ((member.is_human === false)))((member === this.owner))))) {
+            if (py_bool((member === this.owner)) || py_bool((member.is_human === false))) {
                 continue;
             }
             if (py_bool((member.ai.blood_pressure < 1))) {
@@ -646,7 +646,7 @@ export class AIHuman {
                 continue;
             }
             // a closer squadmate is already chosen
-            if (py_bool((((_t: any) => py_bool(_t) ? ((distance >= best_distance)) : _t)((best_distance !== null))))) {
+            if (py_bool(py_and((best_distance !== null), (distance >= best_distance)))) {
                 continue;
             }
             loaded_magazine = null;
@@ -656,7 +656,7 @@ export class AIHuman {
             fullest = null;
             fullest_count = 0;
             for (item of py_iter(member.ai.inventory)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : ((item.is_gun_magazine === false)))((item === loaded_magazine))))) {
+                if (py_bool((item === loaded_magazine)) || py_bool((item.is_gun_magazine === false))) {
                     continue;
                 }
                 if (py_bool((!py_in(item.ai.compatible_guns, gun_id)))) {
@@ -688,7 +688,7 @@ export class AIHuman {
             if (py_bool((gun.ai.rounds_loaded() > 0))) {
                 return true;
             }
-        } else if (py_bool((((_t: any) => py_bool(_t) ? ((py_len(gun.ai.magazine.ai.projectiles) > 0)) : _t)((gun.ai.magazine !== null))))) {
+        } else if (py_bool((gun.ai.magazine !== null)) && py_bool((py_len(gun.ai.magazine.ai.projectiles) > 0))) {
             return true;
         }
         [_human, magazine] = this.find_squad_magazine(gun);
@@ -734,7 +734,7 @@ export class AIHuman {
         for (container of py_iter(this.containers_within(world_coords, max_distance))) {
             inventory = py_getattr(container.ai, "inventory", [], true);
             for (item of py_iter(inventory)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? (item.is_gun) : _t)((gun === null))))) {
+                if (py_bool((gun === null)) && py_bool(item.is_gun)) {
                     matches.push(container);
                     break;
                 }
@@ -744,7 +744,7 @@ export class AIHuman {
                 if (py_bool(py_eq(py_len(item.ai.projectiles), 0))) {
                     continue;
                 }
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : (py_in(item.ai.compatible_guns, gun_id)))((gun_id === null))))) {
+                if (py_bool((gun_id === null)) || py_bool(py_in(item.ai.compatible_guns, gun_id))) {
                     matches.push(container);
                     break;
                 }
@@ -768,7 +768,7 @@ export class AIHuman {
                 continue;
             }
             distance = math_2d.get_distance(this.owner.world_coords, gun.world_coords);
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : ((distance < best_distance)))((best === null))))) {
+            if (py_bool(py_or((best === null), (distance < best_distance)))) {
                 best = gun;
                 best_distance = distance;
             }
@@ -787,7 +787,7 @@ export class AIHuman {
         }
         human = py_get(py_get(this.memory, "task_get_object_from_human"), "human");
         obj = py_get(py_get(this.memory, "task_get_object_from_human"), "object");
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : ((obj === null)))((human === null))))) {
+        if (py_bool(py_or((human === null), (obj === null)))) {
             return true;
         }
         if (py_bool((human.ai.blood_pressure < 1))) {
@@ -796,7 +796,7 @@ export class AIHuman {
         if (py_bool((this.owner.world.check_object_exists(human) === false))) {
             return true;
         }
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (py_eq(py_len(obj.ai.projectiles), 0)))((!py_in(human.ai.inventory, obj)))))) {
+        if (py_bool((!py_in(human.ai.inventory, obj))) || py_bool(py_eq(py_len(obj.ai.projectiles), 0))) {
             return true;
         }
         distance = math_2d.get_distance(this.owner.world_coords, human.world_coords);
@@ -858,10 +858,10 @@ export class AIHuman {
         if (py_bool(py_eq(terrain, 2))) {
             return true;
         }
-        if (py_bool((((_t: any) => py_bool(_t) ? (vegetation_hides) : _t)(py_eq(terrain, 1))))) {
+        if (py_bool(py_and(py_eq(terrain, 1), vegetation_hides))) {
             return true;
         }
-        if (py_bool((((_t: any) => py_bool(_t) ? (target.ai.wearing_camo_still()) : _t)((((_t: any) => py_bool(_t) ? (allow_camo) : _t)(py_eq(terrain, 1))))))) {
+        if (py_bool(py_and(py_eq(terrain, 1), allow_camo)) && py_bool(target.ai.wearing_camo_still())) {
             return true;
         }
         return false;
@@ -982,7 +982,7 @@ export class AIHuman {
         }
         if (py_bool((distance < 2000))) {
             if (py_bool(target.is_human)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : (target.ai.prone))(target.ai.in_building)))) {
+                if (py_bool(target.ai.in_building) || py_bool(target.ai.prone)) {
                     return false;
                 }
                 // a shot gives away a human in the trees. walking does not.
@@ -1091,7 +1091,7 @@ export class AIHuman {
             d_origin = math_2d.get_distance(origin, building.world_coords);
             d_dest = math_2d.get_distance(dest, building.world_coords);
             // both endpoints inside this building -> no wall between them
-            if (py_bool((((_t: any) => py_bool(_t) ? ((d_dest < radius)) : _t)((d_origin < radius))))) {
+            if (py_bool(py_and((d_origin < radius), (d_dest < radius)))) {
                 continue;
             }
             if (py_bool(math_2d.segment_intersects_circle(origin, dest, building.world_coords, radius))) {
@@ -1187,7 +1187,7 @@ export class AIHuman {
                 // i think its better to NOT do anything here.
                 // vehicle gunners have a lot of logic to pick new targets now
             // don't override exiting a vehicle or an ordered foot retreat
-            } else if (py_bool((((_t: any) => py_bool(_t) ? ((this.is_retreating_on_foot() === false)) : _t)((!py_eq(py_get(this.memory, "current_task"), "task_exit_vehicle")))))) {
+            } else if (py_bool((!py_eq(py_get(this.memory, "current_task"), "task_exit_vehicle"))) && py_bool((this.is_retreating_on_foot() === false))) {
                 if (py_bool((this.primary_weapon !== null))) {
                     if (py_bool(this.check_ammo_bool(this.primary_weapon, this.owner))) {
                         this.switch_task_engage_enemy(closest_object);
@@ -1204,7 +1204,7 @@ export class AIHuman {
         let distance: any, collision_description: any, starting_health: any, run_distance: any, destination: any;
         if (py_bool(event_data.is_projectile)) {
             // a man on the ground is a poor target for grenade and shell splinters
-            if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(random.randint(0, 1), 0)) : _t)((((_t: any) => py_bool(_t) ? (this.prone) : _t)(py_eq(event_data.ai.projectile_type, "shrapnel"))))))) {
+            if (py_bool((((_t: any) => py_bool(_t) ? (this.prone) : _t)(py_eq(event_data.ai.projectile_type, "shrapnel")))) && py_bool(py_eq(random.randint(0, 1), 0))) {
                 this.collision_log.push("shrapnel passed over");
                 return;
             }
@@ -1363,7 +1363,7 @@ export class AIHuman {
         world_builder.spawn_object(this.owner.world, this.owner.world_coords, "blood_splatter", true);
         this.collision_log.push("hurt by explosion");
         // a standing man close to the burst is knocked down
-        if (py_bool((((_t: any) => py_bool(_t) ? ((this.in_vehicle() === false)) : _t)((((_t: any) => py_bool(_t) ? ((this.prone === false)) : _t)((power >= 40))))))) {
+        if (py_bool((((_t: any) => py_bool(_t) ? ((this.prone === false)) : _t)((power >= 40)))) && py_bool((this.in_vehicle() === false))) {
             this.prone_state_change();
         }
         // short move to simulate being stunned
@@ -1588,7 +1588,7 @@ export class AIHuman {
         let wounded_humans: any, human: any;
         wounded_humans = [];
         for (human of py_iter(human_list)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((human.ai.blood_pressure > 0)) : _t)((human.ai.blood_pressure < 80))))) {
+            if (py_bool((human.ai.blood_pressure < 80)) && py_bool((human.ai.blood_pressure > 0))) {
                 if (py_bool((math_2d.get_distance(this.owner.world_coords, human.world_coords) < max_range))) {
                     wounded_humans.push(human);
                 }
@@ -1602,7 +1602,7 @@ export class AIHuman {
         let target: any;
         target = null;
         if (py_bool(prefer_soft_target)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? (this.vehicle_targets) : _t)(this.human_targets)))) {
+            if (py_bool(this.human_targets) && py_bool(this.vehicle_targets)) {
                 if (py_bool((py_get(py_get(py_get(this.vehicle_targets, 0).ai.passenger_compartment_armor, "right"), 0) < 2))) {
                     return py_list_pop(this.vehicle_targets, 0);
                 }
@@ -1653,11 +1653,11 @@ export class AIHuman {
                 continue;
             }
             // skip AFVs if the whole squad isn't trained
-            if (py_bool((((_t: any) => py_bool(_t) ? ((squad_afv_training === false)) : _t)(b.ai.requires_afv_training)))) {
+            if (py_bool(py_and(b.ai.requires_afv_training, (squad_afv_training === false)))) {
                 continue;
             }
             // skip non-transport vehicles out of ammo
-            if (py_bool((((_t: any) => py_bool(_t) ? ((b.ai.is_transport === false)) : _t)(b.ai.vehicle_out_of_ammo)))) {
+            if (py_bool(b.ai.vehicle_out_of_ammo) && py_bool((b.ai.is_transport === false))) {
                 continue;
             }
             if (py_bool(py_eq(py_len(near_squad), 0))) {
@@ -1762,13 +1762,13 @@ export class AIHuman {
                 can_reload = false;
                 if (py_bool((turret.ai.primary_weapon !== null))) {
                     [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(turret.ai.primary_weapon, vehicle);
-                    if (py_bool((((_t: any) => py_bool(_t) ? ((ammo_inventory > 0)) : _t)(py_eq(ammo_gun, 0))))) {
+                    if (py_bool(py_and(py_eq(ammo_gun, 0), (ammo_inventory > 0)))) {
                         can_reload = true;
                     }
                 }
                 if (py_bool((turret.ai.coaxial_weapon !== null))) {
                     [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(turret.ai.coaxial_weapon, vehicle);
-                    if (py_bool((((_t: any) => py_bool(_t) ? ((ammo_inventory > 0)) : _t)(py_eq(ammo_gun, 0))))) {
+                    if (py_bool(py_and(py_eq(ammo_gun, 0), (ammo_inventory > 0)))) {
                         can_reload = true;
                     }
                 }
@@ -1785,7 +1785,7 @@ export class AIHuman {
             // check AT weapon first
             if (py_bool((this.antitank !== null))) {
                 [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(this.antitank, this.owner);
-                if (py_bool((((_t: any) => py_bool(_t) ? ((ammo_inventory > 0)) : _t)(py_eq(ammo_gun, 0))))) {
+                if (py_bool(py_and(py_eq(ammo_gun, 0), (ammo_inventory > 0)))) {
                     this.switch_task_reload(this.antitank);
                     this.speak(`reloading ${py_str(this.antitank.name)}`);
                     return;
@@ -1845,10 +1845,10 @@ export class AIHuman {
             // attempt reload. drop if fail
             if (py_bool((this.owner.is_player === false))) {
                 [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(this.antitank, this.owner);
-                if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(ammo_inventory, 0)) : _t)(py_eq(ammo_gun, 0))))) {
+                if (py_bool(py_eq(ammo_gun, 0)) && py_bool(py_eq(ammo_inventory, 0))) {
                     // drop the tube now that it is empty
                     this.drop_object(this.antitank);
-                } else if (py_bool((((_t: any) => py_bool(_t) ? ((ammo_inventory > 0)) : _t)(py_eq(ammo_gun, 0))))) {
+                } else if (py_bool(py_and(py_eq(ammo_gun, 0), (ammo_inventory > 0)))) {
                     this.switch_task_reload(this.antitank);
                 }
             }
@@ -1977,7 +1977,7 @@ export class AIHuman {
         // new_magazine - magazine obj that you want to reload with. if None the function finds a compatible one
         this.add_journal_entry(`Reloaded: ${py_str(weapon.name)}`);
         this.speak("reloading!");
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (weapon.is_handheld_antitank))(weapon.is_gun)))) {
+        if (py_bool(weapon.is_gun) || py_bool(weapon.is_handheld_antitank)) {
             // one reload fills every barrel. the gunner still calls this once.
             if (py_bool(py_getattr(weapon.ai, "multi_barrel", false, true))) {
                 success = weapon.ai.reload_all(obj_with_inventory, new_magazine);
@@ -2008,7 +2008,7 @@ export class AIHuman {
                     }
                 }
             }
-            if (py_bool((((_t: any) => py_bool(_t) ? (obj_with_inventory.is_vehicle) : _t)((new_magazine === null))))) {
+            if (py_bool((new_magazine === null)) && py_bool(obj_with_inventory.is_vehicle)) {
                 biggest = 0;
                 for (b of py_iter(obj_with_inventory.ai.ammo_rack)) {
                     if (py_bool(b.is_gun_magazine)) {
@@ -2025,7 +2025,7 @@ export class AIHuman {
             if (py_bool((new_magazine !== null))) {
                 if (py_bool((old_magazine !== null))) {
                     // empty disintegrating magazines get de-referenced and dissapear
-                    if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(py_len(old_magazine.ai.projectiles), 0)) : _t)(old_magazine.ai.disintegrating)))) {
+                    if (py_bool(old_magazine.ai.disintegrating) && py_bool(py_eq(py_len(old_magazine.ai.projectiles), 0))) {
                         // discard magazine
                     } else {
                         obj_with_inventory.ai.event_add_inventory(old_magazine);
@@ -2210,7 +2210,7 @@ export class AIHuman {
             return null;
         }
         leader = this.squad.squad_leader;
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : ((leader.is_human === false)))((leader === null))))) {
+        if (py_bool((leader === null)) || py_bool((leader.is_human === false))) {
             return null;
         }
         task_mem = py_mapping_get(leader.ai.memory, "task_squad_leader");
@@ -2235,7 +2235,7 @@ export class AIHuman {
         // destination : this is a world_coords
         task_name = "task_move_to_location";
         task_details = {"destination": copy(destination), "moving_object": moving_object, "last_think_time": 0, "think_interval": 0.5, "is_retreat": is_retreat};
-        if (py_bool((((_t: any) => py_bool(_t) ? (this.prone) : _t)(is_retreat)))) {
+        if (py_bool(is_retreat) && py_bool(this.prone)) {
             this.prone_state_change();
         }
         py_set(this.memory, task_name, task_details);
@@ -2420,9 +2420,9 @@ export class AIHuman {
         // A player can go through this if they enter a vehicle
         // this can also be used by a ai in a vehicle already that wants to change role
         // role should be NONE in most cases.
-        if (py_bool((((_t: any) => py_bool(_t) ? (py_in(this.memory, "task_vehicle_crew")) : _t)(py_eq(py_mapping_get(this.memory, "current_task"), "task_vehicle_crew"))))) {
+        if (py_bool(py_eq(py_mapping_get(this.memory, "current_task"), "task_vehicle_crew")) && py_bool(py_in(this.memory, "task_vehicle_crew"))) {
             prev_role = py_get(py_get(this.memory, "task_vehicle_crew"), "vehicle_role");
-            if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(prev_role.human, this.owner)) : _t)((prev_role !== null))))) {
+            if (py_bool((prev_role !== null)) && py_bool(py_eq(prev_role.human, this.owner))) {
                 prev_role.human = null;
                 prev_role.role_occupied = false;
                 if (py_bool(py_eq(prev_role.role_name, "driver"))) {
@@ -2444,14 +2444,14 @@ export class AIHuman {
         }
         // AI vehicle role assignment logic
         vehicle_role = py_next(py_iter(vehicle.ai.vehicle_crew).filter((role) => py_bool((!(py_bool(role.role_occupied))))).map((role) => (role)), null);
-        if (py_bool((((_t: any) => py_bool(_t) ? ((vehicle_role !== null)) : _t)((this.owner.is_player === false))))) {
+        if (py_bool(py_and((this.owner.is_player === false), (vehicle_role !== null)))) {
             // Check if both driver and gunner roles are available
             driver_available = py_any(py_iter(vehicle.ai.vehicle_crew).map((role) => ((((_t: any) => py_bool(_t) ? (role.is_driver) : _t)((!(py_bool(role.role_occupied))))))));
             gunner_available = py_any(py_iter(vehicle.ai.vehicle_crew).map((role) => ((((_t: any) => py_bool(_t) ? (role.is_gunner) : _t)((!(py_bool(role.role_occupied))))))));
             // Prefer gunner if both roles available and close enemies exist
-            if (py_bool((((_t: any) => py_bool(_t) ? (gunner_available) : _t)(driver_available)))) {
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : (this.vehicle_targets))(this.human_targets)))) {
-                    vehicle_role = py_next(py_iter(vehicle.ai.vehicle_crew).filter((role) => py_bool((((_t: any) => py_bool(_t) ? (role.is_gunner) : _t)((!(py_bool(role.role_occupied))))))).map((role) => (role)), vehicle_role);
+            if (py_bool(py_and(driver_available, gunner_available))) {
+                if (py_bool(this.human_targets) || py_bool(this.vehicle_targets)) {
+                    vehicle_role = py_next(py_iter(vehicle.ai.vehicle_crew).filter((role) => py_bool((!(py_bool(role.role_occupied)))) && py_bool(role.is_gunner)).map((role) => (role)), vehicle_role);
                 }
             }
         }
@@ -2501,7 +2501,7 @@ export class AIHuman {
                 // screen position is world position times scale, so the cursor
                 // distance is a throw distance. past the grenade's range it
                 // lands at maximum.
-                if (py_bool((((_t: any) => py_bool(_t) ? (this.owner.world.scale) : _t)((mouse_screen_coords !== null))))) {
+                if (py_bool((mouse_screen_coords !== null)) && py_bool(this.owner.world.scale)) {
                     scale = this.owner.world.scale;
                     dx = ((py_get(mouse_screen_coords, 0) - py_get(this.owner.screen_coords, 0)) / scale);
                     dy = ((py_get(mouse_screen_coords, 1) - py_get(this.owner.screen_coords, 1)) / scale);
@@ -2527,7 +2527,7 @@ export class AIHuman {
             source_result: any,
             destination_result: any,
             z: any;
-        if (py_bool((((_t: any) => py_bool(_t) ? (to_object.is_container) : _t)(from_object.is_liquid)))) {
+        if (py_bool(from_object.is_liquid) && py_bool(to_object.is_container)) {
             source_amount = from_object.volume;
             // add up total destination volume
             destination_amount = 0;
@@ -2566,7 +2566,7 @@ export class AIHuman {
                 this.switch_task_think();
             }
             // identify and categorize targets. should not be run for the player as it can result in new current_task
-            if (py_bool((((_t: any) => py_bool(_t) ? ((this.owner.is_player === false)) : _t)(((this.owner.world.world_seconds - this.last_target_eval_time) > this.target_eval_rate))))) {
+            if (py_bool(((this.owner.world.world_seconds - this.last_target_eval_time) > this.target_eval_rate)) && py_bool((this.owner.is_player === false))) {
                 this.last_target_eval_time = this.owner.world.world_seconds;
                 this.target_eval_rate = random.uniform(1, 6.5);
                 // determine target search distance
@@ -2587,7 +2587,7 @@ export class AIHuman {
                         // needs some search to make decisions
                         max_search_distance = 1500;
                     }
-                } else if (py_bool((((_t: any) => py_bool(_t) ? _t : (this.antitank))(this.primary_weapon)))) {
+                } else if (py_bool(this.primary_weapon) || py_bool(this.antitank)) {
                     max_search_distance = 3000;
                 }
                 this.evaluate_targets(max_search_distance);
@@ -2880,13 +2880,13 @@ export class AIHuman {
             }
             // also check if we should chuck a grenade at it
             if (py_bool((this.throwable !== null))) {
-                if (py_bool((((_t: any) => py_bool(_t) ? ((distance > this.throwable.ai.min_range)) : _t)((distance < this.throwable.ai.range))))) {
+                if (py_bool((distance < this.throwable.ai.range)) && py_bool((distance > this.throwable.ai.min_range))) {
                     if (py_bool(enemy.is_human)) {
                         aim_coords = enemy.world_coords;
                         if (py_bool(enemy.ai.in_vehicle())) {
                             vehicle = py_get(py_get(enemy.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
                             if (py_bool((vehicle.ai.current_speed > 0))) {
-                                speed = Math.max((((_t: any) => py_bool(_t) ? _t : (150))(py_getattr(this.throwable.ai, "max_speed", 150, true))), 1);
+                                speed = Math.max(py_or(py_getattr(this.throwable.ai, "max_speed", 150, true), 150), 1);
                                 if (py_bool(py_getattr(this.throwable.ai, "explode_on_contact", false, true))) {
                                     flight_time = (distance / speed);
                                 } else {
@@ -2897,7 +2897,7 @@ export class AIHuman {
                             }
                         } else if (py_bool(py_eq(py_mapping_get(enemy.ai.memory, "current_task"), "task_move_to_location"))) {
                             destination = py_get(py_get(enemy.ai.memory, "task_move_to_location"), "destination");
-                            speed = Math.max((((_t: any) => py_bool(_t) ? _t : (150))(py_getattr(this.throwable.ai, "max_speed", 150, true))), 1);
+                            speed = Math.max(py_or(py_getattr(this.throwable.ai, "max_speed", 150, true), 150), 1);
                             if (py_bool(py_getattr(this.throwable.ai, "explode_on_contact", false, true))) {
                                 flight_time = (distance / speed);
                             } else {
@@ -2955,13 +2955,13 @@ export class AIHuman {
             }
         } else {
             if (py_bool((this.throwable !== null))) {
-                if (py_bool((((_t: any) => py_bool(_t) ? ((distance > 60)) : _t)((distance < this.throwable.ai.range))))) {
+                if (py_bool(py_and((distance < this.throwable.ai.range), (distance > 60)))) {
                     speed_ok = (enemy.ai.current_speed < 160);
                     armor_ok = (((_t: any) => py_bool(_t) ? _t : (this.throwable.ai.use_antitank))((py_get(py_get(enemy.ai.passenger_compartment_armor, "top"), 0) < 6)));
-                    if (py_bool((((_t: any) => py_bool(_t) ? _t : ((random.random() < 0.5)))((((_t: any) => py_bool(_t) ? (armor_ok) : _t)(speed_ok)))))) {
+                    if (py_bool(py_and(speed_ok, armor_ok)) || py_bool((random.random() < 0.5))) {
                         aim_coords = enemy.world_coords;
                         if (py_bool((enemy.ai.current_speed > 0))) {
-                            speed = Math.max((((_t: any) => py_bool(_t) ? _t : (150))(py_getattr(this.throwable.ai, "max_speed", 150, true))), 1);
+                            speed = Math.max(py_or(py_getattr(this.throwable.ai, "max_speed", 150, true), 150), 1);
                             if (py_bool(py_getattr(this.throwable.ai, "explode_on_contact", false, true))) {
                                 flight_time = (distance / speed);
                             } else {
@@ -3030,7 +3030,7 @@ export class AIHuman {
             this.switch_task_think();
         }
         // check if we are close enough to enter
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (this.owner.is_player))((distance < this.max_distance_to_interact_with_object))))) {
+        if (py_bool((distance < this.max_distance_to_interact_with_object)) || py_bool(this.owner.is_player)) {
             precheck = true;
             if (py_bool((vehicle.ai.check_if_vehicle_is_full() === true))) {
                 precheck = false;
@@ -3175,7 +3175,7 @@ export class AIHuman {
             }
         }
         if (py_bool(py_mapping_get(details, "then_think"))) {
-            if (py_bool((((_t: any) => py_bool(_t) ? (this.check_ammo_bool(this.primary_weapon, this.owner)) : _t)((this.primary_weapon !== null))))) {
+            if (py_bool((this.primary_weapon !== null)) && py_bool(this.check_ammo_bool(this.primary_weapon, this.owner))) {
                 remaining = [];
             }
             if (py_bool((py_len(remaining) > 0))) {
@@ -3185,7 +3185,7 @@ export class AIHuman {
             }
         }
         py_mapping_pop(this.memory, "task_loot_container", null, true);
-        if (py_bool((((_t: any) => py_bool(_t) ? ((py_mapping_get(details, "then_think") !== true)) : _t)(wait_when_done)))) {
+        if (py_bool(wait_when_done) && py_bool((py_mapping_get(details, "then_think") !== true))) {
             this.switch_task_wait(random.randint(14, 30));
         } else {
             this.switch_task_think();
@@ -3240,19 +3240,19 @@ export class AIHuman {
             take = [];
             gun_magazines = [];
             for (b of py_iter(container.ai.inventory)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? (need_medical) : _t)(b.is_medical)))) {
+                if (py_bool(py_and(b.is_medical, need_medical))) {
                     take.push(b);
                     need_medical = false;
-                } else if (py_bool((((_t: any) => py_bool(_t) ? (need_consumable) : _t)(b.is_consumable)))) {
+                } else if (py_bool(py_and(b.is_consumable, need_consumable))) {
                     take.push(b);
                     need_consumable = false;
-                } else if (py_bool((((_t: any) => py_bool(_t) ? (need_grenade) : _t)(b.is_grenade)))) {
+                } else if (py_bool(py_and(b.is_grenade, need_grenade))) {
                     take.push(b);
                     need_grenade = false;
-                } else if (py_bool((((_t: any) => py_bool(_t) ? (need_antitank) : _t)(b.is_handheld_antitank)))) {
+                } else if (py_bool(py_and(b.is_handheld_antitank, need_antitank))) {
                     take.push(b);
                     need_antitank = false;
-                } else if (py_bool((((_t: any) => py_bool(_t) ? (need_gun) : _t)(b.is_gun)))) {
+                } else if (py_bool(py_and(b.is_gun, need_gun))) {
                     take.push(b);
                     need_gun = false;
                 } else if (py_bool(b.is_gun_magazine)) {
@@ -3290,9 +3290,9 @@ export class AIHuman {
             }
             // do this only after we've figured out what we want to grab
             // an ammo search does not take a random object
-            if (py_bool((((_t: any) => py_bool(_t) ? ((then_think === false)) : _t)(py_eq(py_len(take), 0))))) {
+            if (py_bool(py_and(py_eq(py_len(take), 0), (then_think === false)))) {
                 chance = random.randint(1, 5);
-                if (py_bool((((_t: any) => py_bool(_t) ? ((py_len(container.ai.inventory) > 0)) : _t)(py_eq(chance, 1))))) {
+                if (py_bool(py_eq(chance, 1)) && py_bool((py_len(container.ai.inventory) > 0))) {
                     take.push(py_get(container.ai.inventory, 0));
                 }
             }
@@ -3592,7 +3592,7 @@ export class AIHuman {
             py_mapping_pop(this.memory, "task_pickup_objects", null, true);
             // a dropped gun lands within 15 of the body. the body is a
             // container and still has that gun's magazines.
-            if (py_bool((((_t: any) => py_bool(_t) ? ((this.primary_weapon !== null)) : _t)((((_t: any) => py_bool(_t) ? ((this.owner.is_player === false)) : _t)(picked_gun)))))) {
+            if (py_bool((((_t: any) => py_bool(_t) ? ((this.owner.is_player === false)) : _t)(picked_gun))) && py_bool((this.primary_weapon !== null))) {
                 containers = this.containers_with_ammo(this.owner.world_coords, 60, this.primary_weapon);
                 if (py_bool((py_len(containers) > 0))) {
                     this.switch_task_loot_container(py_get(containers, 0), containers, true);
@@ -3701,14 +3701,14 @@ export class AIHuman {
         // -- check if we should prone / un-prone / flee --
         recent_danger = (py_add(this.owner.grid_square.last_gun_fired, 30) > this.owner.world.world_seconds);
         // civilians flee gunfire to a neighboring grid square (prefer buildings)
-        if (py_bool((((_t: any) => py_bool(_t) ? (recent_danger) : _t)(this.is_civilian)))) {
+        if (py_bool(py_and(this.is_civilian, recent_danger))) {
             this.civilian_flee_gunfire();
             return;
         }
         // honor an active squad fallback order before stopping to fight or go prone
-        if (py_bool((((_t: any) => py_bool(_t) ? ((!(py_bool(this.in_vehicle())))) : _t)((!(py_bool(this.is_civilian))))))) {
+        if (py_bool((!(py_bool(this.is_civilian)))) && py_bool((!(py_bool(this.in_vehicle()))))) {
             retreat_order = this.squad_retreat_order();
-            if (py_bool((((_t: any) => py_bool(_t) ? ((retreat_order.world_coords !== null)) : _t)((retreat_order !== null))))) {
+            if (py_bool((retreat_order !== null)) && py_bool((retreat_order.world_coords !== null))) {
                 retreat_dist = math_2d.get_distance(this.owner.world_coords, retreat_order.world_coords);
                 if (py_bool((retreat_dist > 300))) {
                     this.switch_task_move_to_location(retreat_order.world_coords, null, true);
@@ -3718,7 +3718,7 @@ export class AIHuman {
         }
         has_target = py_bool(this.human_targets);
         in_range = false;
-        if (py_bool((((_t: any) => py_bool(_t) ? (has_target) : _t)(this.primary_weapon)))) {
+        if (py_bool(py_and(this.primary_weapon, has_target))) {
             closest = py_get(this.human_targets, 0);
             if (py_bool(closest)) {
                 dist = math_2d.get_distance(this.owner.world_coords, closest.world_coords);
@@ -3726,12 +3726,12 @@ export class AIHuman {
             }
         }
         desired_prone = false;
-        if (py_bool((((_t: any) => py_bool(_t) ? (in_range) : _t)(recent_danger)))) {
+        if (py_bool(py_and(recent_danger, in_range))) {
             desired_prone = true;
-        } else if (py_bool((((_t: any) => py_bool(_t) ? (in_range) : _t)(has_target)))) {
+        } else if (py_bool(py_and(has_target, in_range))) {
             desired_prone = true;
         } else if (py_bool(recent_danger)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((this.morale_check() === false)) : _t)((this.morale < 70))))) {
+            if (py_bool((this.morale < 70)) && py_bool((this.morale_check() === false))) {
                 if (py_bool((this.owner.is_player === false))) {
                     spawn_coords = this.squad.faction_tactical.spawn_location;
                     retreat_distance = random.randint(200, 400);
@@ -3758,7 +3758,7 @@ export class AIHuman {
         // get_target(False, True) falls through to infantry, and the old
         // journal claimed "AT weapon acquired" on every think even though
         // the launcher was already equipped.
-        if (py_bool((((_t: any) => py_bool(_t) ? (this.vehicle_targets) : _t)((this.antitank !== null))))) {
+        if (py_bool((this.antitank !== null)) && py_bool(this.vehicle_targets)) {
             if (py_bool(this.check_ammo_bool(this.antitank, this.owner))) {
                 vehicle_target = py_get(this.vehicle_targets, 0);
                 distance = math_2d.get_distance(this.owner.world_coords, vehicle_target.world_coords);
@@ -3907,7 +3907,7 @@ export class AIHuman {
         // enter squad lead vehicle if they are in one
         } else if (py_bool(this.squad.squad_leader.ai.in_vehicle())) {
             squad_leader_vehicle = py_get(py_get(this.squad.squad_leader.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : ((squad_leader_vehicle.ai.requires_afv_training === false)))((((_t: any) => py_bool(_t) ? (this.is_afv_trained) : _t)(squad_leader_vehicle.ai.requires_afv_training)))))) {
+            if (py_bool((((_t: any) => py_bool(_t) ? (this.is_afv_trained) : _t)(squad_leader_vehicle.ai.requires_afv_training))) || py_bool((squad_leader_vehicle.ai.requires_afv_training === false))) {
                 if (py_bool((squad_leader_vehicle.ai.check_if_vehicle_is_full() === false))) {
                     this.switch_task_enter_vehicle(squad_leader_vehicle, null);
                 }
@@ -3924,7 +3924,7 @@ export class AIHuman {
         // update task_think was getting too long
         // this task is used to figure out something to do when the bot is idle (has nothing urgent to do)
         decision = random.randint(0, 10);
-        if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(decision, 6)) : _t)(this.is_civilian)))) {
+        if (py_bool(this.is_civilian) && py_bool(py_eq(decision, 6))) {
             this.switch_task_trader();
             return;
         }
@@ -3940,7 +3940,7 @@ export class AIHuman {
             }
         } else if (py_bool(py_eq(decision, 3))) {
             // eat
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : ((this.thirst > 20)))((this.hunger > 20))))) {
+            if (py_bool((this.hunger > 20)) || py_bool((this.thirst > 20))) {
                 for (b of py_iter(this.inventory)) {
                     if (py_bool(b.is_consumable)) {
                         this.eat(b);

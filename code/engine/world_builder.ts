@@ -8,8 +8,10 @@
  * list_household_items, the weapon/projectile spawn helpers
  * (spawn_flash, spawn_sparks, spawn_heat_jet, spawn_shrapnel,
  * spawn_shrapnel_cloud, spawn_smoke_cloud, spawn_explosion_and_fire),
- * and the static imports for the object definitions ported so far.
- * Squad lists, sqlite squad loading, and gun lists are not in this file.
+ * squad_data and scenario_data (loaded from game_data), get_squad_map_objects,
+ * and the squad helpers the menus call (costs, custom scenario, quick-battle
+ * roll, summary grouping). Gun lists are not in this file.
+ * The static imports for the object definitions ported so far are here.
  * See PORTING_TS.md.
  *
  * The object-def imports are static, so they run while this module is still
@@ -287,6 +289,7 @@ import "./object_defs/weapons/throwables/rpg43.js";
 import { py_round } from "../ts_compat/python_semantics.js";
 import { AIContainer } from "../ai/ai_container.js";
 import "./object_defs/humans/register_humans.js";
+import "./object_defs/vehicles/register_vehicles.js";
 
 // keeps the AI class imports live. their methods are the other direction.
 export function _cycle_ai_coffee_grinder(): any {
@@ -424,6 +427,682 @@ export function spawn_object(world: any, world_coords: any, object_type: any, sp
     }
     return z;
 }
+
+// ------------------------------------------------------------------------------
+// Squad data and the helpers game_menu / strategic AI call.
+// Kept in one block here, beside spawn_object, so later ports can append
+// at the end of this file without colliding with it.
+// Gun lists stay in world_builder.py until a chunk needs them.
+
+import { MapObject } from "./map_object.js";
+import { select_scenario_rows, select_squad_rows } from "../data/sqlite_data.js";
+import * as battlegroup_generator from "./battlegroup_generator.js";
+import {
+    dict_get,
+    dict_has,
+    py_bool,
+    py_int,
+    py_range,
+} from "../ts_compat/python_semantics.js";
+import {
+    py_catch,
+    py_float,
+    py_mapping_get,
+    py_print,
+    py_sort_inplace,
+    py_str,
+} from "../ts_compat/py_runtime.js";
+
+// ------ variables that get pulled from sqlite -----------------------------------
+export let squad_data: Record<string, any> = {};
+export let scenario_data: any[] = [];
+
+// ------------------------------------------------------------------------------
+// map object world_coords marker for reinforcement units (main force uses [0, 0]).
+// create_squads reads this before positions are reassigned.
+export const REINFORCEMENT_MAP_COORDS: number[] = [1, 0];
+
+export function get_squad_map_objects(squad_name: any, world_coords: any = null): any[] {
+    // get a list of map objects that make up a squad
+    // world_coords - optional spawn marker. default [0, 0] for main force.
+    // use REINFORCEMENT_MAP_COORDS for reinforcement units.
+    if (world_coords === null) {
+        world_coords = [0, 0];
+    }
+
+    let members: string[] = [];
+    if (dict_has(squad_data, squad_name)) {
+        members = [];
+        const parts = String(squad_data[squad_name]["members"]).split(",");
+        for (let i = 0; i < parts.length; i++) {
+            members.push(parts[i].trim());
+        }
+    } else {
+        py_print("squad data", squad_data);
+        log.add_data(
+            "error",
+            "worldbuilder.get_squad_map_objects squad_name "
+            + squad_name
+            + " not recognized",
+            true,
+        );
+    }
+
+    // convert each member to a map_object
+    const map_objects = [];
+    const coords = world_coords.slice();
+    for (let i = 0; i < members.length; i++) {
+        map_objects.push(new MapObject(members[i], "none", coords.slice(), 0, []));
+    }
+
+    return map_objects;
+}
+
+// ------------------------------------------------------------------------------
+export function squad_unit_cost(name: any): number {
+    // Point cost of one squad. Unknown names cost nothing.
+
+    const info = dict_get(squad_data, name, null);
+    if (info === null) {
+        return 0;
+    }
+    try {
+        const raw = dict_get(info, "cost", 0);
+        return py_int(py_bool(raw) ? raw : 0);
+    } catch (err) {
+        if (py_catch(err, ["TypeError", "ValueError"])) {
+            return 0;
+        }
+        throw err;
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function squad_counts_from_names(names: any): any[] {
+    // Collapse a squad name list into first-seen order and counts
+
+    const order: any[] = [];
+    const counts: Record<string, number> = {};
+    if (names === null) {
+        return [order, counts];
+    }
+    for (let i = 0; i < names.length; i++) {
+        let name = names[i];
+        if (name === null) {
+            continue;
+        }
+        name = py_str(name).trim();
+        if (name === "") {
+            continue;
+        }
+        if (!dict_has(counts, name)) {
+            order.push(name);
+            counts[name] = 0;
+        }
+        counts[name] += 1;
+    }
+    return [order, counts];
+}
+
+// ------------------------------------------------------------------------------
+export function squad_force_cost(order: any, counts: any): number {
+    // Point total for a counted squad list
+
+    let total = 0;
+    if (order === null || counts === null) {
+        return total;
+    }
+    for (let i = 0; i < order.length; i++) {
+        const name = order[i];
+        let count: number;
+        try {
+            count = py_int(py_mapping_get(counts, name, 0));
+        } catch (err) {
+            if (py_catch(err, ["TypeError", "ValueError"])) {
+                continue;
+            }
+            throw err;
+        }
+        if (count < 1) {
+            continue;
+        }
+        total += squad_unit_cost(name) * count;
+    }
+    return total;
+}
+
+// ------------------------------------------------------------------------------
+export function expand_squad_counts(order: any, counts: any): any[] {
+    // Expand counted squads into the name list the map loader expects
+
+    const squads: any[] = [];
+    if (order === null || counts === null) {
+        return squads;
+    }
+    for (let i = 0; i < order.length; i++) {
+        const name = order[i];
+        let count: number;
+        try {
+            count = py_int(py_mapping_get(counts, name, 0));
+        } catch (err) {
+            if (py_catch(err, ["TypeError", "ValueError"])) {
+                continue;
+            }
+            throw err;
+        }
+        if (count < 1) {
+            continue;
+        }
+        if (!dict_has(squad_data, name)) {
+            log.add_data(
+                "error", "expand_squad_counts unknown squad: " + py_str(name), true
+            );
+            continue;
+        }
+        for (let n = 0; n < count; n++) {
+            squads.push(name);
+        }
+    }
+    return squads;
+}
+
+// ------------------------------------------------------------------------------
+export function custom_scenario_budget_range(points: any, year: any): number[] {
+    // German budget and the low and high soviet budgets. No roll.
+
+    let german_budget: number;
+    try {
+        german_budget = py_int(points);
+    } catch (err) {
+        if (py_catch(err, ["TypeError", "ValueError"])) {
+            german_budget = 0;
+        } else {
+            throw err;
+        }
+    }
+    if (german_budget < 0) {
+        german_budget = 0;
+    }
+    const range = battlegroup_generator.soviet_advantage_percent_range(year);
+    const low = range[0];
+    const high = range[1];
+    const soviet_low = py_int(german_budget * (100 + low) / 100);
+    const soviet_high = py_int(german_budget * (100 + high) / 100);
+    return [german_budget, soviet_low, soviet_high];
+}
+
+export function custom_scenario_budgets(points: any, year: any = 1944): number[] {
+    // German budget and a soviet budget rolled like a quick battle
+
+    const ranged = custom_scenario_budget_range(points, year);
+    const german_budget = ranged[0];
+    const soviet_budget = battlegroup_generator.roll_soviet_budget(
+        german_budget, year
+    );
+    return [german_budget, soviet_budget];
+}
+
+// ------------------------------------------------------------------------------
+export function custom_scenario_squad_choices(faction: any, year: any): string[] {
+    // Base squads a faction can field in this year. Camo skins are left out.
+
+    // the generator rolls a camo skin from the base squad. the editor adds
+    // the base name, and a skin already in the rolled list stays as its own row.
+    try {
+        year = py_int(year);
+    } catch (err) {
+        if (py_catch(err, ["TypeError", "ValueError"])) {
+            year = 1944;
+        } else {
+            throw err;
+        }
+    }
+    const year_key = "chance_" + py_str(year);
+    const names: string[] = [];
+    const squad_names = Object.keys(squad_data);
+    for (let i = 0; i < squad_names.length; i++) {
+        const name = squad_names[i];
+        const info = squad_data[name];
+        if (dict_get(info, "faction", null) !== faction) {
+            continue;
+        }
+        let chance: number;
+        try {
+            const raw = dict_get(info, year_key, 0);
+            chance = py_int(py_bool(raw) ? raw : 0);
+        } catch (err) {
+            if (py_catch(err, ["TypeError", "ValueError"])) {
+                chance = 0;
+            } else {
+                throw err;
+            }
+        }
+        if (chance <= 0) {
+            continue;
+        }
+        const base = battlegroup_generator.get_camo_base_name(name);
+        if (py_bool(base) && dict_has(squad_data, base)) {
+            continue;
+        }
+        names.push(name);
+    }
+    py_sort_inplace(names, (squad_name: string) => [
+        py_str(dict_get(squad_data[squad_name], "type", "")),
+        squad_name,
+    ]);
+    return names;
+}
+
+// ------------------------------------------------------------------------------
+export function generate_custom_scenario_forces(points: any, year: any): any {
+    // Roll a german and soviet squad list the way a quick battle does.
+    //
+    // No reinforcement roll. The editor that follows is the whole force.
+
+    try {
+        year = py_int(year);
+    } catch (err) {
+        if (py_catch(err, ["TypeError", "ValueError"])) {
+            year = 1944;
+        } else {
+            throw err;
+        }
+    }
+    const budgets = custom_scenario_budgets(points, year);
+    const german_budget = budgets[0];
+    const soviet_budget = budgets[1];
+    const german = battlegroup_generator.create_random_battlegroup(
+        "german", german_budget, squad_data, year
+    );
+    const soviet = battlegroup_generator.create_random_battlegroup(
+        "soviet", soviet_budget, squad_data, year
+    );
+    return {
+        "german": german,
+        "soviet": soviet,
+        "german_budget": german_budget,
+        "soviet_budget": soviet_budget,
+        "year": year,
+    };
+}
+
+// share of each side's squads held back to arrive as reinforcements.
+// counted in squads, not points, so a tank is as likely as a rifle squad
+// of the same count. the old 10% point roll could buy rifles only.
+export const QUICK_BATTLE_REINFORCEMENT_FRACTION = 0.1;
+
+// ------------------------------------------------------------------------------
+export function pull_reinforcements(squad_names: any, fraction: any = QUICK_BATTLE_REINFORCEMENT_FRACTION): any[] {
+    // Hold back a random share of a battlegroup as reinforcements.
+    //
+    // Squads keep their relative order. The held-back squads are a sample of
+    // the full list, so the reinforcement mix matches the force.
+
+    if (!py_bool(squad_names)) {
+        return [[], []];
+    }
+    try {
+        fraction = py_float(fraction);
+    } catch (err) {
+        if (py_catch(err, ["TypeError", "ValueError"])) {
+            fraction = QUICK_BATTLE_REINFORCEMENT_FRACTION;
+        } else {
+            throw err;
+        }
+    }
+    if (fraction <= 0) {
+        return [squad_names.slice(), []];
+    }
+    let count = py_int(squad_names.length * fraction + 0.5);
+    if (count < 1) {
+        return [squad_names.slice(), []];
+    }
+    // the side that is already on the map keeps at least one squad
+    if (count >= squad_names.length) {
+        count = squad_names.length - 1;
+    }
+    if (count < 1) {
+        return [squad_names.slice(), []];
+    }
+    const picked_list = random.sample(py_range(0, squad_names.length), count);
+    const picked: Record<string, boolean> = {};
+    for (let i = 0; i < picked_list.length; i++) {
+        picked[String(picked_list[i])] = true;
+    }
+    const main = [];
+    const reinforcements = [];
+    for (let index = 0; index < squad_names.length; index++) {
+        const name = squad_names[index];
+        if (picked[String(index)]) {
+            reinforcements.push(name);
+        } else {
+            main.push(name);
+        }
+    }
+    return [main, reinforcements];
+}
+
+// ------------------------------------------------------------------------------
+export function split_reinforcements_by_faction(
+    squad_names: any, fraction: any = QUICK_BATTLE_REINFORCEMENT_FRACTION
+): any[] {
+    // Pull reinforcements from each faction's own squads.
+
+    const grouped: Record<string, any[]> = {};
+    const order: string[] = [];
+    for (let i = 0; i < squad_names.length; i++) {
+        const name = squad_names[i];
+        const faction = squad_summary_faction(name);
+        if (!dict_has(grouped, faction)) {
+            grouped[faction] = [];
+            order.push(faction);
+        }
+        grouped[faction].push(name);
+    }
+    const main = [];
+    const reinforcements = [];
+    for (let i = 0; i < order.length; i++) {
+        const faction = order[i];
+        const split = pull_reinforcements(grouped[faction], fraction);
+        const faction_main = split[0];
+        const faction_rein = split[1];
+        for (let j = 0; j < faction_main.length; j++) {
+            main.push(faction_main[j]);
+        }
+        for (let j = 0; j < faction_rein.length; j++) {
+            reinforcements.push(faction_rein[j]);
+        }
+    }
+    return [main, reinforcements];
+}
+
+// ------------------------------------------------------------------------------
+export function roll_quick_battle_forces(battle_option: any): any {
+    // Roll the quick battle year, map, defender, and squad lists.
+    //
+    // Does not build the map. The menu shows this roll before the battle
+    // starts. --quick-battle and --ai-test skip that screen and load at once.
+
+    // normalize - game menu passes string keys; --ai-test / --quick-battle pass ints
+    battle_option = py_str(battle_option);
+
+    const world_area_options = [];
+    world_area_options.push(["town", "town", "town"]);
+    world_area_options.push(["airport", "town"]);
+    const map_areas = random.choice(world_area_options);
+
+    const year = random.choice([1944, 1945]);
+
+    // -- initial troops --
+    let squads: any[] = [];
+    let reinforcement_squads: any[] = [];
+    let points = 0;
+    if (battle_option === "1") {
+        points = 2500;
+    } else if (battle_option === "2") {
+        points = 5000;
+    } else if (battle_option === "3") {
+        points = 10000;
+    }
+
+    // testing
+    else if (battle_option === "4") {
+
+        for (let n = 0; n < 20; n++) {
+            squads.push("Soviet T-70");
+            squads.push("Soviet 1944 Rifle");
+            squads.push("Soviet 1944 Rifle Motorized");
+
+            squads.push("German Sd.kfz.251/9");
+            squads.push("German Sd.kfz.251/2");
+            squads.push("German 1944 Rifle");
+        }
+
+    // bench mark
+    } else if (battle_option === "5") {
+        for (let n = 0; n < 100; n++) {
+            squads.push("Soviet T34-76 Model 1943");
+            squads.push("German Panzer IV Ausf G");
+        }
+    }
+
+    // reinforcements are a sample of the full selection, not a second
+    // purchase. a small extra point roll could only afford rifle squads.
+    let soviet_budget = 0;
+    if (points > 0) {
+        soviet_budget = battlegroup_generator.roll_soviet_budget(
+            points, year
+        );
+        py_print(
+            "soviet advantage: " + py_str(soviet_budget - points) + " "
+            + "(year " + py_str(year) + ", german " + py_str(points) + ")"
+        );
+        const german_groups = battlegroup_generator.create_random_battlegroup(
+            "german", points, squad_data, year
+        );
+        const soviet_groups = battlegroup_generator.create_random_battlegroup(
+            "soviet", soviet_budget, squad_data, year
+        );
+        for (let i = 0; i < german_groups.length; i++) {
+            squads.push(german_groups[i]);
+        }
+        for (let i = 0; i < soviet_groups.length; i++) {
+            squads.push(soviet_groups[i]);
+        }
+        const split = split_reinforcements_by_faction(squads);
+        squads = split[0];
+        reinforcement_squads = split[1];
+    } else {
+        soviet_budget = 0;
+    }
+
+    const defending_faction = random.choice(["german", "soviet", "none", "contested"]);
+    return {
+        "battle_option": battle_option,
+        "year": year,
+        "german_budget": points,
+        "soviet_budget": soviet_budget,
+        "map_areas": map_areas,
+        "defending_faction": defending_faction,
+        "squads": squads,
+        "reinforcement_squads": reinforcement_squads,
+    };
+}
+
+// print order for the battle squad summary. follows the battlegroup
+// buckets (command, infantry, tanks, antitank, support, artillery),
+// then anything else alphabetically.
+export const quick_battle_summary_type_order = [
+    "command",
+    "infantry",
+    "motorized_infantry",
+    "mechanized_infantry",
+    "tank",
+    "antitank_vehicle",
+    "antitank_infantry",
+    "towed_antitank",
+    "medic",
+    "mechanic",
+    "sniper",
+    "infantry radio",
+    "mg",
+    "fire_support_vehicle",
+    "towed_antiair",
+    "recon",
+    "utility",
+    "air",
+    "artillery",
+    "civilian",
+];
+export const quick_battle_summary_type_rank: Record<string, number> = {};
+for (let index = 0; index < quick_battle_summary_type_order.length; index++) {
+    quick_battle_summary_type_rank[quick_battle_summary_type_order[index]] = index;
+}
+
+// ------------------------------------------------------------------------------
+export function squad_summary_faction(squad_name: any): string {
+    // Faction key for a squad name. Unknown names stay unknown.
+
+    if (dict_has(squad_data, squad_name)) {
+        return dict_get(squad_data[squad_name], "faction", "unknown");
+    }
+    const lower = py_str(squad_name).toLowerCase();
+    if (lower.startsWith("german")) {
+        return "german";
+    }
+    if (lower.startsWith("soviet")) {
+        return "soviet";
+    }
+    if (lower.startsWith("american")) {
+        return "american";
+    }
+    return "unknown";
+}
+
+// ------------------------------------------------------------------------------
+export function squad_summary_type(squad_name: any): string {
+    // Squad type for the battle summary. Camo names use the base squad.
+
+    let info = dict_get(squad_data, squad_name, null);
+    if (info === null) {
+        const base = battlegroup_generator.get_camo_base_name(py_str(squad_name));
+        if (py_bool(base)) {
+            info = dict_get(squad_data, base, null);
+        }
+    }
+    if (info === null) {
+        return "unknown";
+    }
+    const unit_type = dict_get(info, "type", "");
+    if (unit_type === null || py_str(unit_type).trim() === "") {
+        return "unknown";
+    }
+    return py_str(unit_type);
+}
+
+// ------------------------------------------------------------------------------
+export function squad_summary_type_sort_key(unit_type: any): any[] {
+    // Known types keep the summary order. Anything else sorts after them.
+
+    const rank = dict_get(quick_battle_summary_type_rank, unit_type, null);
+    if (rank === null) {
+        return [1, unit_type];
+    }
+    return [0, rank];
+}
+
+// ------------------------------------------------------------------------------
+export function count_squad_names(squad_list: any): Record<string, number> {
+    // Count squad names. Missing lists count as empty.
+
+    const counts: Record<string, number> = {};
+    if (!py_bool(squad_list)) {
+        return counts;
+    }
+    for (let i = 0; i < squad_list.length; i++) {
+        const squad_name = squad_list[i];
+        counts[squad_name] = py_mapping_get(counts, squad_name, 0) + 1;
+    }
+    return counts;
+}
+
+// ------------------------------------------------------------------------------
+export function group_squad_counts(counts: any): any[] {
+    // Group counted squads by type, summary order, then count and name.
+
+    const by_type: Record<string, any[]> = {};
+    if (!py_bool(counts)) {
+        return [];
+    }
+    const count_names = Object.keys(counts);
+    for (let i = 0; i < count_names.length; i++) {
+        const name = count_names[i];
+        const count = counts[name];
+        const unit_type = squad_summary_type(name);
+        if (!dict_has(by_type, unit_type)) {
+            by_type[unit_type] = [];
+        }
+        by_type[unit_type].push([name, count]);
+    }
+    const grouped = [];
+    const type_order = py_sort_keys(Object.keys(by_type));
+    for (let i = 0; i < type_order.length; i++) {
+        const unit_type = type_order[i];
+        const rows = by_type[unit_type];
+        py_sort_inplace(rows, (row: any) => [-row[1], row[0]]);
+        grouped.push([unit_type, rows]);
+    }
+    return grouped;
+}
+
+function py_sort_keys(keys: string[]): string[] {
+    return py_sort_inplace_return(keys, squad_summary_type_sort_key);
+}
+
+function py_sort_inplace_return(arr: any[], keyFn: any): any[] {
+    py_sort_inplace(arr, keyFn);
+    return arr;
+}
+
+// ------------------------------------------------------------------------------
+export function load_sqlite_squad_data(): void {
+    // builds a squad_data dictionary from sqlite data
+    squad_data = {};
+
+    const rows = select_squad_rows();
+    for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        const row_dict: Record<string, any> = {};
+        const columns = Object.keys(row);
+        for (let i = 0; i < columns.length; i++) {
+            const column = columns[i];
+            if (column !== "id") {
+                row_dict[column] = row[column];
+            }
+        }
+        const key = row_dict["name"];
+        delete row_dict["name"];
+        squad_data[key] = row_dict;
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function load_sqlite_scenario_data(): void {
+    // load scenario_data from sqlite. the game does not write this table
+    scenario_data = [];
+
+    // game_data.ts is the query-only export. sort_order, then original row
+    // order, matches ORDER BY sort_order, id when the export is rowid order.
+    const rows = select_scenario_rows().slice();
+    const indexed = [];
+    for (let i = 0; i < rows.length; i++) {
+        indexed.push({ row: rows[i], index: i });
+    }
+    indexed.sort((a, b) => {
+        const ao = a.row.sort_order;
+        const bo = b.row.sort_order;
+        if (ao < bo) {
+            return -1;
+        }
+        if (ao > bo) {
+            return 1;
+        }
+        return a.index - b.index;
+    });
+    for (let r = 0; r < indexed.length; r++) {
+        const row = indexed[r].row;
+        const row_dict: Record<string, any> = {};
+        const columns = Object.keys(row);
+        for (let i = 0; i < columns.length; i++) {
+            row_dict[columns[i]] = row[columns[i]];
+        }
+        scenario_data.push(row_dict);
+    }
+}
+
+// load squad data
+load_sqlite_squad_data();
+load_sqlite_scenario_data();
 
 // ------------------------------------------------------------------------------
 export function load_magazine(world: any, magazine: any, projectile_type: any = null, tracers: boolean = false): void {
@@ -940,3 +1619,7 @@ export function spawn_container_body(name: any, world_object: any, image_index: 
     z.no_update = true;
     z.wo_start();
 }
+
+// Chunk 4A vehicle lists. The vehicle definitions read these by name.
+export const list_medical = ["bandage", "german_officer_first_aid_kit"];
+export const list_german_military_equipment = ["german_folding_shovel", "german_field_shovel"];
