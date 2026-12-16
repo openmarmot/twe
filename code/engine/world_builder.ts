@@ -1,22 +1,29 @@
 /**
  * repo : https://github.com/openmarmot/twe
  *
- * PARTIAL. This is not a port of world_builder.py.
+ * notes :
  *
- * Ported here: spawn_object's registry dispatch, fill_container,
- * get_random_from_list, load_magazine, list_consumables,
- * list_household_items, the weapon/projectile spawn helpers
- * (spawn_flash, spawn_sparks, spawn_heat_jet, spawn_shrapnel,
- * spawn_shrapnel_cloud, spawn_smoke_cloud, spawn_explosion_and_fire),
- * squad_data and scenario_data (loaded from game_data), get_squad_map_objects,
- * and the squad helpers the menus call (costs, custom scenario, quick-battle
- * roll, summary grouping). Gun lists are not in this file.
- * The static imports for the object definitions ported so far are here.
- * See PORTING_TS.md.
+ * static module with the following responsibilities
+ * - build worlds
+ * - load art assets (?)
+ * - create world objects (can be called by anything)
+ *
+ * the idea is this static class holds the standard way for creating objects
+ * - anything that creates objects should do it here
+ *
+ * Object definitions:
+ * - Individual object definitions now live in code/engine/object_defs/
+ *   (one .py per world_builder_identity string, organized in subfolders).
+ * - They register themselves via @register_object from engine.object_registry.
+ * - spawn_object() dispatches to the registry (all definitions now live in
+ *   object_defs/ and register via @register_object).
  *
  * The object-def imports are static, so they run while this module is still
  * initializing. That is safe because those modules only call register_object
  * at import time. They call spawn_object later, from create() / grind().
+ * _load_object_definitions() is the Python filesystem walk. The static
+ * imports above are that walk for the definitions ported so far. A second
+ * call is a no-op, matching importlib's module cache.
  */
 
 import { copy } from "../ts_compat/copy.js";
@@ -326,8 +333,6 @@ function coords_are_origin(coords: any): boolean {
 
 
 // ------ object rarity lists -----------------------------------
-// Only the lists the ported object definitions read. The gun, medical,
-// and rarity splits stay in world_builder.py until a later chunk.
 export const list_consumables = [
     "green_apple",
     "potato",
@@ -435,19 +440,24 @@ export function spawn_object(world: any, world_coords: any, object_type: any, sp
 // Gun lists stay in world_builder.py until a chunk needs them.
 
 import { MapObject } from "./map_object.js";
+import { WorldArea } from "./world_area.js";
 import { select_scenario_rows, select_squad_rows } from "../data/sqlite_data.js";
 import * as battlegroup_generator from "./battlegroup_generator.js";
+import * as map_generator from "./map_generator.js";
+import { AIMapPointer } from "../ai/ai_map_pointer.js";
 import {
     dict_get,
     dict_has,
     py_bool,
     py_int,
+    py_try_int,
     py_range,
 } from "../ts_compat/python_semantics.js";
 import {
     py_catch,
     py_float,
     py_mapping_get,
+    py_or,
     py_print,
     py_sort_inplace,
     py_str,
@@ -939,6 +949,14 @@ for (let index = 0; index < quick_battle_summary_type_order.length; index++) {
     quick_battle_summary_type_rank[quick_battle_summary_type_order[index]] = index;
 }
 
+// factions the pre-battle screen and the terminal summary list, in order.
+// anything else with a known faction is appended after these.
+export const quick_battle_summary_factions = [
+    ["german", "GERMAN"],
+    ["soviet", "SOVIET"],
+    ["american", "AMERICAN"],
+];
+
 // ------------------------------------------------------------------------------
 export function squad_summary_faction(squad_name: any): string {
     // Faction key for a squad name. Unknown names stay unknown.
@@ -1033,6 +1051,106 @@ export function group_squad_counts(counts: any): any[] {
         grouped.push([unit_type, rows]);
     }
     return grouped;
+}
+
+// ------------------------------------------------------------------------------
+export function filter_squad_counts(counts: any, faction: any): Record<string, number> {
+    // Keep the squads that belong to one faction.
+
+    if (!py_bool(counts)) {
+        return {};
+    }
+    const kept: Record<string, number> = {};
+    const names = Object.keys(counts);
+    for (let i = 0; i < names.length; i++) {
+        const name = names[i];
+        if (squad_summary_faction(name) === faction) {
+            kept[name] = counts[name];
+        }
+    }
+    return kept;
+}
+
+// ------------------------------------------------------------------------------
+export function print_quick_battle_squad_summary(
+    year: any, squads: any, reinforcement_squads: any, title: any = "QUICK BATTLE SUMMARY"
+): void {
+    // print a clean terminal summary of battle forces by faction and type
+
+    function print_force_block(label: any, counts: any): void {
+        if (!py_bool(counts)) {
+            return;
+        }
+        let total = 0;
+        const count_names = Object.keys(counts);
+        for (let i = 0; i < count_names.length; i++) {
+            total += counts[count_names[i]];
+        }
+        py_print("  " + label + "  (" + total + " squad" + (total !== 1 ? "s" : "") + ")");
+        py_print();
+        const grouped = group_squad_counts(counts);
+        for (let gi = 0; gi < grouped.length; gi++) {
+            const unit_type = grouped[gi][0];
+            const rows = grouped[gi][1];
+            let type_total = 0;
+            for (let ri = 0; ri < rows.length; ri++) {
+                type_total += rows[ri][1];
+            }
+            const type_word = type_total === 1 ? "squad" : "squads";
+            py_print("    " + py_str(unit_type).split("_").join(" ") + "  (" + type_total + " " + type_word + ")");
+            for (let ri = 0; ri < rows.length; ri++) {
+                const name = rows[ri][0];
+                const count = rows[ri][1];
+                py_print("    " + py_str(count).padStart(4, " ") + "  " + name);
+            }
+            py_print();
+        }
+    }
+
+    const main_counts = count_squad_names(squads);
+    const rein_counts = count_squad_names(reinforcement_squads);
+    const width = 62;
+
+    py_print();
+    py_print("=".repeat(width));
+    py_print("  " + title + "  |  Year " + year);
+    py_print("=".repeat(width));
+
+    for (let fi = 0; fi < quick_battle_summary_factions.length; fi++) {
+        const faction = quick_battle_summary_factions[fi][0];
+        const label = quick_battle_summary_factions[fi][1];
+        const main_f = filter_squad_counts(main_counts, faction);
+        const rein_f = filter_squad_counts(rein_counts, faction);
+        if (!py_bool(main_f) && !py_bool(rein_f)) {
+            continue;
+        }
+
+        let main_total = 0;
+        let rein_total = 0;
+        const main_names = Object.keys(main_f);
+        for (let i = 0; i < main_names.length; i++) {
+            main_total += main_f[main_names[i]];
+        }
+        const rein_names = Object.keys(rein_f);
+        for (let i = 0; i < rein_names.length; i++) {
+            rein_total += rein_f[rein_names[i]];
+        }
+        const force_total = main_total + rein_total;
+
+        py_print();
+        py_print("  " + label);
+        py_print("  " + "-".repeat(width - 2));
+        py_print(
+            "  Total: " + force_total + " squads"
+            + "  (main " + main_total + ", reinforcements " + rein_total + ")"
+        );
+        py_print();
+        print_force_block("Main Force", main_f);
+        print_force_block("Reinforcements", rein_f);
+    }
+
+    py_print("=".repeat(width));
+    py_print();
 }
 
 function py_sort_keys(keys: string[]): string[] {
@@ -1623,3 +1741,589 @@ export function spawn_container_body(name: any, world_object: any, image_index: 
 // Chunk 4A vehicle lists. The vehicle definitions read these by name.
 export const list_medical = ["bandage", "german_officer_first_aid_kit"];
 export const list_german_military_equipment = ["german_folding_shovel", "german_field_shovel"];
+
+export const list_consumables_rare = [
+    "adler-cheese",
+    "german_schmalzfleisch",
+    "german_rinderbraten",
+    "german_chicken",
+    "german_sardinen",
+    "german_linsen",
+    "german_erbsensuppe",
+    "german_gulaschsuppe",
+    "german_tomatencremesuppe",
+    "soviet_corned_beef",
+    "soviet_beef_stew",
+    "soviet_chicken",
+    "soviet_sardines",
+    "soviet_solyanka",
+    "soviet_borscht",
+    "camembert-cheese",
+    "champignon-cheese",
+    "karwendel-cheese",
+    "wine",
+    "beer",
+    "vodka",
+    "coffee",
+    "schnaps",
+    "kvass",
+    "canned_peas",
+    "canned_carrots",
+    "sauerkraut",
+];
+export const list_consumables_ultra_rare = ["schokakola", "spam"];
+
+export const list_guns = [
+    "kar98k",
+    "stg44",
+    "mp40",
+    "mg34",
+    "mg42",
+    "mg26t",
+    "mp35",
+    "stg44-zf4",
+    "mosin_nagant",
+    "mosin_nagant-sniper",
+    "pps43",
+    "ppsh41",
+    "dp28",
+    "1911",
+    "ppk",
+    "tt33",
+    "g41w",
+    "k43",
+    "svt40",
+    "svt40-sniper",
+    "kar98k-sniper",
+    "kar98k-zf41",
+    "k43-sniper",
+    "mg15",
+    "fg42-type1",
+    "fg42-type2",
+    "c96",
+    "c96_red_9",
+    "vg1_5",
+    "mp3008",
+    "nagant_m1895",
+];
+export const list_guns_common = ["kar98k", "mosin_nagant", "pps43", "ppsh41", "tt33", "svt40"];
+export const list_guns_rare = ["mp40", "mp35", "ppk", "stg44", "mg34", "mg26t", "dp28", "k43", "g41w", "c96", "kar98k-zf41", "vg1_5", "mp3008"];
+export const list_guns_ultra_rare = [
+    "fg42-type1",
+    "fg42-type2",
+    "svt40-sniper",
+    "kar98k-sniper",
+    "k43-sniper",
+    "mosin_nagant-sniper",
+    "stg44-zf4",
+    "1911",
+    "mg15",
+    "c96_red_9",
+];
+export const list_german_guns = [
+    "kar98k",
+    "stg44",
+    "mp40",
+    "mg34",
+    "ppk",
+    "k43",
+    "g41w",
+    "fg42-type1",
+    "fg42-type2",
+    "walther_p38",
+];
+export const list_guns_rifles = [
+    "kar98k",
+    "kar98k-zf41",
+    "kar98k-sniper",
+    "mosin_nagant",
+    "mosin_nagant-sniper",
+    "g41w",
+    "k43",
+    "k43-sniper",
+    "svt40",
+    "svt40-sniper",
+];
+export const list_guns_smg = ["mp40", "mp35", "mp3008", "pps43", "ppsh41"];
+export const list_guns_assault_rifles = ["stg44", "stg44-zf4"];
+export const list_guns_machine_guns = ["mg34", "mg42", "mg26t", "dp28", "mg15", "fg42-type1", "fg42-type2"];
+export const list_guns_at_rifles = ["ptrs_41"];
+export const list_medical_common = ["bandage"];
+export const list_medical_rare = ["german_officer_first_aid_kit"];
+export const list_medical_ultra_rare: any[] = [];
+
+function py_hasattr(obj: any, name: string): boolean {
+    try {
+        if (obj == null) {
+            return false;
+        }
+        return name in obj;
+    } catch (err) {
+        return false;
+    }
+}
+
+function as_list(value: any): any[] {
+    // Python list(x) copies a list and expands a string into characters.
+    if (typeof value === "string") {
+        return value.split("");
+    }
+    return Array.prototype.slice.call(value);
+}
+
+// ------------------------------------------------------------------------------
+export function _load_object_definitions(): void {
+    // Discover and import every .py file under engine/object_defs (including subdirs).
+    // Uses filesystem walk. Files starting with '_' are skipped.
+    // Each module is expected to call @register_object at import time.
+    //
+    // Those imports are the static import lines at the top of this file.
+    // importlib.import_module returns the cached module, so calling this
+    // again does not re-run them.
+}
+
+// ------------------------------------------------------------------------------
+export function convert_map_objects_to_world_objects(world: any, map_objects: any): void {
+    // handles converting map_objects to world_objects and spawns them
+
+    for (let i = 0; i < map_objects.length; i++) {
+        const map_object = map_objects[i];
+        // world_area_ is a special case object
+        if (py_str(map_object.world_builder_identity).startsWith("world_area")) {
+            // make the corresponding WorldArea object
+            const w = new WorldArea(world);
+            w.world_coords = copy(map_object.world_coords);
+            w.name = map_object.name;
+            w.area_type = py_str(map_object.world_builder_identity).split("world_area_")[1];
+
+            // register with world
+            world.world_areas.push(w);
+        } else {
+            const wo = spawn_object(
+                world, map_object.world_coords, map_object.world_builder_identity, true
+            );
+
+            if (wo === null) {
+                // this means the world_builder_identity was not recognized by spawn_object
+                log.add_data(
+                    "error",
+                    "world_builder.convert_map_objects_to_world_objects could not convert "
+                    + map_object.world_builder_identity,
+                    true,
+                );
+            } else {
+                wo.rotation_angle = map_object.rotation;
+
+                if (map_object.name !== "none" && map_object.name !== "") {
+                    wo.name = map_object.name;
+                }
+
+                // add in the saved inventory
+                // remember that map_object.inventory is a array of world_builder_identity names
+                if (map_object.inventory.length > 0) {
+                    // need to prevent duplicates. this could be better
+                    for (let ai = 0; ai < map_object.inventory.length; ai++) {
+                        const a = map_object.inventory[ai];
+                        let already_exists = false;
+                        for (let bi = 0; bi < wo.ai.inventory.length; bi++) {
+                            const b = wo.ai.inventory[bi];
+                            if (b.world_builder_identity === a) {
+                                already_exists = true;
+                                break;
+                            }
+                        }
+                        if (already_exists === false) {
+                            wo.ai.inventory.push(
+                                spawn_object(world, [0, 0], a, false)
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // this is needed to flush all the new objects out of the queue and into the world
+    world.process_add_remove_queue();
+}
+
+// ------------------------------------------------------------------------------
+export function convert_world_objects_to_map_objects(world: any, map_square: any): void {
+    // converts all world objects to map objects
+
+    // clear old map objects
+    map_square.map_objects = [];
+
+    // convert world areas to map objects
+    for (let i = 0; i < world.world_areas.length; i++) {
+        const b = world.world_areas[i];
+        // we don't save the dynamic ones, they are generated each time
+        if (b.area_type !== "dynamic") {
+            const temp = new MapObject("world_area_" + b.area_type, b.name, b.world_coords, 0, []);
+            map_square.map_objects.push(temp);
+        }
+    }
+
+    // convert world objects to map objects
+    const objects = world.grid_manager.get_all_objects();
+    for (let i = 0; i < objects.length; i++) {
+        const b = objects[i];
+        // a couple objects we don't want to save
+        if (b.no_save === false) {
+            // assemble inventory name list
+            const inventory = [];
+            if (py_hasattr(b.ai, "inventory")) {
+                for (let ii = 0; ii < b.ai.inventory.length; ii++) {
+                    inventory.push(b.ai.inventory[ii].world_builder_identity);
+                }
+            }
+            const temp = new MapObject(
+                b.world_builder_identity, b.name, b.world_coords, 0, inventory
+            );
+            map_square.map_objects.push(temp);
+        }
+    }
+
+    // TBD - handle objects that exited the map
+}
+
+// ------------------------------------------------------------------------------
+export function generate_dynamic_world_areas(world: any): void {
+    // generates dynamic world areas
+    // create some world areas after the world loaded
+    // combat ai needs arount 5 or so world_areas to be interesting
+
+    // first some directional ones
+
+    let w = new WorldArea(world);
+    w.world_coords = [-5000, 0];
+    w.name = "west";
+    w.area_type = "dynamic";
+    world.world_areas.push(w);
+
+    w = new WorldArea(world);
+    w.world_coords = [5000, 0];
+    w.name = "east";
+    w.area_type = "dynamic";
+    world.world_areas.push(w);
+
+    w = new WorldArea(world);
+    w.world_coords = [0, -5000];
+    w.name = "north";
+    w.area_type = "dynamic";
+    world.world_areas.push(w);
+
+    w = new WorldArea(world);
+    w.world_coords = [0, 5000];
+    w.name = "south";
+    w.area_type = "dynamic";
+    world.world_areas.push(w);
+}
+
+// ------------------------------------------------------------------------------
+export function parse_squad_list(text: any): any[] {
+    // Parse 'Squad Name:3, Other Squad:1' into a list of squad names
+
+    const squads = [];
+    if (text === null || text === undefined) {
+        return squads;
+    }
+    text = py_str(text).trim();
+    if (text === "") {
+        return squads;
+    }
+    const entries = text.split(",");
+    for (let i = 0; i < entries.length; i++) {
+        let entry = entries[i].trim();
+        if (entry === "") {
+            continue;
+        }
+        let name;
+        let count;
+        if (entry.indexOf(":") !== -1) {
+            const split_at = entry.lastIndexOf(":");
+            name = entry.slice(0, split_at).trim();
+            const count_text = entry.slice(split_at + 1).trim();
+            try {
+                count = py_int(count_text);
+            } catch (err) {
+                if (!py_catch(err, ["ValueError"])) {
+                    throw err;
+                }
+                log.add_data(
+                    "error", "parse_squad_list bad count in: " + entry, true
+                );
+                count = 1;
+            }
+        } else {
+            name = entry;
+            count = 1;
+        }
+        if (!dict_has(squad_data, name)) {
+            log.add_data(
+                "error", "parse_squad_list unknown squad: " + name, true
+            );
+            continue;
+        }
+        if (count < 1) {
+            continue;
+        }
+        for (let _i = 0; _i < count; _i++) {
+            squads.push(name);
+        }
+    }
+    return squads;
+}
+
+// ------------------------------------------------------------------------------
+export function parse_map_areas(text: any): string[] {
+    // Parse a comma list of map area types
+
+    const valid = ["town", "airport", "rail_yard"];
+    let areas = [];
+    if (text === null || text === undefined) {
+        return ["town"];
+    }
+    const parts = py_str(text).split(",");
+    for (let i = 0; i < parts.length; i++) {
+        let area = parts[i].trim().toLowerCase();
+        if (area === "") {
+            continue;
+        }
+        if (valid.indexOf(area) === -1) {
+            log.add_data(
+                "warn", "unknown map area '" + area + "', using town", true
+            );
+            area = "town";
+        }
+        areas.push(area);
+    }
+    if (!py_bool(areas)) {
+        areas = ["town"];
+    }
+    return areas;
+}
+
+// ------------------------------------------------------------------------------
+export function assemble_battle_map_objects(
+    map_areas: any, squads: any, reinforcement_squads: any, defending_faction: any, name: any, year: any
+): any {
+    // Build map objects and a result dict shared by quick battle and scenarios
+
+    if (!py_bool(map_areas)) {
+        map_areas = ["town"];
+    }
+    const map_objects = map_generator.generate_map(map_areas);
+
+    // main force: [0, 0]. reinforcements: REINFORCEMENT_MAP_COORDS marker
+    for (let i = 0; i < squads.length; i++) {
+        const added = get_squad_map_objects(squads[i]);
+        for (let j = 0; j < added.length; j++) {
+            map_objects.push(added[j]);
+        }
+    }
+    for (let i = 0; i < reinforcement_squads.length; i++) {
+        const added = get_squad_map_objects(reinforcement_squads[i], REINFORCEMENT_MAP_COORDS);
+        for (let j = 0; j < added.length; j++) {
+            map_objects.push(added[j]);
+        }
+    }
+
+    log.add_data("note", py_str(name) + " year: " + py_str(year), true);
+    print_quick_battle_squad_summary(
+        year, squads, reinforcement_squads, name
+    );
+
+    return {
+        "map_objects": map_objects,
+        "defending_faction": defending_faction,
+        "name": name,
+        "year": year,
+    };
+}
+
+// ------------------------------------------------------------------------------
+export function load_quick_battle_from_forces(forces: any, result_container: any): void {
+    // Build the map from a quick battle roll the menu already showed
+
+    // called in a thread by graphics_2d_pygame.load_quick_battle_forces
+    if (forces === null) {
+        forces = {};
+    }
+    let year = dict_get(forces, "year", 1944);
+    year = py_try_int(year, 1944);
+    let map_areas = dict_get(forces, "map_areas", null);
+    if (!py_bool(map_areas)) {
+        map_areas = ["town"];
+    }
+    result_container[0] = assemble_battle_map_objects(
+        map_areas,
+        as_list(py_or(dict_get(forces, "squads", null), [])),
+        as_list(py_or(dict_get(forces, "reinforcement_squads", null), [])),
+        dict_get(forces, "defending_faction", "none"),
+        "Quick battle",
+        year,
+    );
+}
+
+// ------------------------------------------------------------------------------
+export function load_quick_battle_map_objects(battle_option: any, result_container: any): void {
+    // load quick battle map objects without the pre-battle squad screen
+
+    // this is called in a thread by graphics_2d_pygame.load_quick_battle
+    // --quick-battle and --ai-test use it. the menu rolls first, shows the
+    // forces, then calls load_quick_battle_from_forces with that same roll.
+    const forces = roll_quick_battle_forces(battle_option);
+    load_quick_battle_from_forces(forces, result_container);
+}
+
+// ------------------------------------------------------------------------------
+export function load_scenario_map_objects(scenario: any, result_container: any): void {
+    // load a predefined scenario plus a small random battlegroup attachment
+
+    // this is called in a thread by graphics_2d_pygame.load_scenario
+
+    const year = py_int(dict_get(scenario, "year", 1944));
+    const name = dict_get(scenario, "name", "Scenario");
+    const defending_faction = dict_get(scenario, "defending_faction", "none");
+    const attacking_faction = dict_get(scenario, "attacking_faction", "none");
+
+    const german_squads = parse_squad_list(dict_get(scenario, "german_squads", ""));
+    const soviet_squads = parse_squad_list(dict_get(scenario, "soviet_squads", ""));
+
+    const german_random = py_int(py_or(dict_get(scenario, "german_random_points", 0), 0));
+    const soviet_random = py_int(py_or(dict_get(scenario, "soviet_random_points", 0), 0));
+    if (german_random > 0) {
+        const extra = battlegroup_generator.create_random_battlegroup(
+            "german", german_random, squad_data, year
+        );
+        for (let i = 0; i < extra.length; i++) {
+            german_squads.push(extra[i]);
+        }
+    }
+    if (soviet_random > 0) {
+        const extra = battlegroup_generator.create_random_battlegroup(
+            "soviet", soviet_random, squad_data, year
+        );
+        for (let i = 0; i < extra.length; i++) {
+            soviet_squads.push(extra[i]);
+        }
+    }
+
+    const squads = german_squads.concat(soviet_squads);
+    const map_areas = parse_map_areas(dict_get(scenario, "map_areas", "town"));
+
+    log.add_data(
+        "note",
+        "Scenario '" + name + "': " + attacking_faction + " attacking, "
+        + defending_faction + " defending",
+        true,
+    );
+
+    result_container[0] = assemble_battle_map_objects(
+        map_areas, squads, [], defending_faction, name, year
+    );
+}
+
+// ------------------------------------------------------------------------------
+export function load_custom_scenario_map_objects(
+    year: any, german_squads: any, soviet_squads: any, result_container: any
+): void {
+    // load a custom scenario from the edited squad lists
+
+    // called in a thread by graphics_2d_pygame.load_custom_scenario
+    // map and who is defending are picked the same way as a quick battle
+    try {
+        year = py_int(year);
+    } catch (err) {
+        if (!py_catch(err, ["TypeError", "ValueError"])) {
+            throw err;
+        }
+        year = 1944;
+    }
+    if (german_squads === null) {
+        german_squads = [];
+    }
+    if (soviet_squads === null) {
+        soviet_squads = [];
+    }
+    const squads = as_list(german_squads).concat(as_list(soviet_squads));
+
+    const world_area_options = [];
+    world_area_options.push(["town", "town", "town"]);
+    world_area_options.push(["airport", "town"]);
+    const map_areas = random.choice(world_area_options);
+    const defending_faction = random.choice(["german", "soviet", "none", "contested"]);
+
+    result_container[0] = assemble_battle_map_objects(
+        map_areas,
+        squads,
+        [],
+        defending_faction,
+        "Custom scenario",
+        year,
+    );
+}
+
+// ------------------------------------------------------------------------------
+export function load_world(world: any, map_objects: any, defending_faction: any): void {
+    // coverts map_objects to world_objects and does everything necessary to load the world
+
+    // this is called in a thread by graphics_2d_pygame.load_world()
+
+    // convert map_objects to world_objects
+    // note - this also spawns them and creates the world_area objects
+    convert_map_objects_to_world_objects(world, map_objects);
+
+    // this should be done before we create the dynamic areas as they are not interesting
+    const available_areas = world.world_areas.slice();
+    py_print(
+        "available areas count " + available_areas.length + ", defending faction: " + py_str(defending_faction)
+    );
+    if (py_bool(available_areas) && (defending_faction === "german" || defending_faction === "soviet" || defending_faction === "american")) {
+        log.add_data("note", py_str(defending_faction) + " is defending.", true);
+        world.tactical_ai[
+            defending_faction
+        ].initial_controlled_world_areas = available_areas;
+    }
+
+    if (defending_faction === "mixed") {
+        py_print("mixed defending faction not implemented");
+    }
+
+    // generate some minor world areas for battle flow
+    generate_dynamic_world_areas(world);
+
+    // perform all world start tasks
+    world.start();
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_map_pointer(world: any, TARGET_COORDS: any, TYPE: any): void {
+    // snapshot so the pin does not share a live object world_coords list
+    const pin_coords = copy(TARGET_COORDS);
+    if (TYPE === "normal") {
+        const z = new WorldObject(world, ["map_pointer_green"], AIMapPointer);
+        z.ai.target_coords = pin_coords;
+        z.render_level = 4;
+        z.is_map_pointer = true;
+        z.wo_start();
+    }
+    if (TYPE === "blue") {
+        const z = new WorldObject(world, ["map_pointer_blue"], AIMapPointer);
+        z.ai.target_coords = pin_coords;
+        z.render_level = 4;
+        z.is_map_pointer = true;
+        z.wo_start();
+    }
+    if (TYPE === "orange") {
+        const z = new WorldObject(world, ["map_pointer_orange"], AIMapPointer);
+        z.ai.target_coords = pin_coords;
+        z.render_level = 4;
+        z.is_map_pointer = true;
+        z.wo_start();
+    }
+}
+
+// populate the new per-file object registry (supports subfolders under object_defs/)
+_load_object_definitions();
