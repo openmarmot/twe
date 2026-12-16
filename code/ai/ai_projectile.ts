@@ -39,7 +39,7 @@ export class AIProjectile {
         this.last_collision_check = 0;
         this.collision_check_interval = 0.01; // this seems to be plenty
 
-        // matches up with the projectile_data dict in penetration_calculator.py
+        // matches up with the projectile_data dict in penetration_calculator.ts
         this.projectile_type = null;
 
 

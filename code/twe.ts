@@ -3,26 +3,23 @@
  *
  * notes :
  *
- * the main python file for the project.
+ * the main file for the project.
  * contains the main loop.
  *
- * python twe.py will run the project
+ * test run with : node ts_build/code/twe.js --quick-battle civilian 2
  *
- * test run with : python3 twe.py --quick-battle civilian 2
- *
- * force a smaller window with : python3 twe.py --screen-size 1280x720
+ * force a smaller window with : node ts_build/code/twe.js --screen-size 1280x720
  * default remains auto, which sizes the window for a desktop
  *
  * Project Github : https://github.com/openmarmot/twe
  *
- * This is not meant to be run directly. instead use start.sh
+ * From the repo root: npm run build && npm run serve
  *
  * for a timed test do the following
  * runs quick battle as civilian faction and exits after N seconds:
- * bash start.sh --ai-test civilian 10
+ * node ts_build/code/twe.js --ai-test civilian 3
  *
- * Browser: the Python `while graphic_engine.quit is False` loop blocks the
- * thread. A page cannot do that, so run() schedules the same update/render
+ * Browser: a page cannot block the thread, so run() schedules the same update/render
  * body once per requestAnimationFrame (setTimeout when there is no rAF).
  * clock.tick(0) on the default vsync path reads the gap that wait already
  * produced. Node: `node ts_build/code/twe.js --screen-size 1280x720`.
@@ -83,7 +80,7 @@ export interface TweArgs {
 }
 
 export function parse_args(argv: string[]): TweArgs {
-    // The three flags twe.py's argparse accepts. Not a general parser.
+    // The three flags the game accepts. Not a general parser.
     const args: TweArgs = {
         quick_battle: null,
         ai_test: null,

@@ -46,7 +46,7 @@ export function effective_armor_thickness(armor_thickness: number, armor_slope: 
 export function main(argv: string[]): void {
     // Check if correct number of arguments are provided
     if (argv.length !== 3) {
-        console.log("Usage: python armor_thickness.py armor_thickness armor_slope");
+        console.log("Usage: node ts_build/code/tools/armor_thickness.js armor_thickness armor_slope");
         process.exit(1);
     }
 

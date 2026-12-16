@@ -22,15 +22,15 @@ async function load_file_list(): Promise<string[]> {
     return list;
 }
 
-async function load_python_sources(list: string[]): Promise<void> {
-    const py = [];
+async function load_definition_sources(list: string[]): Promise<void> {
+    const sources = [];
     for (let i = 0; i < list.length; i++) {
-        if (list[i].endsWith(".py")) {
-            py.push(list[i]);
+        if (list[i].indexOf("object_defs/") !== -1 && list[i].endsWith(".ts")) {
+            sources.push(list[i]);
         }
     }
     const bytes = new Map<string, Uint8Array>();
-    const queue = py.slice();
+    const queue = sources.slice();
     const workers = [];
     const pull = async () => {
         while (queue.length) {
@@ -54,7 +54,7 @@ export async function run_tool(name: string): Promise<void> {
     const params = new URLSearchParams(G.location ? G.location.search : "");
     const list = await load_file_list();
     if (name === "squad_data_tool") {
-        await load_python_sources(list);
+        await load_definition_sources(list);
         const mod = await import("../tools/squad_data_tool.js");
         mod.main([]);
         return;

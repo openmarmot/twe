@@ -71,7 +71,7 @@ export class AISquad {
         this.is_reinforcement = false;
 
         // how close members try to stick to the squad leader
-        // this is adjusted by ai_human_squad_leader.py
+        // this is adjusted by ai_human_squad_leader.ts
         this.max_distance_human = 300;
         this.max_distance_vehicle = 300;
     }

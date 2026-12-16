@@ -1,2 +1,0 @@
-requests==2.34.2
-pillow==11.3.0

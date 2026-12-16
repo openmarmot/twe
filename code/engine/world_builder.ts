@@ -13,17 +13,15 @@
  *
  * Object definitions:
  * - Individual object definitions now live in code/engine/object_defs/
- *   (one .py per world_builder_identity string, organized in subfolders).
- * - They register themselves via @register_object from engine.object_registry.
- * - spawn_object() dispatches to the registry (all definitions now live in
- *   object_defs/ and register via @register_object).
+ *   (one .ts per world_builder_identity string, organized in subfolders).
+ * - They register themselves via register_object from engine.object_registry.
+ * - spawn_object() dispatches to the registry.
  *
  * The object-def imports are static, so they run while this module is still
  * initializing. That is safe because those modules only call register_object
  * at import time. They call spawn_object later, from create() / grind().
- * _load_object_definitions() is the Python filesystem walk. The static
- * imports above are that walk for the definitions ported so far. A second
- * call is a no-op, matching importlib's module cache.
+ * _load_object_definitions() does not walk the filesystem. The static
+ * imports above are the load. A second call is a no-op.
  */
 
 import { copy } from "../ts_compat/copy.js";
@@ -437,7 +435,7 @@ export function spawn_object(world: any, world_coords: any, object_type: any, sp
 // Squad data and the helpers game_menu / strategic AI call.
 // Kept in one block here, beside spawn_object, so later ports can append
 // at the end of this file without colliding with it.
-// Gun lists stay in world_builder.py until a chunk needs them.
+// Gun lists live in this file.
 
 import { MapObject } from "./map_object.js";
 import { WorldArea } from "./world_area.js";
@@ -1873,13 +1871,10 @@ function as_list(value: any): any[] {
 
 // ------------------------------------------------------------------------------
 export function _load_object_definitions(): void {
-    // Discover and import every .py file under engine/object_defs (including subdirs).
-    // Uses filesystem walk. Files starting with '_' are skipped.
-    // Each module is expected to call @register_object at import time.
-    //
-    // Those imports are the static import lines at the top of this file.
-    // importlib.import_module returns the cached module, so calling this
-    // again does not re-run them.
+    // Object definitions register when their modules load.
+    // Those imports are the static import lines at the top of this file
+    // and in register_humans.ts / register_vehicles.ts. Calling this again
+    // does not re-run them.
 }
 
 // ------------------------------------------------------------------------------

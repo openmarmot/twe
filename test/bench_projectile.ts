@@ -1,13 +1,12 @@
 /**
  * Time AIProjectile.update and the collision scan inside it.
- * Warm-up is discarded. Iteration counts match test/bench_projectile.py.
- * Run via npm run bench, which writes test/fixtures/bench_projectile_py.json first.
+ * Warm-up is discarded. Run via npm run bench.
  *
- * world.py is not ported. The collision call is math_2d.checkCollisionCircleOneResult,
- * which is what world.check_collision_return_object delegates to.
+ * The collision call is math_2d.checkCollisionCircleOneResult, which is
+ * what world.check_collision_return_object delegates to.
  */
 
-import fs from "node:fs";
+
 import * as world_builder from "../code/engine/world_builder.js";
 import { AIProjectile } from "../code/ai/ai_projectile.js";
 import * as math_2d from "../code/engine/math_2d.js";
@@ -92,16 +91,11 @@ const jobs: [string, number, () => void][] = [
     ["ai_projectile.update_collision_hit", N, () => { hit.ai.update(); }],
 ];
 
-const py = JSON.parse(fs.readFileSync("test/fixtures/bench_projectile_py.json", "utf8"));
-const lines = ["function | iters | python_s | ts_s | speedup"];
+const lines = ["function | iters | ts_s"];
 for (const job of jobs) {
     const name = job[0];
     const n = job[1];
     const seconds = bench(job[2], n);
-    const py_s = py.seconds[name];
-    const speedup = py_s / seconds;
-    lines.push(
-        name + " | " + n + " | " + py_s.toFixed(4) + " | " + seconds.toFixed(4) + " | " + speedup.toFixed(2) + "x"
-    );
+    lines.push(name + " | " + n + " | " + seconds.toFixed(4));
 }
 console.log(lines.join("\n"));

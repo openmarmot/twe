@@ -1,13 +1,12 @@
 /**
  * Time World.update with about 200 active objects.
- * Warm-up is discarded. Iteration count matches test/bench_world.py.
- * Run via npm run bench, which writes test/fixtures/bench_world_py.json first.
+ * Warm-up is discarded. Run via npm run bench.
  *
  * Soldiers walk and projectiles fly. Target checks stay off so the timed
  * section is the world loop.
  */
 
-import fs from "node:fs";
+
 
 import { AISquad } from "../code/ai/ai_squad.js";
 import { World } from "../code/engine/world.js";
@@ -82,12 +81,9 @@ const seconds = bench(() => {
     world.update(0.05, 60);
 }, N_UPDATE);
 
-const py = JSON.parse(fs.readFileSync("test/fixtures/bench_world_py.json", "utf8"));
-const py_s = py.seconds["world.update"];
-const speedup = py_s / seconds;
 const lines = [
-    "function | iters | python_s | ts_s | speedup",
-    "world.update | " + N_UPDATE + " | " + py_s.toFixed(4) + " | " + seconds.toFixed(4) + " | " + speedup.toFixed(2) + "x",
+    "function | iters | ts_s",
+    "world.update | " + N_UPDATE + " | " + seconds.toFixed(4),
     "active objects: " + active,
 ];
 console.log(lines.join("\n"));

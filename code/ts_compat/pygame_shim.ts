@@ -1,5 +1,5 @@
 /**
- * Minimal pygame stand-in for graphics_2d_pygame.py and twe.py.
+ * Minimal pygame stand-in for graphics_2d_pygame.ts and twe.ts.
  *
  * Surfaces are HTML canvases in the browser and dimension-only objects in
  * Node (there is no canvas there, and pixel output is not tested).

@@ -16,7 +16,7 @@ export const create = register_object("is_2_turret")(function create(world: any,
 
     // !! note - turrets should be spawned with spawn TRUE as they are always in world
     // sprite: is_2_turret.png (export of is_2_turret.xcf). position_offset and
-    // the muzzle smoke offset need a pass in image_tool.py once that art is in.
+    // the muzzle smoke offset need a pass in the image tool once that art is in.
     z = new WorldObject(world, ["is_2_turret"], AITurret);
     z.name = "IS-2 Turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_tsh_17", false);

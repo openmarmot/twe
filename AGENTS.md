@@ -1,7 +1,7 @@
 # AGENTS.md
 ## For AI assistants working on TWE (To Whatever End)
 
-Python/Pygame WW2 tactical simulation. Simulates individual soldiers and vehicles with realistic physics, AI, and penetration mechanics.
+TypeScript WW2 tactical simulation on the `typescript-port` branch. Simulates individual soldiers and vehicles with realistic physics, AI, and penetration mechanics. The Python sources are on `master` and in git history. Do not look for `.py` files under `code/` on this branch.
 
 ---
 
@@ -9,25 +9,26 @@ Python/Pygame WW2 tactical simulation. Simulates individual soldiers and vehicle
 
 ```bash
 # AI testing - runs quick battle and exits after N seconds (excellent for smoke-testing vehicle/AI changes):
-bash start.sh --ai-test civilian 3
+npm run build && node ts_build/code/twe.js --ai-test civilian 3
 
-# Lint (pylint) - expect import noise + pre-existing style issues; focus on *new* errors from your changes
-pip install pylint
-pylint code/ai/ai_vehicle.py code/ai/ai_human_vehicle_driver.py --disable=import-error
+# Typecheck and tests
+npm run typecheck
+npm test
 
-# Profile
-bash run_profile.sh --ai-test civilian 3
-# (opens snakeviz)
+# Benchmarks (TypeScript timings only)
+npm run bench
 
-# Tools
-cd code/tools
-python3 armor_thickness.py 20 60  # Calc effective armor
-python3 image_tool.py  # Sprite alignment GUI
+# Browser
+npm run serve
+# http://127.0.0.1:8080/
+
+# Effective armor
+node ts_build/code/tools/armor_thickness.js 20 60
 ```
 
 **Controls**: WASD move, F fire, TAB menu, ~ debug (vehicle diagnostics), [ ] zoom
 
-**Vehicle/AI debugging tip**: Use `--ai-test` + the ~ debug overlay + vehicle_diagnostics.py for rotation/throttle/brake issues. Heavy vehicles + casemates frequently exercise the ROTATING path.
+**Vehicle/AI debugging tip**: Use `--ai-test` and the ~ debug overlay for rotation/throttle/brake issues. Heavy vehicles and casemates frequently exercise the ROTATING path.
 
 ---
 
@@ -35,40 +36,36 @@ python3 image_tool.py  # Sprite alignment GUI
 
 ```
 code/
-  twe.py              # Entry point (run via start.sh; screen_size="auto")
-  engine/             # Core game + world_builder.py (vehicle defs)
-  ai/                 # 35+ AI modules: ai_human.py (~2700 lines), ai_vehicle.py (physics), ai_human_vehicle_*.py (crew)
-  data/               # holds data/data.sqlite (squad_data, projectile_data, names tables)
-  tools/              # armor_thickness.py, image_tool.py
+  twe.ts              # Entry point (npm run serve, or node ts_build/code/twe.js)
+  engine/             # Core game + world_builder.ts (vehicle defs)
+  ai/                 # AI modules: ai_human.ts, ai_vehicle.ts (physics), ai_human_vehicle_*.ts (crew)
+  data/               # data/data.sqlite plus the static copy in game_data.ts
+  tools/              # armor_thickness.ts, image_tool.ts, squad and projectile tools
+  ts_compat/          # random, math, copy, and the canvas pygame shim
 ```
 
 **Key Files**:
-- `engine/world.py` - Main simulation loop
-- `engine/graphics_2d_pygame.py` - Rendering
-- `engine/world_builder.py` - Vehicle/turret/engine/wheel definitions (weight, max_engine_force, rotation_speed, turret rotation_range, etc.)
-- `ai/ai_human.py` - Human AI (task dispatch via `self.task_map`)
-- `ai/ai_vehicle.py` - Vehicle physics (throttle/brake/wheel_steering, update_physics, rolling resistance by terrain, rotation gate)
-- `ai/ai_human_vehicle_driver.py`, `ai/ai_human_vehicle_gunner.py`, `ai/ai_human_vehicle.py` - Crew role coordination
-- `ai/ai_human_vehicle_crew_action.py` - VehicleCrewAction enum (DRIVING, ROTATING, WAITING_FOR_ROTATE, etc.)
-- `engine/vehicle_diagnostics.py` - Vehicle debug screens
+- `engine/world.ts` - Main simulation loop
+- `engine/graphics_2d_pygame.ts` - Rendering
+- `engine/world_builder.ts` - Vehicle/turret/engine/wheel definitions (weight, max_engine_force, rotation_speed, turret rotation_range, etc.)
+- `ai/ai_human.ts` - Human AI (task dispatch via `self.task_map`)
+- `ai/ai_vehicle.ts` - Vehicle physics (throttle/brake/wheel_steering, update_physics, rolling resistance by terrain, rotation gate)
+- `ai/ai_human_vehicle_driver.ts`, `ai/ai_human_vehicle_gunner.ts`, `ai/ai_human_vehicle.ts` - Crew role coordination
+- `ai/ai_human_vehicle_crew_action.ts` - VehicleCrewAction enum (DRIVING, ROTATING, WAITING_FOR_ROTATE, etc.)
+- `engine/vehicle_diagnostics.ts` - Vehicle debug screens
 
 ---
 
 ## Code Style
 
 ### Imports
-```python
-# import built in modules
-import random
-import copy
-from enum import Enum
+```typescript
+import * as random from "../ts_compat/random.js";
 
-# import custom packages
-from engine.graphics_2d_pygame import Graphics_2D_Pygame
-import engine.math_2d
-# import engine.something  # commented examples at end sometimes
+import { Graphics_2D_Pygame } from "./engine/graphics_2d_pygame.js";
+import * as math_2d from "./engine/math_2d.js";
 ```
-- Grouped under "# import built in modules" then "# import custom packages". Absolute imports. No relative imports (except intra-dir). No `typing` or `from __future__`.
+- Imports use a `.js` suffix. Group the stand-ins, then the game modules. No `from` of a `.py` file.
 
 ### Naming
 - `snake_case`: vars/functions (`world_coords`, `update_task_engage_enemy`)
@@ -88,10 +85,10 @@ import engine.math_2d
 
 ### Error Handling
 - Minimal try/except. Prefer centralized logging:
-  ```python
-  engine.log.add_data('error', 'msg', True)
+  ```typescript
+  log.add_data('error', 'msg', true);
   ```
-- No `raise`. Validate early: `if obj is None: return`
+- Avoid throwing for ordinary misses. Validate early: `if (obj === null) return;`
 
 ### Comments
 - Module headers: triple-quoted with "repo :" URL and notes section
@@ -102,30 +99,31 @@ import engine.math_2d
 ## Key Conventions
 
 ### AI Task Dispatch
-```python
-self.memory["current_task"] = task_name
-self.memory[task_name] = task_details
-...
-if self.memory["current_task"] in self.task_map:
-    self.task_map[self.memory["current_task"]]()
+```typescript
+this.memory["current_task"] = task_name;
+this.memory[task_name] = task_details;
+// ...
+if (this.memory["current_task"] in this.task_map) {
+    this.task_map[this.memory["current_task"]]();
+}
 ```
 
 ### Vehicle/Magazine Access
-```python
-# Check ammo (in ai_human.py)
-ammo_gun, ammo_inventory, magazine_count = self.check_ammo(weapon, vehicle)
+```typescript
+// Check ammo (in ai_human.ts)
+const [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(weapon, vehicle);
 
-# Compatible magazines: vehicle.ai.inventory + vehicle.ai.ammo_rack
-# Filter by: magazine.is_gun_magazine and weapon.world_builder_identity in magazine.ai.compatible_guns
+// Compatible magazines: vehicle.ai.inventory + vehicle.ai.ammo_rack
+// Filter by: magazine.is_gun_magazine and weapon.world_builder_identity in magazine.ai.compatible_guns
 ```
 
 ### Vehicle Crew Coordination (Driver / Gunner / ROTATING)
-- Crew roles use `VehicleCrewAction` enum (`ai_human_vehicle_crew_action.py`).
+- Crew roles use `VehicleCrewAction` enum (`ai_human_vehicle_crew_action.ts`).
 - Key states for hull rotation: driver `ROTATING`, gunner `WAITING_FOR_ROTATE`.
 - Loose coordination: each role reads the other's `memory["task_vehicle_crew"]["current_action"]`.
 - Driver `action()` (runs frequently) mutates `vehicle.ai.throttle`, `brake_power`, `wheel_steering` directly.
 - `action()` most frames; `think()` on `think_interval`.
-- Rotation in `ai_vehicle.py` only applies if `current_speed > ~0.05` **or** `wheel_steering` is commanded. Combined with terrain `rolling_resistance_coeff` (0.3 on trees) and vehicle weight/engine force from world_builder, this commonly causes heavy casemates (Elefant etc.) to get stuck in ROTATING.
+- Rotation in `ai_vehicle.ts` only applies if `current_speed > ~0.05` **or** `wheel_steering` is commanded. Combined with terrain `rolling_resistance_coeff` (0.3 on trees) and vehicle weight/engine force from world_builder, this commonly causes heavy casemates (Elefant etc.) to get stuck in ROTATING.
 - Vehicles with narrow `rotation_range` on their turret (world_builder) depend heavily on this system.
 
 ### World Object Properties
@@ -137,16 +135,16 @@ ammo_gun, ammo_inventory, magazine_count = self.check_ammo(weapon, vehicle)
 ---
 
 ## Post-Edit Workflow
-1. Lint: `pylint <file.py>` (from project root). Expect lots of pre-existing noise (imports, complexity, singleton comparisons). Use `--disable=import-error` and only look for *new* issues you introduced.
-2. Syntax check: `python3 -m py_compile code/ai/your_file.py`
-3. Smoke test: `bash start.sh --ai-test civilian 4` (or similar) — very effective for AI/vehicle physics changes.
-4. Manual test: `bash start.sh` (or `cd code && python3 twe.py`). Use `~` for vehicle diagnostics when debugging throttle/brake/rotation states. Pay special attention to heavy vehicles and casemates on tree/vegetation tiles.
+1. Typecheck: `npm run typecheck`.
+2. Tests: `npm test`.
+3. Smoke test: `npm run build && node ts_build/code/twe.js --ai-test civilian 4`.
+4. Manual test: `npm run serve`, then http://127.0.0.1:8080/ . Use `~` for vehicle diagnostics when debugging throttle/brake/rotation states. Pay special attention to heavy vehicles and casemates on tree/vegetation tiles.
 
 ---
 
-## TypeScript port
+## TypeScript
 
-Python under `code/` is the spec. `.ts` files sit next to the `.py` files and must not replace them. Conventions, the `code/ts_compat/` stand-ins for `random` / `copy` / `round`, and the dependency-ordered module list are in `code/PORTING_TS.md`.
+This branch is TypeScript only. Conventions and the `code/ts_compat/` stand-ins are in `code/PORTING_TS.md`. The Python game is on `master`.
 
 ```bash
 npm run typecheck
