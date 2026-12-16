@@ -51,7 +51,48 @@ Use the helpers. The operators are not interchangeable.
 - `dict.get` returns a stored `None`. It does not fall through to the default. `dict_has` is `key in mapping`. It treats `null` as missing. This code does not use `None` as a key.
 - Dict order is insertion order. Build object literals in the same order as the Python dict. String keys keep that order in JS. Integer keys on a plain object are enumerated in numeric order. `soviet_advantage_percent` only has `1944` and `1945`, so that matches. A dict whose int keys were inserted out of order would not.
 - `in` on a list of world objects is identity. Use `indexOf` / `===`, not a deep compare.
-- Division by zero on a float is `Infinity` in JS and `ZeroDivisionError` in Python. `get_normalized([0, 0])` catches that and returns `[0, 0]`. `AIOptic.get_dispersion_multiplier` does not, and throws when magnification and quality are still 0 at 500 m or more.
+- Division by zero on a float is `Infinity` in JS and `ZeroDivisionError` in Python. `get_normalized([0, 0])` catches that and returns `[0, 0]`. `AIOptic.get_dispersion_multiplier` does not, and throws when magnification and quality are still 0 at 500 m or more (issue #244).
+
+## Import cycle
+
+`world_builder` imports the AI classes. Those classes import `world_builder` back. At the end of import, `world_builder` loads every module under `engine/object_defs/`, and many of those import `world_builder` again. That is one cycle of about 339 modules.
+
+ES module bindings are live. A cycle loads if neither side reads the other's exports while that module is still evaluating. This code already works that way: `spawn_object` is called from methods and from `create()`, not from the top of the file. The one thing that does run at import is `@register_object`, and that only writes `object_registry`. It does not touch `world_builder`.
+
+So the TypeScript port keeps the same static `import` lines. Do not call across the cycle at module scope. Object definitions are static imports (they have to be, so registration still happens at load, synchronously, the way `importlib` does). They are listed from `world_builder.ts`. The list grows as definitions are ported. There is no filesystem walk and no `await import()`.
+
+`engine/world_builder.ts` in this chunk is partial on purpose. It has `spawn_object` (the registry dispatch the Python function uses now) and the imports for `AICoffeeGrinder`, `coffee_grinder`, and `ground_coffee`. Importing that module is the load-time check: the cycle finishes, and both object definitions are in `OBJECT_REGISTRY`. The rest of `world_builder.py` is not in the file yet.
+
+## SQLite
+
+`data/data.sqlite` holds four static tables: `names`, `projectile_data`, `squad_data`, `scenario_data`. The game reads them. It does not update them. `strategic_map` writes a separate save file. That save path is not this layer.
+
+`test/export_game_data.py` reads the database and writes `code/data/game_data.ts`. `code/data/sqlite_data.ts` is the query side (`select_names`, `select_projectile_rows`, and the squad and scenario rows). `npm test` and `npm run bench` regenerate the module first. Node imports it. A browser bundle can import the same module later. There is no native addon and no WASM.
+
+`name_gen` and `penetration_calculator` call that layer instead of `sqlite3`, including the import-time `load_data()` / `load_projectile_data()`.
+
+## Benchmark
+
+`npm run bench` times the same calls in CPython and in the compiled TypeScript. Each function gets 2000 untimed warm-up calls, then the same iteration count on both sides (200000 for the cheap math, 50000 for collision and `calculate_penetration`). `calculate_penetration` is seeded so both sides take the same random branches. Speedup is Python seconds divided by TypeScript seconds. One run on this machine:
+
+| function | iters | python_s | ts_s | speedup |
+|---|---:|---:|---:|---:|
+| get_distance | 200000 | 0.0349 | 0.0038 | 9.25x |
+| get_rotation | 200000 | 0.0956 | 0.1968 | 0.49x |
+| get_normalized_angle | 200000 | 0.0544 | 0.2682 | 0.20x |
+| get_vector_rotation | 200000 | 0.0488 | 0.0032 | 15.45x |
+| get_heading_from_rotation | 200000 | 0.0287 | 0.0309 | 0.93x |
+| get_heading_vector | 200000 | 0.0659 | 0.0028 | 23.68x |
+| moveAlongVector | 200000 | 0.1381 | 0.5396 | 0.26x |
+| moveTowardsTarget | 200000 | 0.2267 | 0.5578 | 0.41x |
+| segment_intersects_circle | 200000 | 0.0860 | 0.0038 | 22.43x |
+| calculate_hit_side | 200000 | 0.2741 | 0.0370 | 7.42x |
+| checkCollisionCircleOneResult | 50000 | 0.0287 | 0.0038 | 7.45x |
+| plate_throws_fragments | 200000 | 0.0174 | 0.0011 | 15.98x |
+| overmatch_ratio | 200000 | 0.0131 | 0.0010 | 13.13x |
+| calculate_penetration | 50000 | 0.1088 | 0.0646 | 1.68x |
+
+`get_rotation`, `get_normalized_angle`, `moveAlongVector`, and `moveTowardsTarget` call `py_round`, which follows CPython's decimal half-even in JavaScript. That is slower than CPython's C `round`. The math is unchanged. A later chunk can speed the helper up only if the parity tests still match.
 
 ## What this chunk ported
 
@@ -59,22 +100,23 @@ Pure logic and the small data types under it. `npm test` runs the Python and the
 
 Ported in full:
 
-- `code/engine/math_2d.py`
-- `code/engine/battlegroup_generator.py`
-- `code/engine/global_finance.py`, `object_registry.py`, `tactical_order.py`, `vehicle_order.py`, `vehicle_role.py`, `fire_mission.py`, `map_object.py`, `hit_data.py`, `log.py`, `world_radio.py`
+- `engine/math_2d.py`
+- `engine/battlegroup_generator.py`
+- `engine/global_finance.py`, `object_registry.py`, `tactical_order.py`, `vehicle_order.py`, `vehicle_role.py`, `fire_mission.py`, `map_object.py`, `hit_data.py`, `log.py`, `world_radio.py`, `world_object.py`, `name_gen.py`, `penetration_calculator.py`
 - `code/ai/ai_human_vehicle_crew_action.py` (`VehicleCrewAction`)
-- `code/ai/ai_battery.py`, `ai_optic.py`, `ai_none.py`, `ai_consumable.py`, `ai_medical.py`, `ai_wearable.py`, `ai_magazine.py`, `ai_wheel.py`, `ai_container.py`
+- `code/ai/ai_battery.py`, `ai_optic.py`, `ai_none.py`, `ai_consumable.py`, `ai_medical.py`, `ai_wearable.py`, `ai_magazine.py`, `ai_wheel.py`, `ai_container.py`, `ai_coffee_grinder.py`
+- `engine/object_defs/components/coffee_grinder.py`, `engine/object_defs/terrain/ground_coffee.py`
 
 Partial:
 
-- `code/engine/name_gen.py`. `refill`, `take_name`, and `get_name` match Python, including the shared civilian/polish pool. `generate_names` and `load_data` throw. Python calls `load_data()` at import and reads `data/data.sqlite`. The TypeScript module does not.
+- `engine/world_builder.py`. Only `spawn_object` and the coffee-grinder imports. Marked in the table. Do not treat the file as the rest of the Python module.
 
 Skipped on purpose:
 
-- Anything that imports `sqlite3`: `data/query_check.py`, `engine/penetration_calculator.py` (several helpers in that file are pure, but the module loads the database at import), `engine/strategic_map.py`, `engine/world_builder.py`, `tools/projectile_data_tool.py`, `tools/squad_data_tool.py`. `name_gen` is the partial above.
-- Anything that imports `pygame`: `engine/graphics_2d_pygame.py`, `twe.py`, `tools/image_tool.py`, and the two data tools that also use sqlite.
-- `tools/armor_thickness.py` is a command-line script, not a library. The same slope formula lives in `penetration_calculator.py`.
-- Leaf AI classes that only forward calls into a world object (`ai_human_radio_operator.py` and the big crew/human modules) wait for the world-object layer.
+- `sqlite3` readers that are not ported yet: `data/query_check.py`, `engine/strategic_map.py` (save files, not the static tables), `tools/projectile_data_tool.py`, `tools/squad_data_tool.py`. The static tables themselves are exported. See SQLite above.
+- Anything that imports `pygame`: `engine/graphics_2d_pygame.py`, `twe.py`, `tools/image_tool.py`, and the two data tools.
+- `tools/armor_thickness.py` is a command-line script, not a library. The slope formula lives in `penetration_calculator.py`.
+- The big cycle files (`ai_human.py`, `ai_vehicle.py`, the `ai_human_vehicle_*` modules, `map_generator.py`, and the other object definitions) wait for a later chunk.
 
 `engine/log.ts` uses `node:fs`. Importing it creates `logs/<timestamp>/` in the process working directory, same as the Python module. The game's cwd is `code/`, so Python writes `code/logs/`. A Node test run from the repo root writes `/logs/`, which is gitignored.
 
@@ -82,11 +124,13 @@ Skipped on purpose:
 
 These are preserved, not "fixed".
 
-- `calculate_acceleration` builds a `results` dict and returns only the number. `GRAVITY` is `-9.8`. The same function's default `g` is `+9.81`. The module comment already says the signs are not trustworthy.
+- `calculate_acceleration` builds a `results` dict and returns only the number. `GRAVITY` is `-9.8`, a signed acceleration. The `g` argument of `calculate_acceleration` defaults to `+9.81` because rolling resistance uses the magnitude. Those are two constants, not a bug.
 - `get_vector_rotation` swaps the axes of a normal rotation matrix so it matches in-game coordinates. `get_rotation` calls `atan2(delta_x, delta_y)`, not `atan2(delta_y, delta_x)`.
 - `get_normalized_angle` quantizes to 0.01 degrees via `round(degrees % 360, 2)`.
-- `regress_to_zero` uses `if / elif`. A positive value that steps past zero is clamped to 0. A negative value with a large `time_passed` is increased by the whole step and, if it lands past the dead zone, stays positive. `regress_to_zero(-0.1, 1)` returns `0.9`.
+- `regress_to_zero` uses `if / elif`. A positive value that steps past zero is clamped to 0. A negative value with a large `time_passed` is increased by the whole step and, if it lands past the dead zone, stays positive. `regress_to_zero(-0.1, 1)` returns `0.9`. Issue #243. The port keeps that.
+- `AIOptic.get_dispersion_multiplier` raises `ZeroDivisionError` when magnification and quality are still 0 and distance is 500 or more. Issue #244. The port throws the same way.
 - `get_optimal_column_count` returns `1` for `amount <= 0`. The ceiling division is `-(-amount // columns)`.
+- `calculate_penetration` at exactly `max_distance` (5000) still takes the interpolation branch, which asks for the column `5500`. That column is not in the table. Python raises `KeyError`. The port raises `KeyError` too.
 - `get_column_coords` computes a row count and a remainder and never reads them.
 - `get_random_constrained_coords_v2` prints, grows `max_size` by 1000, and raises `ValueError` after 10 tries. The spatial hash keeps one generated point per cell; a second point in the same cell replaces the index.
 - `cache_check` in `math_2d` is unused.
@@ -119,7 +163,7 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 17 | ported | `code/engine/log.py` |  |
 | 18 | ported | `code/engine/map_object.py` |  |
 | 19 | ported | `code/engine/math_2d.py` |  |
-| 20 | partial | `code/engine/name_gen.py` | sqlite3, draw pool ported; sqlite load not ported |
+| 20 | ported | `code/engine/name_gen.py` | sqlite3 |
 | 21 | ported | `code/engine/object_registry.py` |  |
 | 22 | ported | `code/engine/tactical_order.py` |  |
 | 23 | ported | `code/engine/vehicle_order.py` |  |
@@ -139,12 +183,12 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 37 | not-started | `code/ai/ai_squad.py` |  |
 | 38 | ported | `code/engine/hit_data.py` |  |
 | 39 | not-started | `code/engine/map_square.py` |  |
-| 40 | not-started | `code/engine/penetration_calculator.py` | sqlite3 |
+| 40 | ported | `code/engine/penetration_calculator.py` | sqlite3 |
 | 41 | not-started | `code/engine/self_debug_world.py` |  |
 | 42 | not-started | `code/engine/vehicle_diagnostics.py` |  |
 | 43 | not-started | `code/engine/world_area.py` |  |
 | 44 | not-started | `code/engine/world_grid_square.py` |  |
-| 45 | not-started | `code/engine/world_object.py` |  |
+| 45 | ported | `code/engine/world_object.py` |  |
 | 46 | ported | `code/engine/world_radio.py` |  |
 | 47 | not-started | `code/ai/ai_human_vehicle_commander.py` |  |
 | 48 | not-started | `code/ai/ai_human_vehicle_gunner.py` |  |
@@ -242,7 +286,7 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 140 | not-started | `code/engine/object_defs/terrain/concrete_square.py` |  |
 | 141 | not-started | `code/engine/object_defs/terrain/dani.py` |  |
 | 142 | not-started | `code/engine/object_defs/terrain/grid_50_foot.py` |  |
-| 143 | not-started | `code/engine/object_defs/terrain/ground_coffee.py` |  |
+| 143 | ported | `code/engine/object_defs/terrain/ground_coffee.py` |  |
 | 144 | not-started | `code/engine/object_defs/terrain/ground_cover.py` |  |
 | 145 | not-started | `code/engine/object_defs/terrain/pinus_sylvestris.py` |  |
 | 146 | not-started | `code/engine/object_defs/terrain/road_300.py` |  |
@@ -284,7 +328,7 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 182 | not-started | `code/ai/ai_human_vehicle.py` |  |
 | 183 | not-started | `code/engine/object_defs/radio/feldfunk_battery_charger.py` |  |
 | 184 | not-started | `code/engine/object_defs/vehicles/german/german_fa223/fa_223_rotor.py` |  |
-| 185 | not-started | `code/ai/ai_coffee_grinder.py` | world_builder cycle |
+| 185 | ported | `code/ai/ai_coffee_grinder.py` | world_builder cycle |
 | 186 | not-started | `code/ai/ai_gun.py` | world_builder cycle |
 | 187 | not-started | `code/ai/ai_gun_multi.py` | world_builder cycle |
 | 188 | not-started | `code/ai/ai_human.py` | world_builder cycle |
@@ -293,8 +337,8 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 191 | not-started | `code/ai/ai_turret.py` | world_builder cycle |
 | 192 | not-started | `code/ai/ai_vehicle.py` | world_builder cycle |
 | 193 | not-started | `code/engine/map_generator.py` | world_builder cycle |
-| 194 | not-started | `code/engine/world_builder.py` | sqlite3, world_builder cycle |
-| 195 | not-started | `code/engine/object_defs/components/coffee_grinder.py` | world_builder cycle |
+| 194 | partial | `code/engine/world_builder.py` | sqlite3, world_builder cycle, partial: spawn_object and the coffee-grinder cycle only |
+| 195 | ported | `code/engine/object_defs/components/coffee_grinder.py` | world_builder cycle |
 | 196 | not-started | `code/engine/object_defs/components/projectile.py` | world_builder cycle |
 | 197 | not-started | `code/engine/object_defs/containers/55_gallon_drum.py` | world_builder cycle |
 | 198 | not-started | `code/engine/object_defs/containers/barrel.py` | world_builder cycle |
