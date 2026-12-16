@@ -149,7 +149,7 @@ export class AIHumanSquadLeader {
         let random_area: any;
 
         // ---------------------------------------------------------------------------
-        if (py_bool((py_len((this.owner.ai.human_targets + this.owner.ai.vehicle_targets)) > 0))) {
+        if (py_bool((py_len(this.owner.ai.human_targets.concat(this.owner.ai.vehicle_targets)) > 0))) {
             if (py_bool((py_len(this.owner.ai.vehicle_targets) > py_len(this.owner.ai.squad.vehicles)))) {
                 friendly_area = null;
                 for (area of py_iter(this.owner.world.world_areas)) {

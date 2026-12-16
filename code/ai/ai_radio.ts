@@ -122,7 +122,7 @@ export class AIRadio {
         if (this.battery !== null) {
             if (this.power_on) {
                 const time_passed_hours = this.owner.world.time_passed_seconds / 3600;
-                this.battery.ai.discharge(this.ah_discharge_rate * time_passed_hours);
+                this.battery.ai.discharge(this.ah_discharge_rate * time_passed_hours, true);
 
                 if (this.battery.ai.state_of_charge < 1) {
                     // Python references the method and does not call it.

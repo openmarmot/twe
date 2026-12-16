@@ -4,7 +4,7 @@
  * notes :
  */
 
-import { py_bool, py_eq, py_format, py_get, py_getattr, py_in, py_items, py_iter, py_len, py_list, py_list_pop, py_mapping_get, py_set, py_slice, py_sorted, py_str } from "../ts_compat/py_runtime.js";
+import { py_bool, py_eq, py_format, py_get, py_getattr, py_in, py_is_float_field, py_items, py_iter, py_len, py_list, py_list_pop, py_mapping_get, py_set, py_slice, py_sorted, py_str, py_str_num } from "../ts_compat/py_runtime.js";
 
 import { copy, deepcopy } from "../ts_compat/copy.js";
 import * as math_2d from "./math_2d.js";
@@ -102,7 +102,7 @@ export class VehicleDiagnostics {
         for (role of py_iter(this.vehicle.ai.vehicle_crew)) {
             text = `${py_str(role.role_name)}: `;
             if (py_bool(role.role_occupied)) {
-                text += `${py_str(role.human.name)} (${py_str(role.human.ai.blood_pressure)})`;
+                text += `${py_str(role.human.name)} (${py_str_num(role.human.ai.blood_pressure, py_is_float_field(role.human.ai, "blood_pressure"))})`;
                 text += `: ${py_str(py_get(py_get(role.human.ai.memory, "task_vehicle_crew"), "current_action"))}`;
             } else {
                 text += "unoccupied";

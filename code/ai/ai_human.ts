@@ -10,7 +10,7 @@
  *
  */
 
-import { py_and, py_or, PyError, py_any, py_bool, py_catch, py_eq, py_float, py_get, py_getattr, py_in, py_iter, py_len, py_list, py_list_pop, py_list_remove, py_mapping_get, py_mapping_pop, py_print, py_round, py_set, py_sort_inplace, py_str } from "../ts_compat/py_runtime.js";
+import { py_and, py_or, PyError, py_any, py_bool, py_catch, py_eq, py_float, py_float_str, py_get, py_getattr, py_in, py_is_float_field, py_iter, py_len, py_list, py_list_pop, py_list_remove, py_mapping_get, py_mapping_pop, py_mark_float, py_print, py_round, py_set, py_sort_inplace, py_str } from "../ts_compat/py_runtime.js";
 
 import * as random from "../ts_compat/random.js";
 import { copy } from "../ts_compat/copy.js";
@@ -1209,7 +1209,7 @@ export class AIHuman {
                 return;
             }
             distance = math_2d.get_distance(this.owner.world_coords, event_data.ai.starting_coords);
-            collision_description = py_add(py_add(py_add("hit by ", event_data.ai.projectile_type), " projectile at a distance of "), py_str(py_round(distance, 1)));
+            collision_description = py_add(py_add(py_add("hit by ", event_data.ai.projectile_type), " projectile at a distance of "), py_float_str(py_round(distance, 1)));
             starting_health = this.blood_pressure;
             this.calculate_projectile_damage(event_data, distance);
             // data collection
@@ -1355,11 +1355,19 @@ export class AIHuman {
         // event_data is the explosion power as a float.
         // a man already on the ground takes less of the blast.
         power = event_data;
+        // _blast_float is set by create_explosion when the curve returns a
+        // float, including a whole value such as 100.0. Prone halves that
+        // with a float literal, which promotes an int power too.
+        let power_float = this._blast_float === true || (typeof power === "number" && !Number.isInteger(power));
         if (py_bool(this.prone)) {
             power = py_mul(power, 0.5);
+            power_float = true;
         }
         this.morale = Math.max(0, (this.morale - random.randint(20, 40)));
         this.blood_pressure -= power;
+        if (power_float || py_is_float_field(this, "blood_pressure")) {
+            py_mark_float(this, "blood_pressure");
+        }
         world_builder.spawn_object(this.owner.world, this.owner.world_coords, "blood_splatter", true);
         this.collision_log.push("hurt by explosion");
         // a standing man close to the burst is knocked down
@@ -2665,6 +2673,7 @@ export class AIHuman {
                     this.last_bleed_time = py_add(this.owner.world.world_seconds, random.uniform(0, 2));
                     world_builder.spawn_object(this.owner.world, this.owner.world_coords, "small_blood", true);
                     this.blood_pressure -= py_add(10, random.uniform(0, 3));
+                    py_mark_float(this, "blood_pressure");
                     // only self heal if not passed out
                     if (py_bool((this.blood_pressure > this.blood_pressure_min))) {
                         if (py_bool(py_eq(random.randint(0, 3), 0))) {
@@ -2685,9 +2694,12 @@ export class AIHuman {
             // -- body attribute stuff --
             if (py_bool((this.fatigue > 0))) {
                 this.fatigue -= py_mul(this.fatigue_remove_rate, this.owner.world.time_passed_seconds);
+                py_mark_float(this, "fatigue");
             }
             this.hunger += py_mul(this.hunger_rate, this.owner.world.time_passed_seconds);
+            py_mark_float(this, "hunger");
             this.thirst += py_mul(this.thirst_rate, this.owner.world.time_passed_seconds);
+            py_mark_float(this, "thirst");
             // passed out
             if (py_bool((this.blood_pressure < this.blood_pressure_min))) {
                 if (py_bool((this.prone === false))) {
@@ -2834,6 +2846,7 @@ export class AIHuman {
         } else if (py_bool((this.primary_weapon !== null))) {
             this.fire(this.primary_weapon, enemy);
             this.fatigue += py_mul(this.fatigue_add_rate, this.owner.world.time_passed_seconds);
+            py_mark_float(this, "fatigue");
         }
     }
     // ---------------------------------------------------------------------------
@@ -3463,6 +3476,7 @@ export class AIHuman {
             this.owner.world_coords = math_2d.moveTowardsTarget(this.get_calculated_speed(), this.owner.world_coords, py_get(py_get(this.memory, "task_move_to_location"), "destination"), this.owner.world.time_passed_seconds);
             // add some fatigue
             this.fatigue += py_mul(this.fatigue_add_rate, this.owner.world.time_passed_seconds);
+            py_mark_float(this, "fatigue");
         }
     }
     // ---------------------------------------------------------------------------

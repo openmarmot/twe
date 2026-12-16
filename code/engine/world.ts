@@ -11,7 +11,7 @@
 // import built in modules
 import * as random from "../ts_compat/random.js";
 import { copy } from "../ts_compat/copy.js";
-import { PyError, py_bool, py_in, py_len, py_list_pop, py_min_key, py_not, py_print, py_round, py_str } from "../ts_compat/py_runtime.js";
+import { PyError, py_bool, py_float_str, py_in, py_is_float_field, py_len, py_list_pop, py_min_key, py_not, py_print, py_round, py_str, py_str_round } from "../ts_compat/py_runtime.js";
 
 // import custom packages
 import { World_Menu } from "./world_menu.js";
@@ -69,21 +69,6 @@ function py_extend(target: any[], source: any): void {
     for (const item of source) {
         target.push(item);
     }
-}
-
-function py_float_str(value: any): string {
-    // str() of a Python float. Whole values keep the trailing .0.
-    const text = py_str(value);
-    if (
-        typeof value === "number"
-        && Number.isFinite(value)
-        && text.indexOf(".") === -1
-        && text.indexOf("e") === -1
-        && text.indexOf("E") === -1
-    ) {
-        return text + ".0";
-    }
-    return text;
 }
 
 function py_float_list_str(coords: any): string {
@@ -554,7 +539,14 @@ export class World {
                     distance, explosion_radius, lethal_radius, edge_power
                 );
                 if (py_bool(b.is_human) && py_not(b.ai.in_vehicle())) {
+                    // Outside the burst and the lethal-radius cap return ints
+                    // (0 and 100). The two division curves return floats,
+                    // even when the value is a whole number.
+                    const outside = explosion_radius <= 0 || distance >= explosion_radius;
+                    const lethal_cap = !outside && lethal_radius !== null && lethal_radius > 0 && lethal_radius < explosion_radius && distance <= lethal_radius;
+                    b.ai._blast_float = !outside && !lethal_cap;
                     b.ai.handle_event("explosion", power);
+                    delete b.ai._blast_float;
                 }
                 // vehicle will also handle any passengers
                 if (py_bool(b.is_vehicle)) {
@@ -1361,7 +1353,7 @@ export class World {
         );
         this.debug_text_queue.push("Player altitude: " + py_str(this.player.altitude));
         this.debug_text_queue.push(
-            "Player Fatigue: " + py_str(py_round(this.player.ai.fatigue, 1))
+            "Player Fatigue: " + py_str_round(this.player.ai.fatigue, 1, py_is_float_field(this.player.ai, "fatigue"))
         );
         this.debug_text_queue.push(
             "Player Speed: " + py_float_str(this.player.ai.get_calculated_speed())
@@ -1435,22 +1427,22 @@ export class World {
                 // airplane specific
                 if (py_bool(vehicle.is_airplane)) {
                     this.vehicle_text_queue.push(
-                        "altitude: " + py_float_str(py_round(vehicle.altitude, 1))
+                        "altitude: " + py_str_round(vehicle.altitude, 1)
                     );
                     this.vehicle_text_queue.push(
-                        "rate of climb: " + py_float_str(py_round(vehicle.ai.rate_of_climb, 1))
+                        "rate of climb: " + py_str_round(vehicle.ai.rate_of_climb, 1, py_is_float_field(vehicle.ai, "rate_of_climb"))
                     );
                     this.vehicle_text_queue.push(
-                        "ailerons: " + py_float_str(py_round(vehicle.ai.ailerons, 1))
+                        "ailerons: " + py_str_round(vehicle.ai.ailerons, 1)
                     );
                     this.vehicle_text_queue.push(
-                        "elevator: " + py_float_str(py_round(vehicle.ai.elevator, 1))
+                        "elevator: " + py_str_round(vehicle.ai.elevator, 1)
                     );
                     this.vehicle_text_queue.push(
-                        "rudder: " + py_float_str(py_round(vehicle.ai.rudder, 1))
+                        "rudder: " + py_str_round(vehicle.ai.rudder, 1)
                     );
                     this.vehicle_text_queue.push(
-                        "flaps: " + py_float_str(py_round(vehicle.ai.flaps, 1))
+                        "flaps: " + py_str_round(vehicle.ai.flaps, 1)
                     );
                 }
             }
