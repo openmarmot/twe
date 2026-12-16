@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { dict_get, py_floordiv, py_int } from "../ts_compat/python_semantics.js";
 import { py_bool, py_eq, py_in, py_list_remove, py_sort_inplace, py_sorted, py_str, py_sum, PyError } from "../ts_compat/py_runtime.js";
-import { pygame } from "../ts_compat/tools_pygame.js";
+import { pygame, pump_frames } from "../ts_compat/tools_pygame.js";
 import * as sqlite3 from "../ts_compat/tools_db.js";
 
 // hide the pygame startup line. this has to be set before pygame is imported.
@@ -2412,17 +2412,22 @@ export function main(argv?: string[]): void {
         return;
     }
 
-    while (tool.quit === false) {
+    // Node blocks here, same as the Python `while tool.quit is False`.
+    // The browser runs that body once per frame (see pump_frames).
+    pump_frames(() => {
         const events = pygame.event.get();
         for (let i = 0; i < events.length; i++) {
             tool.handle_event(events[i]);
         }
         tool.render();
-        tool.clock.tick(30);
-    }
+        if (tool.clock) {
+            tool.clock.tick(30);
+        }
+        return tool.quit === false;
+    });
 }
 
-const invoked = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const invoked = typeof process !== "undefined" && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invoked) {
     main();
 }

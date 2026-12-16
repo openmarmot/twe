@@ -5,13 +5,19 @@
  *
  * Serves the repo so index.html, ts_build (native ES modules), code/images,
  * and code/engine/object_defs PNGs share one origin. GET /__assets.json is
- * the PNG list the renderer preloads. Directory listings are not exposed.
+ * the PNG list the renderer preloads. GET /__files.json is every file under
+ * code/ (the dev tools walk that tree). POST /__sql runs a read-only
+ * statement against code/data/data.sqlite. Directory listings are not exposed.
+ * The listen address stays 127.0.0.1.
  */
 
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
+
+import { sql_allowed } from "./sql_guard.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -103,6 +109,129 @@ function asset_index() {
     return out;
 }
 
+function collect_files(dir, out) {
+    let entries = [];
+    try {
+        entries = fs.readdirSync(dir);
+    } catch (_err) {
+        return;
+    }
+    const dirs = [];
+    const files = [];
+    for (const name of entries) {
+        if (name === "__pycache__" || BLOCKED.has(name)) {
+            continue;
+        }
+        const full = path.join(dir, name);
+        let stat = null;
+        try {
+            stat = fs.statSync(full);
+        } catch (_err) {
+            continue;
+        }
+        if (stat.isDirectory()) {
+            dirs.push(name);
+        } else if (stat.isFile()) {
+            files.push(name);
+        }
+    }
+    for (const name of files) {
+        const full = path.join(dir, name);
+        const rel = path.relative(root, full).split(path.sep).join("/");
+        out.push(rel);
+    }
+    for (const name of dirs) {
+        collect_files(path.join(dir, name), out);
+    }
+}
+
+function file_index() {
+    const out = [];
+    collect_files(path.join(root, "code"), out);
+    return out;
+}
+
+let game_db = null;
+
+function open_game_db() {
+    if (game_db) {
+        return game_db;
+    }
+    const file = path.join(root, "code", "data", "data.sqlite");
+    game_db = new DatabaseSync(file, { readOnly: true });
+    game_db.exec("PRAGMA query_only = ON");
+    return game_db;
+}
+
+function normalize_sql(value) {
+    if (typeof value === "bigint") {
+        const as_number = Number(value);
+        if (BigInt(as_number) === value) {
+            return as_number;
+        }
+        return value.toString();
+    }
+    return value;
+}
+
+function read_body(req, limit) {
+    return new Promise((resolve, reject) => {
+        const chunks = [];
+        let size = 0;
+        req.on("data", (chunk) => {
+            size += chunk.length;
+            if (size > limit) {
+                reject(new Error("body too large"));
+                req.destroy();
+                return;
+            }
+            chunks.push(chunk);
+        });
+        req.on("end", () => {
+            resolve(Buffer.concat(chunks).toString("utf8"));
+        });
+        req.on("error", reject);
+    });
+}
+
+function run_sql(sql, params) {
+    const db = open_game_db();
+    const statement = db.prepare(sql);
+    let columns = [];
+    try {
+        const meta = statement.columns();
+        for (const column of meta) {
+            columns.push(column.name);
+        }
+    } catch (_err) {
+        columns = [];
+    }
+    const bound = params || [];
+    let raw = [];
+    if (columns.length) {
+        raw = statement.all(...bound);
+    } else {
+        try {
+            raw = statement.all(...bound);
+            if (raw.length && columns.length === 0) {
+                columns = Object.keys(raw[0]);
+            }
+        } catch (_err) {
+            statement.run(...bound);
+            raw = [];
+        }
+    }
+    const rows = [];
+    for (const record of raw) {
+        const values = [];
+        for (const name of columns) {
+            values.push(normalize_sql(record[name]));
+        }
+        rows.push(values);
+    }
+    return { columns: columns, rows: rows };
+}
+
 function send(res, status, body, type) {
     res.writeHead(status, {
         "Content-Type": type,
@@ -120,6 +249,44 @@ const server = http.createServer((req, res) => {
     }
     if (url_path === "/__assets.json") {
         send(res, 200, JSON.stringify(asset_index()), "application/json; charset=utf-8");
+        return;
+    }
+    if (url_path === "/__files.json") {
+        send(res, 200, JSON.stringify(file_index()), "application/json; charset=utf-8");
+        return;
+    }
+    if (url_path === "/__sql") {
+        if (req.method !== "POST") {
+            send(res, 405, "POST only", "text/plain; charset=utf-8");
+            return;
+        }
+        read_body(req, 1000000).then((text) => {
+            let body = null;
+            try {
+                body = JSON.parse(text || "{}");
+            } catch (_err) {
+                send(res, 400, "invalid json", "text/plain; charset=utf-8");
+                return;
+            }
+            const sql = body && body.sql;
+            const params = body && body.params !== undefined ? body.params : [];
+            if (!sql_allowed(sql)) {
+                send(res, 400, "only SELECT and PRAGMA query_only are allowed", "text/plain; charset=utf-8");
+                return;
+            }
+            if (!Array.isArray(params)) {
+                send(res, 400, "params must be an array", "text/plain; charset=utf-8");
+                return;
+            }
+            try {
+                const result = run_sql(sql, params);
+                send(res, 200, JSON.stringify(result), "application/json; charset=utf-8");
+            } catch (err) {
+                send(res, 400, String(err && err.message ? err.message : err), "text/plain; charset=utf-8");
+            }
+        }).catch((err) => {
+            send(res, 400, String(err && err.message ? err.message : err), "text/plain; charset=utf-8");
+        });
         return;
     }
     let rel = url_path;

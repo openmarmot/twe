@@ -19,9 +19,19 @@
  * Python's default isolation is kept: INSERT/UPDATE/DELETE/REPLACE begin a
  * deferred transaction, commit() publishes it, and close() without commit
  * rolls it back. A second connection does not see the uncommitted rows.
+ *
+ * In the browser there is no node:sqlite. connect() posts each statement
+ * to the dev server's read-only /__sql endpoint (SELECT and PRAGMA
+ * query_only only). Node keeps using node:sqlite in-process, including
+ * query_check.
  */
 
 import { DatabaseSync } from "node:sqlite";
+
+// Node uses node:sqlite directly. A page has no sqlite module: the dev
+// server (web/serve.mjs, 127.0.0.1) runs the same SELECTs. The tools call
+// connect/execute synchronously, so the browser path uses a sync XHR.
+const IS_NODE = typeof process !== "undefined" && process.versions != null && process.versions.node != null;
 
 // Sentinel. connection.row_factory = Row makes fetchall() return rows that
 // support record[column], same as sqlite3.Row. The default is tuples.
@@ -101,7 +111,7 @@ export class Cursor {
     _rows: any[] = [];
     _pos: number = 0;
 
-    constructor(public connection: Connection) {
+    constructor(public connection: any) {
     }
 
     execute(sql: string, params?: any[]): Cursor {
@@ -261,18 +271,110 @@ export class Connection {
     }
 }
 
-export function connect(path: string): Connection {
+// Same cursor the Node connection uses. Queries go to POST /__sql.
+class BrowserConnection {
+    row_factory: any = null;
+    _path: string;
+    _closed: boolean = false;
+
+    constructor(path: string) {
+        this._path = path;
+    }
+
+    _ensure_open(): void {
+        if (this._closed) {
+            throw new Error("Cannot operate on a closed database.");
+        }
+    }
+
+    _run(sql: string, params?: any[]): any {
+        this._ensure_open();
+        const bound = params === undefined || params === null ? [] : params;
+        const XHR = (globalThis as any).XMLHttpRequest;
+        if (typeof XHR !== "function") {
+            throw new Error("browser SQL needs XMLHttpRequest");
+        }
+        const xhr = new XHR();
+        xhr.open("POST", "/__sql", false);
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.send(JSON.stringify({
+            sql: sql,
+            params: bound,
+            path: this._path,
+        }));
+        if (xhr.status !== 200) {
+            throw new Error(xhr.responseText || "sql failed");
+        }
+        const payload = JSON.parse(xhr.responseText || "{}");
+        const columns: string[] = payload.columns || [];
+        const raw_rows: any[] = payload.rows || [];
+        const rows = [];
+        for (let i = 0; i < raw_rows.length; i++) {
+            rows.push(wrap_row(this.row_factory, columns, raw_rows[i]));
+        }
+        let description: any = null;
+        if (columns.length) {
+            description = [];
+            for (let i = 0; i < columns.length; i++) {
+                description.push([columns[i], null, null, null, null, null, null]);
+            }
+        }
+        return {
+            description: description,
+            rows: rows,
+            lastrowid: null,
+            rowcount: -1,
+        };
+    }
+
+    execute(sql: string, params?: any[]): Cursor {
+        const cursor = new Cursor(this);
+        return cursor.execute(sql, params);
+    }
+
+    cursor(): Cursor {
+        return new Cursor(this);
+    }
+
+    query(sql: string, params?: any[]): any[] {
+        return this.execute(sql, params).fetchall();
+    }
+
+    commit(): void {
+        this._ensure_open();
+    }
+
+    rollback(): void {
+        this._ensure_open();
+    }
+
+    close(): void {
+        this._closed = true;
+    }
+}
+
+function wrap_row(row_factory: any, columns: string[], values: any[]): any {
+    if (row_factory === Row) {
+        return new SqliteRow(columns, values);
+    }
+    return values.slice();
+}
+
+export function connect(path: string): any {
+    if (!IS_NODE) {
+        return new BrowserConnection(path);
+    }
     return new Connection(path);
 }
 
-export function execute(connection: Connection, sql: string, params?: any[]): Cursor {
+export function execute(connection: any, sql: string, params?: any[]): Cursor {
     return connection.execute(sql, params);
 }
 
-export function query(connection: Connection, sql: string, params?: any[]): any[] {
+export function query(connection: any, sql: string, params?: any[]): any[] {
     return connection.query(sql, params);
 }
 
-export function commit(connection: Connection): void {
+export function commit(connection: any): void {
     connection.commit();
 }
