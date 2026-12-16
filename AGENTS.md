@@ -20,7 +20,8 @@ npm run bench
 
 # Browser
 npm run serve
-# http://127.0.0.1:8080/
+# http://127.0.0.1:8080/           launcher
+# http://127.0.0.1:8080/play.html  game
 
 # Effective armor
 node ts_build/code/tools/armor_thickness.js 20 60
@@ -138,7 +139,7 @@ const [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(weapon, vehic
 1. Typecheck: `npm run typecheck`.
 2. Tests: `npm test`.
 3. Smoke test: `npm run build && node ts_build/code/twe.js --ai-test civilian 4`.
-4. Manual test: `npm run serve`, then http://127.0.0.1:8080/ . Use `~` for vehicle diagnostics when debugging throttle/brake/rotation states. Pay special attention to heavy vehicles and casemates on tree/vegetation tiles.
+4. Manual test: `npm run serve`, then http://127.0.0.1:8080/play.html . Use `~` for vehicle diagnostics when debugging throttle/brake/rotation states. Pay special attention to heavy vehicles and casemates on tree/vegetation tiles.
 
 ---
 

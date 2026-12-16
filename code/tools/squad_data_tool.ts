@@ -2270,7 +2270,7 @@ export class SquadReview {
 // ------------------------------------------------------------------------------
 export function print_usage(): void {
     console.log("Usage: node ts_build/code/tools/squad_data_tool.js [data.sqlite]");
-    console.log("  http://127.0.0.1:8080/?tool=squad_data_tool");
+    console.log("  http://127.0.0.1:8080/play.html?tool=squad_data_tool");
     console.log("Opens a list and table of squad_data, with members resolved to soldiers and vehicles.");
     console.log("  --check          draw a few views to png files and exit");
     console.log("  --shots <folder> open a window, save the same views, and exit");

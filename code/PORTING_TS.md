@@ -35,13 +35,13 @@ From the repo root:
 npm run build && npm run serve
 ```
 
-`npm run serve` compiles with `tsc` and then runs `node web/serve.mjs`. It listens on http://127.0.0.1:8080/ and serves `web/index.html`, which loads `ts_build/code/twe.js`.
+`npm run serve` compiles with `tsc` and then runs `node web/serve.mjs`. It listens on http://127.0.0.1:8080/ and serves `web/index.html`, a launcher with links to the game and the dev tools. The game is http://127.0.0.1:8080/play.html (`web/play.html`), which loads `ts_build/code/twe.js`.
 
-Developer tools are the same page with a query:
+Developer tools are the game page with a query:
 
-- http://127.0.0.1:8080/?tool=squad_data_tool
-- http://127.0.0.1:8080/?tool=projectile_data_tool
-- http://127.0.0.1:8080/?tool=image_tool&object=german_stug_iii_ausf_g
+- http://127.0.0.1:8080/play.html?tool=squad_data_tool
+- http://127.0.0.1:8080/play.html?tool=projectile_data_tool
+- http://127.0.0.1:8080/play.html?tool=image_tool&object=german_stug_iii_ausf_g
 
 Those tools read `data/data.sqlite` with `POST /__sql`. The server allows `SELECT` and `PRAGMA query_only` only. The squad tool also reads the TypeScript object definitions under `code/engine/object_defs/` for display names and gear.
 
@@ -53,7 +53,7 @@ node ts_build/code/twe.js --screen-size 1280x720
 node ts_build/code/twe.js --ai-test civilian 3
 ```
 
-The page takes the same flags as a query: `?screen-size=1280x720`, `?quick-battle=civilian&option=2`, `?ai-test=civilian&seconds=3`.
+The game page takes the same flags as a query: `/play.html?screen-size=1280x720`, `/play.html?quick-battle=civilian&option=2`, `/play.html?ai-test=civilian&seconds=3`.
 
 ## Runtime stand-ins
 

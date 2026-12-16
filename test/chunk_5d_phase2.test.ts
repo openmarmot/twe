@@ -232,4 +232,24 @@ test("read-only SQL guard and dev-server endpoint", async () => {
 
     const get_sql = await fetch(base + "/__sql");
     assert.equal(get_sql.status, 405);
+
+    const home = await fetch(base + "/");
+    assert.equal(home.status, 200);
+    const home_html = await home.text();
+    assert.match(home_html, /Quick battles/);
+    assert.equal(home_html.indexOf("/ts_build/code/twe.js"), -1);
+
+    const play = await fetch(base + "/play.html");
+    assert.equal(play.status, 200);
+    const play_html = await play.text();
+    assert.match(play_html, /\/ts_build\/code\/twe\.js/);
+
+    const objects = await fetch(base + "/__objects.json");
+    assert.equal(objects.status, 200);
+    const object_names = await objects.json();
+    assert.ok(object_names.indexOf("german_stug_iii_ausf_g") !== -1);
+    assert.ok(object_names.indexOf("soviet_zis_3_artillery") !== -1);
+    assert.ok(object_names.indexOf("soviet_zis_3_antitank") !== -1);
+    assert.equal(object_names.length, new Set(object_names).size);
+    assert.deepEqual(object_names, object_names.slice().sort());
 });

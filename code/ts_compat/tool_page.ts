@@ -1,9 +1,9 @@
 /**
  * Browser entry for the developer tools.
  *
- * index.html?tool=squad_data_tool
- * index.html?tool=projectile_data_tool
- * index.html?tool=image_tool&object=german_stug_iii_ausf_g
+ * play.html?tool=squad_data_tool
+ * play.html?tool=projectile_data_tool
+ * play.html?tool=image_tool&object=german_stug_iii_ausf_g
  *
  * The tools call sqlite and the filesystem synchronously. This module
  * fills the browser file cache, preloads PNGs for the image tool, then

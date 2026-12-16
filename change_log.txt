@@ -2,6 +2,10 @@ TWE Project : Change Log
 
 -------------------------------
 December 16 2026
+- the browser root is a launcher page with links to the game, each quick battle, two ai-test runs, and the dev tools. the game moved to /play.html. screen-size, quick-battle, ai-test, and tool query flags work there. the image tool object list is the register_object names under code/engine/object_defs. see README.md
+
+-------------------------------
+December 16 2026
 - removed the Python game and the Python test generators from the typescript-port branch. the TypeScript under code/ is the game on this branch. master and git history still have the Python. npm test no longer regenerates Python fixtures; the parity tests that compared against those fixtures are gone. the tests that check TypeScript on their own stay. npm run bench times TypeScript only. CI is Node only. run with: npm run build && npm run serve, then http://127.0.0.1:8080/ . see code/PORTING_TS.md
 
 -------------------------------

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TWE</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #1a1a1a;
+      color: #f0f0f0;
+      font-family: sans-serif;
+    }
+    body { overflow: hidden; }
+    canvas { display: block; margin: 0 auto; }
+    pre { font-family: ui-monospace, monospace; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "node:fs": "/web/shims/node_fs.js",
+      "node:path": "/web/shims/node_path.js",
+      "node:os": "/web/shims/node_os.js",
+      "node:crypto": "/web/shims/node_crypto.js",
+      "node:sqlite": "/web/shims/node_sqlite.js",
+      "node:url": "/web/shims/node_url.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="twe"></div>
+  <script>
+    // Tool pages need a process global before the modules load. versions
+    // is left unset so is_node() stays false and SQL goes to /__sql.
+    (function () {
+      var tool = new URLSearchParams(location.search).get("tool");
+      if (!tool || typeof window.process !== "undefined") {
+        return;
+      }
+      var query = new URLSearchParams(location.search);
+      var argv = ["twe"];
+      if (tool === "image_tool") {
+        argv.push(query.get("object") || "german_stug_iii_ausf_g");
+      }
+      window.process = {
+        argv: argv,
+        env: {},
+        cwd: function () { return "/"; },
+        chdir: function () {},
+        exit: function (code) { throw new Error("process.exit " + (code || 0)); }
+      };
+    })();
+  </script>
+  <script type="module">
+    const tool = new URLSearchParams(location.search).get("tool");
+    if (tool === "squad_data_tool" || tool === "projectile_data_tool" || tool === "image_tool") {
+      const { run_tool } = await import("/ts_build/code/ts_compat/tool_page.js");
+      await run_tool(tool);
+    } else {
+      const { run } = await import("/ts_build/code/twe.js");
+      run();
+    }
+  </script>
+</body>
+</html>
