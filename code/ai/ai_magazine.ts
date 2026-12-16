@@ -21,7 +21,7 @@ export class AIMagazine {
         this.compatible_guns = [];
 
         // list of compatible projectiles
-        // from projectile_data dict in penetration_calculator.py
+        // from projectile_data dict in penetration_calculator.ts
         this.compatible_projectiles = [];
 
         // int max number of projectiles

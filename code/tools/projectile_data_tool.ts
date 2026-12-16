@@ -12,8 +12,8 @@
  * Rifle and machine-gun rows share those columns and are not on that scale.
  *
  * Usage (from the repo root, code/, or code/tools/):
- *     python3 code/tools/projectile_data_tool.py
- *     python3 projectile_data_tool.py /path/to/data.sqlite
+ *     node ts_build/code/tools/projectile_data_tool.js
+ *     node ts_build/code/tools/projectile_data_tool.js /path/to/data.sqlite
  *
  * click a round to plot it. shift-click or right-click adds it to the comparison.
  */
@@ -1528,8 +1528,8 @@ export class ProjectileReview {
 
 // ------------------------------------------------------------------------------
 export function print_usage(): void {
-    console.log("Usage: python projectile_data_tool.py [data.sqlite]");
-    console.log("  python3 code/tools/projectile_data_tool.py");
+    console.log("Usage: node ts_build/code/tools/projectile_data_tool.js [data.sqlite]");
+    console.log("  http://127.0.0.1:8080/?tool=projectile_data_tool");
     console.log("Opens a chart and table of projectile_data penetration columns.");
 }
 

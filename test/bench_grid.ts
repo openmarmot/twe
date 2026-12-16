@@ -1,10 +1,8 @@
 /**
- * Time the TypeScript world-grid calls that sit on the per-frame path.
- * Warm-up is discarded. Iteration counts match test/bench_grid.py.
- * Run via npm run bench, which writes test/fixtures/bench_grid_py.json first.
+ * Time the world-grid calls that sit on the per-frame path.
+ * Warm-up is discarded. Run via npm run bench.
  */
 
-import fs from "node:fs";
 import { WorldGridManager } from "../code/engine/world_grid_manager.js";
 
 const WARMUP = 2000;
@@ -69,16 +67,11 @@ const jobs: [string, number, () => void][] = [
     ["get_all_wo_update", N_UPDATE, () => { manager.get_all_wo_update(); }],
 ];
 
-const py = JSON.parse(fs.readFileSync("test/fixtures/bench_grid_py.json", "utf8"));
-const lines = ["function | iters | python_s | ts_s | speedup"];
+const lines = ["function | iters | ts_s"];
 for (const job of jobs) {
     const name = job[0];
     const n = job[1];
     const seconds = bench(job[2], n);
-    const py_s = py.seconds[name];
-    const speedup = py_s / seconds;
-    lines.push(
-        name + " | " + n + " | " + py_s.toFixed(4) + " | " + seconds.toFixed(4) + " | " + speedup.toFixed(2) + "x"
-    );
+    lines.push(name + " | " + n + " | " + seconds.toFixed(4));
 }
 console.log(lines.join("\n"));

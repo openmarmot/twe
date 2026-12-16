@@ -3,7 +3,7 @@
  *
  * notes : various penetration "calculations"
  *
- * see tools/armor_thickness.py for a simple tool to help visualize the effects of armor and armor slope
+ * see tools/armor_thickness.ts for a simple tool to help visualize the effects of armor and armor slope
  *
  * remember for armor
  * 0 - vertical. no slope. no advantage to effective armor

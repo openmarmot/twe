@@ -4,11 +4,10 @@ code/logs/*
 code/game_screenshots/*
 profile.prof
 
-# TypeScript port. Compiled output stays out of code/.
-# /logs/ is created when the TS log module is imported (same relative path as Python).
+# TypeScript. Compiled output stays out of code/.
+# Importing the log module creates /logs/ in the process working directory.
 /node_modules/
 /ts_build/
-/test/fixtures/
 /logs/
 
 # ai stuff 

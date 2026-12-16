@@ -1,9 +1,8 @@
 /**
  * Read-only access to the static tables in data/data.sqlite.
  *
- * Python opens the database with sqlite3 at import time. This module reads
- * the same rows from game_data.ts, which test/export_game_data.py generates.
- * A browser bundle can import that module later. Nothing here is Node-only.
+ * The game reads these rows from game_data.ts, the static copy of
+ * data/data.sqlite. Nothing here is Node-only.
  *
  * Saves written by strategic_map are a different database and are not here.
  */

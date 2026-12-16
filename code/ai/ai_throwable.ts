@@ -102,7 +102,7 @@ export class AIThrowable {
 
         // is the objecct a HEAT projectile
         this.heat = false;
-        this.heat_projectile_type = null; // matches up with the projectile_data dict in penetration_calculator.py
+        this.heat_projectile_type = null; // matches up with the projectile_data dict in penetration_calculator.ts
 
         // the object (human) that actually equipped this weapon
         // set by ai_human.event_inventory

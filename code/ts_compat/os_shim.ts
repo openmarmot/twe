@@ -1,5 +1,5 @@
 /**
- * The os / os.path calls graphics_2d_pygame.py makes.
+ * The os / os.path calls graphics_2d_pygame.ts makes.
  *
  * Node uses node:fs. The browser has no filesystem: prepare_browser_assets()
  * fetches /__assets.json (written by web/serve.mjs) and image files, and

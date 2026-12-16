@@ -1,5 +1,5 @@
 /**
- * The bits of Python's threading that graphics_2d_pygame.py uses.
+ * The bits of Python's threading that graphics_2d_pygame.ts uses.
  *
  * There is no second OS thread in the browser or in this Node process.
  * Thread.start() runs target synchronously, then is_alive() is false.

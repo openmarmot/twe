@@ -1,13 +1,11 @@
 /**
  * Time AIHuman.update for a walking soldier and for the think loop.
- * Warm-up is discarded. Iteration counts match test/bench_ai_human.py.
- * Run via npm run bench, which writes test/fixtures/bench_ai_human_py.json first.
+ * Warm-up is discarded. Run via npm run bench.
  *
- * world.py is not ported. The fake world is the same stand-in the Python
- * bench uses.
+ * The fake world supplies the clock and the queues update() reads.
  */
 
-import fs from "node:fs";
+
 
 import { AISquad } from "../code/ai/ai_squad.js";
 import * as world_builder from "../code/engine/world_builder.js";
@@ -145,16 +143,11 @@ const jobs: [string, number, () => void][] = [
     }],
 ];
 
-const py = JSON.parse(fs.readFileSync("test/fixtures/bench_ai_human_py.json", "utf8"));
-const lines = ["function | iters | python_s | ts_s | speedup"];
+const lines = ["function | iters | ts_s"];
 for (const job of jobs) {
     const name = job[0];
     const n = job[1];
     const seconds = bench(job[2], n);
-    const py_s = py.seconds[name];
-    const speedup = py_s / seconds;
-    lines.push(
-        name + " | " + n + " | " + py_s.toFixed(4) + " | " + seconds.toFixed(4) + " | " + speedup.toFixed(2) + "x"
-    );
+    lines.push(name + " | " + n + " | " + seconds.toFixed(4));
 }
 console.log(lines.join("\n"));

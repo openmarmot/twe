@@ -1,13 +1,10 @@
 /**
- * Time AIVehicle.update. Warm-up is discarded. Iteration counts match
- * test/bench_vehicle.py. Run via npm run bench, which writes
- * test/fixtures/bench_vehicle_py.json first.
+ * Time AIVehicle.update. Warm-up is discarded. Run via npm run bench.
  *
- * world.py is not ported. The stand-in supplies the clock, the air density,
- * and the queues update() writes.
+ * The stand-in supplies the clock, the air density, and the queues update() writes.
  */
 
-import fs from "node:fs";
+
 import * as world_builder from "../code/engine/world_builder.js";
 import * as random from "../code/ts_compat/random.js";
 
@@ -99,11 +96,8 @@ function step(): void {
     vehicle.ai.update();
 }
 
-const py = JSON.parse(fs.readFileSync("test/fixtures/bench_vehicle_py.json", "utf8"));
 const seconds = bench(step, N);
-const py_s = py.seconds["ai_vehicle.update"];
-const speedup = py_s / seconds;
 console.log(
-    "function | iters | python_s | ts_s | speedup\n"
-    + "ai_vehicle.update | " + N + " | " + py_s.toFixed(4) + " | " + seconds.toFixed(4) + " | " + speedup.toFixed(2) + "x"
+    "function | iters | ts_s\n"
+    + "ai_vehicle.update | " + N + " | " + seconds.toFixed(4)
 );

@@ -1,7 +1,7 @@
 /**
  * repo : https://github.com/openmarmot/twe
  *
- * notes : squad leader specific ai logic extracted from ai_human.py
+ * notes : squad leader specific ai logic extracted from ai_human.ts
  */
 
 import { py_and, py_or, py_any, py_bool, py_eq, py_get, py_in, py_iter, py_len, py_list_remove, py_mapping_get, py_set, py_str } from "../ts_compat/py_runtime.js";

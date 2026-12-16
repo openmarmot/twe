@@ -16,8 +16,8 @@
  * Those counts are shown on the selected squad.
  *
  * Usage (from the repo root, code/, or code/tools/):
- *     python3 code/tools/squad_data_tool.py
- *     python3 squad_data_tool.py /path/to/data.sqlite
+ *     node ts_build/code/tools/squad_data_tool.js
+ *     node ts_build/code/tools/squad_data_tool.js /path/to/data.sqlite
  */
 
 // import built in modules
@@ -115,10 +115,10 @@ export const REQUIRED_COLUMNS = [
     'chance_1945',
 ];
 
-const REGISTER_RE = "@register_object\\(\\s*[\"']([^\"']+)[\"']\\s*\\)";
+const REGISTER_RE = "(?:@)?register_object\\(\\s*[\"']([^\"']+)[\"']\\s*\\)";
 const NAME_LITERAL_RE = "z\\.name\\s*=\\s*[\"']([^\"']*)[\"']";
 const LOADOUT_RE = "add_standard_loadout\\(\\s*\\w+\\s*,\\s*\\w+\\s*,\\s*[\"']([^\"']+)[\"']\\s*\\)";
-const FLAG_RE = "z\\.(is_human|is_vehicle|is_airplane)\\s*=\\s*True";
+const FLAG_RE = "z\\.(is_human|is_vehicle|is_airplane)\\s*=\\s*(?:True|true)";
 
 function re_search(source: string, text: string): RegExpExecArray | null {
     return new RegExp(source).exec(text);
@@ -444,7 +444,7 @@ export function load_object_index(defs_dir: string): any {
         const filenames = walked[2];
         for (let f = 0; f < filenames.length; f++) {
             const filename = filenames[f];
-            if (filename.endsWith(".py") === false) {
+            if (filename.endsWith(".ts") === false) {
                 continue;
             }
             const file_path = path.join(dirpath, filename);
@@ -478,7 +478,7 @@ export function load_object_index(defs_dir: string): any {
                     'spawns': spawns,
                     'loadouts': re_findall(LOADOUT_RE, body),
                     'pistol': py_in(body, "add_random_pistol_to_inventory"),
-                    'alternatives': re_search("\\n[ \\t]*else:", body) !== null,
+                    'alternatives': re_search("else\\s*[:{]", body) !== null,
                     'flags': re_findall(FLAG_RE, body),
                     'display': null,
                     'kind': 'other',
@@ -2269,8 +2269,8 @@ export class SquadReview {
 
 // ------------------------------------------------------------------------------
 export function print_usage(): void {
-    console.log("Usage: python squad_data_tool.py [data.sqlite]");
-    console.log("  python3 code/tools/squad_data_tool.py");
+    console.log("Usage: node ts_build/code/tools/squad_data_tool.js [data.sqlite]");
+    console.log("  http://127.0.0.1:8080/?tool=squad_data_tool");
     console.log("Opens a list and table of squad_data, with members resolved to soldiers and vehicles.");
     console.log("  --check          draw a few views to png files and exit");
     console.log("  --shots <folder> open a window, save the same views, and exit");

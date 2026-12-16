@@ -15,8 +15,8 @@
  * Press 1 to print the lines to paste into the object def.
  *
  * Usage (from code/tools, code/, or the repo root):
- *     python image_tool.py german_stug_iii_ausf_g
- *     python image_tool.py path/to/object_def.py
+ *     node ts_build/code/tools/image_tool.js german_stug_iii_ausf_g
+ *     node ts_build/code/tools/image_tool.js path/to/object_def.ts
  */
 
 // import built in modules
@@ -33,7 +33,7 @@ import { OBJECT_REGISTRY } from "../engine/object_registry.js";
 // is only read from those functions. Loading it registers the object defs.
 import * as world_builder from "../engine/world_builder.js";
 
-const REGISTER_RE = "@register_object\\(\\s*[\"']([^\"']+)[\"']\\s*\\)";
+const REGISTER_RE = "(?:@)?register_object\\(\\s*[\"']([^\"']+)[\"']\\s*\\)";
 
 // kinds whose image_rotation_offset is a real def value
 export const PIVOT_KINDS = ["base", "turret", "rotor"];
@@ -1900,11 +1900,11 @@ export function resolve_object_type(arg: string): string | null {
     }
 
     const file_path = path.resolve(arg);
-    if (fs.existsSync(file_path) && fs.statSync(file_path).isFile() && file_path.endsWith(".py")) {
+    if (fs.existsSync(file_path) && fs.statSync(file_path).isFile() && file_path.endsWith(".ts")) {
         const text = fs.readFileSync(file_path, "utf8");
         const names = re_findall(REGISTER_RE, text);
         if (!py_bool(names)) {
-            console.log("error", "no @register_object() in " + file_path);
+            console.log("error", "no register_object() in " + file_path);
             return null;
         }
         const stem = path.basename(file_path, path.extname(file_path));
@@ -1936,9 +1936,9 @@ export function resolve_object_type(arg: string): string | null {
 }
 
 export function print_usage(): void {
-    console.log("Usage: python image_tool.py <object_def.py | object_type>");
-    console.log("  python image_tool.py german_stug_iii_ausf_g");
-    console.log("  python image_tool.py ../engine/object_defs/vehicles/german/german_stug_iii/german_stug_iii_ausf_g.py");
+    console.log("Usage: node ts_build/code/tools/image_tool.js <object_def.ts | object_type>");
+    console.log("  node ts_build/code/tools/image_tool.js german_stug_iii_ausf_g");
+    console.log("  http://127.0.0.1:8080/?tool=image_tool&object=german_stug_iii_ausf_g");
 }
 
 export function main(argv?: string[]): void {

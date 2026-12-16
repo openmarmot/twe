@@ -37,7 +37,7 @@ export class AIHumanRadioOperator {
     //---------------------------------------------------------------------------
     send_message(message: any): void {
         // send a radio message
-        // message is a string in the format from ai_radio.py
+        // message is a string in the format from ai_radio.ts
         const radio = this.get_radio();
         if (radio) {
             const frequency = this.owner.ai.squad.faction_tactical.radio_frequency;
