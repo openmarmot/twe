@@ -4,17 +4,10 @@
  * notes : represents an engine. (car engine, jet engine, etc)
  */
 
-//import built in modules
-
-//import custom packages
-import * as math_2d from "../engine/math_2d.js";
-
-void math_2d;
-
 export class AIEngine {
     owner: any;
     internal_combustion: boolean;
-    fuel_type: any[];
+    fuel_type: any;
     exhaust_position_offset: number[];
     fuel_consumption_rate: number;
     idle_fuel_consumption_rate: number;
@@ -68,7 +61,7 @@ export class AIEngine {
         this.damaged = false;
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     consume_fuel(): void {
         if (this.engine_on) {
             if (this.throttle_control > 0) {
@@ -84,9 +77,9 @@ export class AIEngine {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update(): void {
-        //  overrides base update
+        // overrides base update
 
         // probably excessive to run this every update. could add up fuel usage
         // and run it randomly instead
@@ -95,5 +88,5 @@ export class AIEngine {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
 }

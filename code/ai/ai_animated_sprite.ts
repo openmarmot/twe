@@ -4,9 +4,6 @@
  * notes : sprite that spins for awhile or moves or whatever
  */
 
-//import built in modules
-
-//import custom packages
 import * as math_2d from "../engine/math_2d.js";
 
 export class AIAnimatedSprite {
@@ -59,7 +56,7 @@ export class AIAnimatedSprite {
         this.self_delete_when_not_visible = false;
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update(): void {
 
         // performance optimization
@@ -120,5 +117,5 @@ export class AIAnimatedSprite {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
 }

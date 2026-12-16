@@ -590,3 +590,40 @@ test("driver angle wrap, engagement point, gunner rotation, diagnostics", () => 
     );
     assert.deepEqual(issues, fixture.debug_move);
 });
+
+test("building projectile collision spawns registered dirt", () => {
+    const world: any = { add_queue: [], remove_queue: [] };
+    const owner: any = {
+        world: world,
+        world_coords: [0, 0],
+        name: "warehouse",
+    };
+    const building = new AIBuilding(owner);
+    const hit = { is_projectile: true, is_grenade: false, world_coords: [12, 34] };
+    random.seed(21);
+    building.handle_event("collision", hit);
+    hit.world_coords[0] = 999;
+    assert.equal(world.add_queue.length, 1);
+    const dirt = world.add_queue[0];
+    assert.equal(dirt.name, "dirt");
+    assert.equal(dirt.world_builder_identity, "dirt");
+    assert.deepEqual(dirt.world_coords, [12, 34]);
+    assert.equal(dirt.world_coords === hit.world_coords, false);
+    assert.equal(dirt.is_particle_effect, true);
+    assert.equal(dirt.no_save, true);
+    assert.equal(dirt.minimum_visible_scale, 0.4);
+    assert.deepEqual(dirt.image_list, ["small_dirt"]);
+    assert.equal(dirt.ai.speed, 0);
+    assert.equal(dirt.ai.rotation_speed, 0);
+    assert.equal(dirt.ai.rotate_time_max, 0);
+    assert.equal(dirt.ai.move_time_max, 0);
+    assert.equal(dirt.ai.alive_time_max, 75);
+    assert.equal(dirt.ai.self_remove, true);
+    assert.equal(dirt.ai.only_remove_when_not_visible, true);
+    assert.equal(typeof dirt.rotation_angle, "number");
+    assert.ok(dirt.rotation_angle >= 0 && dirt.rotation_angle <= 359);
+
+    const before = world.add_queue.length;
+    building.handle_event("collision", { is_projectile: false, is_grenade: true, world_coords: [1, 1] });
+    assert.equal(world.add_queue.length, before);
+});

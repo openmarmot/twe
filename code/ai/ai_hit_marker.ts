@@ -4,17 +4,24 @@
  * notes : hit marker
  */
 
-//import built in modules
 import { copy } from "../ts_compat/copy.js";
-import { py_eq } from "../ts_compat/py_runtime.js";
-
-//import custom packages
 import * as math_2d from "../engine/math_2d.js";
-import * as log from "../engine/log.js";
-import * as random from "../ts_compat/random.js";
 
-void log;
-void random;
+function same_list(a: any, b: any): boolean {
+    // Python compares lists by value. JS compares them by reference.
+    if (a === b) {
+        return true;
+    }
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+        return false;
+    }
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) {
+            return false;
+        }
+    }
+    return true;
+}
 
 export class AIHitMarker {
     owner: any;
@@ -41,7 +48,7 @@ export class AIHitMarker {
         this.self_remove = false;
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     setup(hit_obj: any, hit_data: any): void {
         // setup the hit market object
         // penetrated = bool whether it penetrated or not
@@ -63,7 +70,7 @@ export class AIHitMarker {
         this.owner.world_coords = math_2d.calculate_relative_position(this.hit_object.world_coords, this.hit_object.rotation_angle, this.hit_data.position_offset);
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update(): void {
         this.update_physics();
 
@@ -74,12 +81,11 @@ export class AIHitMarker {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update_physics(): void {
         let moved = false;
 
-        // lists compare by value in Python
-        if (!py_eq(this.last_position, this.hit_object.world_coords)) {
+        if (!same_list(this.last_position, this.hit_object.world_coords)) {
             moved = true;
             this.last_position = copy(this.hit_object.world_coords);
         } else if (this.last_rotation !== this.hit_object.rotation_angle) {

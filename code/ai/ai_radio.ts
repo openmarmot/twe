@@ -4,11 +4,8 @@
  * notes : radio
  */
 
-//import built in modules
-
-//import custom packages
-import * as world_radio from "../engine/world_radio.js";
 import * as math_2d from "../engine/math_2d.js";
+import * as world_radio from "../engine/world_radio.js";
 
 export class AIRadio {
     owner: any;
@@ -30,17 +27,17 @@ export class AIRadio {
     constructor(owner: any) {
         this.owner = owner;
 
-        this.frequency_range = [0, 10];  // [20.0, 60.0] MHz
+        this.frequency_range = [0, 10]; // [20.0, 60.0] MHz
         this.current_frequency = 0;
         this.battery = null; // option for a single battery
         this.transmisson_power_range = [0, 10];
-        this.transmission_power = 5;  // current transmission power
+        this.transmission_power = 5; // current transmission power
         this.volume_range = [0, 10];
-        this.volume = 5;  // Default volume level
-        this.power_on = false;  // whenther power is on or off
-        this.signal_strength = 0;  // Signal strength of received signal
-        this.encryption = false;  // Encryption status
-        this.operational_status = true;  // True if functional, False if damaged
+        this.volume = 5; // Default volume level
+        this.power_on = false; // whenther power is on or off
+        this.signal_strength = 0; // Signal strength of received signal
+        this.encryption = false; // Encryption status
+        this.operational_status = true; // True if functional, False if damaged
 
         // ampere-hour
         this.ah_discharge_rate = 1.336;
@@ -55,8 +52,8 @@ export class AIRadio {
         // "who you are sending to,who you are,the message,data"
     }
 
-    //---------------------------------------------------------------------------
-    receive_message(message: any): void {
+    // ---------------------------------------------------------------------------
+    receive_message(message: string): void {
         console.log("debug: received message: " + message);
         if (this.power_on) {
             // prevents echos. we don't want to receive our own message
@@ -78,8 +75,8 @@ export class AIRadio {
         }
     }
 
-    //---------------------------------------------------------------------------
-    send_message(message: any): void {
+    // ---------------------------------------------------------------------------
+    send_message(message: string): void {
         console.log("debug: sent message: " + message);
         if (this.power_on) {
             this.last_message = message;
@@ -87,7 +84,7 @@ export class AIRadio {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     turn_frequency_down(): void {
         if (this.current_frequency > this.frequency_range[0]) {
             this.current_frequency -= 1;
@@ -95,7 +92,7 @@ export class AIRadio {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     turn_frequency_up(): void {
         if (this.current_frequency < this.frequency_range[1]) {
             this.current_frequency += 1;
@@ -103,7 +100,7 @@ export class AIRadio {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     turn_power_on(): void {
         // reset receive queue
         this.receive_queue = [];
@@ -111,7 +108,7 @@ export class AIRadio {
         world_radio.add_radio(this.current_frequency, this.owner);
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     turn_power_off(): void {
         // reset receive queue
         this.receive_queue = [];
@@ -119,7 +116,7 @@ export class AIRadio {
         world_radio.remove_radio(this.owner);
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update_electrical_system(): void {
 
         if (this.battery !== null) {
@@ -128,7 +125,7 @@ export class AIRadio {
                 this.battery.ai.discharge(this.ah_discharge_rate * time_passed_hours);
 
                 if (this.battery.ai.state_of_charge < 1) {
-                    // the method is not called. Python evaluates the reference and drops it.
+                    // Python references the method and does not call it.
                     this.turn_power_off;
                 }
             }
@@ -136,7 +133,7 @@ export class AIRadio {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update(): void {
 
         if (this.power_on) {
@@ -144,5 +141,5 @@ export class AIRadio {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
 }

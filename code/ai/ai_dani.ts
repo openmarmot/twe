@@ -6,13 +6,12 @@
 
 import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
-import { py_in, py_mapping_get, py_mapping_pop } from "../ts_compat/py_runtime.js";
-
+import { dict_get, dict_has } from "../ts_compat/python_semantics.js";
 import * as math_2d from "../engine/math_2d.js";
 
 export class AIDani {
     owner: any;
-    task_map: Record<string, () => void>;
+    task_map: Record<string, any>;
     memory: Record<string, any>;
     speed: number;
     last_speak: string;
@@ -24,10 +23,10 @@ export class AIDani {
         this.owner = owner;
 
         this.task_map = {
-            "task_move_to_location": () => this.update_task_move_to_location(),
-            "task_think": () => this.update_task_think(),
-            "task_pounce": () => this.update_task_pounce(),
-            "task_sleep": () => this.update_task_sleep(),
+            "task_move_to_location": this.update_task_move_to_location.bind(this),
+            "task_think": this.update_task_think.bind(this),
+            "task_pounce": this.update_task_pounce.bind(this),
+            "task_sleep": this.update_task_sleep.bind(this),
         };
 
         this.memory = {};
@@ -42,9 +41,9 @@ export class AIDani {
         this.pounce_target = null;
     }
 
-    //---------------------------------------------------------------------------
-    speak(what: any): void {
-        //  cat meows and sounds
+    // ---------------------------------------------------------------------------
+    speak(what: string): void {
+        // cat meows and sounds
         if (what !== this.last_speak) {
             this.last_speak = what;
             const distance = math_2d.get_distance(this.owner.world_coords, this.owner.world.player.world_coords);
@@ -56,7 +55,7 @@ export class AIDani {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     switch_task_move_to_location(destination: any, moving_object: any): void {
         // switch task
         const task_name = "task_move_to_location";
@@ -88,28 +87,28 @@ export class AIDani {
         this.speed = 0;
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     switch_task_think(): void {
         // switch to task_think
         const task_name = "task_think";
-        if (!py_in(this.memory, task_name)) {
+        if (!dict_has(this.memory, task_name)) {
             this.memory[task_name] = {};
         }
         this.memory["current_task"] = task_name;
         this.speed = 40;
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update(): void {
         // update
-        if (py_in(this.memory, this.memory["current_task"]) && py_in(this.task_map, this.memory["current_task"])) {
+        if (dict_has(this.memory, this.memory["current_task"]) && dict_has(this.task_map, this.memory["current_task"])) {
             this.task_map[this.memory["current_task"]]();
         } else {
             this.switch_task_think();
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update_task_move_to_location(): void {
         const last_think_time = this.memory["task_move_to_location"]["last_think_time"];
         const think_interval = this.memory["task_move_to_location"]["think_interval"];
@@ -126,7 +125,7 @@ export class AIDani {
             const distance = math_2d.get_distance(this.owner.world_coords, this.memory["task_move_to_location"]["destination"]);
 
             if (distance < this.max_distance_to_interact_with_object) {
-                py_mapping_pop(this.memory, "task_move_to_location", null, true);
+                delete this.memory["task_move_to_location"];
                 this.switch_task_think();
                 // playful meow on arrival
                 if (random.randint(0, 3) === 0) {
@@ -140,9 +139,10 @@ export class AIDani {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update_task_pounce(): void {
-        if (this.pounce_target === null || !py_in(this.owner.world.grid_square.wo_objects, this.pounce_target)) {
+        // Python reads world.grid_square here. World stores squares on grid_manager.
+        if (this.pounce_target === null || this.owner.world.grid_square.wo_objects.indexOf(this.pounce_target) === -1) {
             this.switch_task_think();
             return;
         }
@@ -150,7 +150,7 @@ export class AIDani {
         if (dist < 25) {
             this.speak("pounced!");
             // knock over small things
-            if ("is_consumable" in this.pounce_target && this.pounce_target.is_consumable) {
+            if (Object.prototype.hasOwnProperty.call(this.pounce_target, "is_consumable") && this.pounce_target.is_consumable) {
                 this.pounce_target.world_coords[0] += random.randint(-30, 30);
                 this.pounce_target.world_coords[1] += random.randint(-30, 30);
             }
@@ -163,10 +163,10 @@ export class AIDani {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update_task_sleep(): void {
-        const task = py_mapping_get(this.memory, "task_sleep", {});
-        if (this.owner.world.world_seconds - py_mapping_get(task, "start_time", 0) > py_mapping_get(task, "duration", 10)) {
+        const task = dict_get(this.memory, "task_sleep", {});
+        if (this.owner.world.world_seconds - dict_get(task, "start_time", 0) > dict_get(task, "duration", 10)) {
             this.switch_task_think();
             this.speak("woke up from epic nap");
         } else {
@@ -174,7 +174,7 @@ export class AIDani {
         }
     }
 
-    //---------------------------------------------------------------------------
+    // ---------------------------------------------------------------------------
     update_task_think(): void {
         let action = false;
         const now = this.owner.world.world_seconds;
@@ -196,7 +196,7 @@ export class AIDani {
         // pounce on nearby small objects
         if (action === false && random.randint(0, 4) === 0) {
             for (const obj of this.owner.grid_square.wo_objects) {
-                if (obj.is_consumable || py_in(["small_flash", "spark"], obj.name)) {
+                if (obj.is_consumable || ["small_flash", "spark"].indexOf(obj.name) !== -1) {
                     const d = math_2d.get_distance(this.owner.world_coords, obj.world_coords);
                     if (20 < d && d < 180) {
                         this.switch_task_pounce(obj);
