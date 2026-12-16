@@ -2,7 +2,7 @@
 WW2 Eastern Front Sim
 
 TWE is short for 'To Whatever End' which was also the title of a game I worked on from about 2007-2010.
-The original game was originally written in C# with the Microsoft XNA graphics framework and was going to be a open ended world war 2 eastern front simulation. Sometime in 2010 I lost all the code when I accidentally erased the NAS where it was stored. This repo is a fresh start (from scratch) at TWE using Python3 and Pygame. I've decided to switch from 3d to 2d so that I can make more progress on the interesting stuff without getting bogged down with modeling and animation.
+The original game was originally written in C# with the Microsoft XNA graphics framework and was going to be a open ended world war 2 eastern front simulation. Sometime in 2010 I lost all the code when I accidentally erased the NAS where it was stored. This repo is a fresh start (from scratch) at TWE. The `typescript-port` branch is the TypeScript game. `master` still has the Python and pygame version. The Python sources were removed from this branch on December 16 2026; git history still has them. I've decided to switch from 3d to 2d so that I can make more progress on the interesting stuff without getting bogged down with modeling and animation.
 
 TWE is a tactical wargame based roughly on the end of WW2. Unlike most war games the player only controls a single soldier, and the AI can do everything that the player can. The damage model works exactly the same for the player as it does for the AI, and the player has no advantages 
 other than their brain.
@@ -119,22 +119,28 @@ I already have a large amount of infantry weapons in game, but currently infantr
 
 
 ### Main branch is stable. Dev branch is the latest and may be less stable. Check the change_log for details. Dev is merged to Main when I feel like it.
-  
-### Install Instructions
-Primarily developed on Fedora Linux
-Occasionally tested on Windows and Mac
 
-- install python3 and pygame
-- download code
-- change directory to the code directory
-- python3 twe.py (windows would be: py twe.py)
-- if you need to change the screen resolution, it is currently set in code/twe.py
-- more notes in misc_notes/install_notes.txt
+On `typescript-port`, the game is TypeScript. The Python install notes in `misc_notes/` describe `master`.
+
+### Run this branch
+Node 22. From the repo root:
+
+```bash
+npm install
+npm run build && npm run serve
+```
+
+`./start.sh` installs dependencies when `node_modules` is missing, then starts the server.
+
+Then open http://127.0.0.1:8080/ . That page links to the game, each quick battle, and the dev tools. The game itself is http://127.0.0.1:8080/play.html . A quick battle is `http://127.0.0.1:8080/play.html?quick-battle=civilian&option=2`. Headless:
+
+```bash
+node ts_build/code/twe.js --ai-test civilian 3
+node ts_build/code/twe.js --screen-size 1280x720
+```
 
 ### Resolution / Window Size
-The resolution can be changed by editing the screen_size variable in twe.py. 
-It can be set to 'full screen' by setting the variable to None.  
-Note that I mostly test in a windowed mode.  
+Pass `--screen-size 1280x720`, or `?screen-size=1280x720` on the game page (`/play.html`). The launcher can add the same flag to its game links. The default is `auto`, which sizes the window for a desktop. Note that I mostly test in a windowed mode.  
 
 ### Controls
 

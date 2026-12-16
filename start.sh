@@ -1,10 +1,8 @@
-#!/bin/bash
-#for a timed test do the following
-#runs quick battle as civilian faction and exits after N seconds:
-#bash start.sh --ai-test civilian 10
-
+#!/usr/bin/env bash
+set -e
 cd "$(dirname "$0")"
-python3 -m venv venv
-source venv/bin/activate
-pip install -r code/requirements.txt
-cd code && python3 twe.py "$@"
+if [ ! -d node_modules ]; then
+    npm install
+fi
+echo "Launcher: http://127.0.0.1:8080/"
+exec npm run serve "$@"

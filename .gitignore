@@ -4,6 +4,12 @@ code/logs/*
 code/game_screenshots/*
 profile.prof
 
+# TypeScript. Compiled output stays out of code/.
+# Importing the log module creates /logs/ in the process working directory.
+/node_modules/
+/ts_build/
+/logs/
+
 # ai stuff 
 .opencode
 

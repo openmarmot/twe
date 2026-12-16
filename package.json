@@ -1,0 +1,17 @@
+{
+  "name": "twe",
+  "private": true,
+  "type": "module",
+  "description": "TWE, the TypeScript game on the typescript-port branch. The Python sources stay on master.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "tsc && node --test ts_build/test/ts_semantics.test.js ts_build/test/chunk_5d_phase2.test.js",
+    "serve": "tsc && node web/serve.mjs",
+    "bench": "tsc && node ts_build/test/bench.js && node ts_build/test/bench_grid.js && node ts_build/test/bench_projectile.js && node ts_build/test/bench_vehicle.js && node ts_build/test/bench_ai_human.js && node ts_build/test/bench_world.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

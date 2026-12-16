@@ -1,6 +1,30 @@
 TWE Project : Change Log
 
 -------------------------------
+December 16 2026
+- the browser root is a launcher page with links to the game, each quick battle, two ai-test runs, and the dev tools. the game moved to /play.html. screen-size, quick-battle, ai-test, and tool query flags work there. the image tool object list is the register_object names under code/engine/object_defs. see README.md
+
+-------------------------------
+December 16 2026
+- removed the Python game and the Python test generators from the typescript-port branch. the TypeScript under code/ is the game on this branch. master and git history still have the Python. npm test no longer regenerates Python fixtures; the parity tests that compared against those fixtures are gone. the tests that check TypeScript on their own stay. npm run bench times TypeScript only. CI is Node only. run with: npm run build && npm run serve, then http://127.0.0.1:8080/ . see code/PORTING_TS.md
+
+-------------------------------
+December 16 2026
+- TypeScript port consolidated. every .py under code/ now has a matching .ts. that is the humans and vehicles, ai_human, ai_vehicle, the menus, map_generator, strategic_map, the rest of world_builder, world.py, graphics_2d_pygame, twe, and the developer tools, on top of the earlier chunks. browser: npm run build && npm run serve, then http://127.0.0.1:8080/ . tools are ?tool=squad_data_tool, ?tool=projectile_data_tool, and ?tool=image_tool&object=... . those tools read sqlite through POST /__sql (SELECT and PRAGMA query_only). headless: node ts_build/code/twe.js . see code/PORTING_TS.md
+
+-------------------------------
+December 16 2026
+- TypeScript port, chunks 3A-3C. object definitions through weapons, the world grid, and the weapon and projectile AIs. world_builder is still partial (spawn, magazines, and the projectile effects). ai_human, ai_vehicle, ai_human_vehicle, map_generator, the rest of world_builder, world.py, the menus, and graphics are not ported. see code/PORTING_TS.md
+
+-------------------------------
+December 16 2026
+- TypeScript port, second chunk. static game data is exported from data.sqlite to a module the port imports. penetration_calculator and name_gen read that. spawn_object and the coffee-grinder import cycle load under Node. behavior of regress_to_zero and the optic divide-by-zero is unchanged (issues #243 and #244). npm run bench times the hot paths against Python
+
+-------------------------------
+December 16 2026
+- started the TypeScript port. toolchain at the repo root, Python stand-ins in code/ts_compat, and the first leaf modules (math_2d, battlegroup generator, orders, crew-action enum, and small helpers). Python files are unchanged. see code/PORTING_TS.md
+
+-------------------------------
 December 4 2026
 - removed leftover commented-out code, debug prints, and comments that described old behavior or only restated the next line
 
