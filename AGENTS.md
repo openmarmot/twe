@@ -144,6 +144,16 @@ ammo_gun, ammo_inventory, magazine_count = self.check_ammo(weapon, vehicle)
 
 ---
 
+## TypeScript port
+
+Python under `code/` is the spec. `.ts` files sit next to the `.py` files and must not replace them. Conventions, the `code/ts_compat/` stand-ins for `random` / `copy` / `round`, and the dependency-ordered module list are in `code/PORTING_TS.md`.
+
+```bash
+npm run typecheck
+npm run build
+npm test
+```
+
 ## Git
 - `main`: stable, `dev`: active development
 - **NEVER commit/push without explicit request**

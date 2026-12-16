@@ -1,0 +1,783 @@
+/**
+ * repo : https://github.com/openmarmot/twe
+ *
+ * notes :
+ *
+ * static module consisting of math functions.
+ *
+ * this started out as just 2d graphics math but it grew to have other functions.
+ *
+ * I'm pretty sure something is fundamentally wrong with my math in this game
+ * some of these functions are the opposite of what they should be
+ * lets just pretend this is all sane. super sane
+ *
+ * # ref
+ * # notes on som differenct collisiong algos
+ * # https://www.h3xed.com/programming/bounding-box-vs-bounding-circle-collision-detection-performance-as3#:~:text=%2F%2F%20Collision!,-%7D&text=The%20above%20run%20took%20164,the%20nature%20of%20your%20game.
+ * # more notes - similar
+ * # https://developer.mozilla.org/en-US/docs/Games/Techniques/2D_collision_detection
+ */
+
+import * as math from "../ts_compat/math.js";
+import * as random from "../ts_compat/random.js";
+import { copy } from "../ts_compat/copy.js";
+import { py_round, py_mod, py_floordiv, py_bool, PyError } from "../ts_compat/python_semantics.js";
+
+// constants (should be all caps as per pep8)
+// velocity of gravity in meters/second
+export const GRAVITY = -9.8;
+
+export const cache_check: any[] = [];
+
+const _HEADING_CACHE_MAX = 2000;
+const _heading_cache = new Map<number, [number, number]>();
+
+// ------------------------------------------------------------------------------
+export function calculate_acceleration(force: number, rolling_resistance: number, drag_coefficient: number, air_density: number, frontal_area: number, mass: number, velocity: number, g: number = 9.81): number {
+    // Calculate acceleration based on net force, including velocity-dependent drag.
+    // force: engine force in Newtons
+    // rolling_resistance: dimensionless coefficient (e.g., 0.015 for road)
+    // drag_coefficient: dimensionless (e.g., 0.8 for jeep)
+    // air_density: kg/m³ (e.g., 1.225)
+    // frontal_area: m²
+    // mass: kg (formerly misnamed 'weight')
+    // velocity: current speed in m/s (absolute value for drag)
+    // g: gravity in m/s², default 9.81
+
+    // Calculate rolling resistance force (assuming flat ground; normal force = m*g)
+    const rolling_force = rolling_resistance * mass * g;
+
+    // Calculate aerodynamic drag force (increases with v²)
+    const drag_force = 0.5 * drag_coefficient * air_density * frontal_area * (velocity ** 2);
+
+    // Net force forward
+    const net_force = force - rolling_force - drag_force;
+
+    // Acceleration = net_force / mass (can be negative if drag + rolling > force)
+    let acceleration = net_force / mass;
+
+    // Adjustment to game units (tune this if speeds/accelerations feel off)
+    const adjustment = 1; // e.g., if game uses larger units, increase
+    acceleration *= adjustment;
+
+    const results = {
+        'force': force,
+        'rolling_resistance': rolling_resistance,
+        'drag_coefficient': drag_coefficient,
+        'air_density': air_density,
+        'frontal_area': frontal_area,
+        'mass': mass,
+        'velocity': velocity,
+        'gravity': g,
+        'acceleration': acceleration
+    };
+    void results;
+    return acceleration;
+}
+
+// ------------------------------------------------------------------------------
+export function get_collision_half_extents(wo: any): [number, number] {
+    // estimate local half-length (x) and half-width (y) from collision geometry
+    // empty list is false in Python, so an empty bounding_circles falls through
+    if (py_bool(wo.bounding_circles)) {
+        let max_x = 0.0;
+        let max_y = 0.0;
+        for (const circle of wo.bounding_circles) {
+            const offset = circle[0];
+            const radius = circle[1];
+            max_x = Math.max(max_x, Math.abs(offset[0]) + radius);
+            max_y = Math.max(max_y, Math.abs(offset[1]) + radius);
+        }
+        return [Math.max(max_x, 1.0), Math.max(max_y, 1.0)];
+    }
+    const r = Math.max(Number(wo.collision_radius), 1.0);
+    return [r, r];
+}
+
+// ------------------------------------------------------------------------------
+export function _aabb_entry_side(lx: number, ly: number, dx: number, dy: number, hx: number, hy: number): string | null {
+    // which AABB face a ray entered, given a hit point (possibly inside).
+    //
+    // local +x = rear, -x = front, +y = right, -y = left
+    // (dx, dy) is projectile flight direction in local space
+
+    // walk backward from hit along reverse flight path to find entry face
+    const bx = -dx;
+    const by = -dy;
+    let best_t: number | null = null;
+    let best_side: string | null = null;
+    const epsilon = 1e-9;
+
+    if (Math.abs(bx) > epsilon) {
+        let t = (hx - lx) / bx;
+        if (t >= 0) {
+            const y_at = ly + t * by;
+            if (Math.abs(y_at) <= hy + epsilon) {
+                if (best_t === null || t < best_t) {
+                    best_t = t;
+                    best_side = "rear";
+                }
+            }
+        }
+        t = (-hx - lx) / bx;
+        if (t >= 0) {
+            const y_at = ly + t * by;
+            if (Math.abs(y_at) <= hy + epsilon) {
+                if (best_t === null || t < best_t) {
+                    best_t = t;
+                    best_side = "front";
+                }
+            }
+        }
+    }
+
+    if (Math.abs(by) > epsilon) {
+        let t = (hy - ly) / by;
+        if (t >= 0) {
+            const x_at = lx + t * bx;
+            if (Math.abs(x_at) <= hx + epsilon) {
+                if (best_t === null || t < best_t) {
+                    best_t = t;
+                    best_side = "right";
+                }
+            }
+        }
+        t = (-hy - ly) / by;
+        if (t >= 0) {
+            const x_at = lx + t * bx;
+            if (Math.abs(x_at) <= hx + epsilon) {
+                if (best_t === null || t < best_t) {
+                    best_t = t;
+                    best_side = "left";
+                }
+            }
+        }
+    }
+
+    return best_side;
+}
+
+// ------------------------------------------------------------------------------
+export function calculate_hit_side(
+    vehicle_angle: number,
+    projectile_angle: number,
+    vehicle_coords: number[] | null = null,
+    hit_coords: number[] | null = null,
+    half_length: number | null = null,
+    half_width: number | null = null,
+): [string, number] {
+    // determine what side of a vehicle is hit
+    //
+    // When hit_coords + extents are provided, uses impact position in vehicle-local
+    // space (ray vs AABB) so a frontal shot that clips a protruding side is
+    // classified as a side hit. Without hit geometry, falls back to approach angle.
+
+    const relative_angle = py_mod(projectile_angle - vehicle_angle, 360);
+
+    if (
+        vehicle_coords != null
+        && hit_coords != null
+        && half_length != null
+        && half_width != null
+        && half_length > 0
+        && half_width > 0
+    ) {
+        const world_offset = [
+            hit_coords[0] - vehicle_coords[0],
+            hit_coords[1] - vehicle_coords[1],
+        ];
+        const local = get_vector_rotation(world_offset, vehicle_angle);
+        const lx = local[0];
+        const ly = local[1];
+        const world_dir = get_heading_from_rotation(projectile_angle);
+        const local_dir = get_vector_rotation(world_dir, vehicle_angle);
+
+        let side = _aabb_entry_side(
+            lx, ly, local_dir[0], local_dir[1], half_length, half_width
+        );
+        if (side === null) {
+            // hit outside estimated AABB (common with circle colliders) —
+            // pick the nearest face by normalized local position
+            const nx = Math.abs(lx) / half_length;
+            const ny = Math.abs(ly) / half_width;
+            if (nx >= ny) {
+                side = lx >= 0 ? "rear" : "front";
+            } else {
+                side = ly >= 0 ? "right" : "left";
+            }
+        }
+        return [side, relative_angle];
+    }
+
+    // approach-angle fallback (AI threat checks aiming at vehicle center)
+    let side: string;
+    if ((0 <= relative_angle && relative_angle < 45) || (315 <= relative_angle && relative_angle < 360)) {
+        side = "rear";
+    } else if (45 <= relative_angle && relative_angle < 135) {
+        side = "right";
+    } else if (135 <= relative_angle && relative_angle < 225) {
+        side = "front";
+    } else { // 225 <= relative_angle < 315
+        side = "left";
+    }
+
+    return [side, relative_angle];
+}
+
+// ------------------------------------------------------------------------------
+export function calculate_offset_coords_and_rotation(base_coords: number[], base_rotation: number, offset_obj_coords: number[], offset_obj_rotation: number): [number[], number] {
+    // for when you have two objects, and want to get the coords and rotation of one relative to the other
+
+    // 1. calculate offset without taking into account the base rotation
+    const rotation_affected_offset = [offset_obj_coords[0] - base_coords[0], offset_obj_coords[1] - base_coords[1]];
+
+    // apply rotation to get the true offset at zero rotation
+    const true_offset = get_vector_rotation(rotation_affected_offset, base_rotation);
+
+    // get offset rotation
+    const norm_base_rot = get_normalized_angle(base_rotation);
+    const norm_offset_rot = get_normalized_angle(offset_obj_rotation);
+    let true_offset_rot = norm_offset_rot - norm_base_rot;
+    true_offset_rot = get_normalized_angle(true_offset_rot);
+
+    return [true_offset, true_offset_rot];
+}
+
+// ------------------------------------------------------------------------------
+export function calculate_relative_position(coords: number[], rotation: number, offset: number[]): number[] {
+    // calculate a position based on a offset and a given coordinate and rotation
+    const rotated_offset = get_vector_rotation(offset, rotation);
+    const relative_position = get_vector_addition(coords, rotated_offset);
+    return relative_position;
+}
+
+// ------------------------------------------------------------------------------
+export function check_collision_bounding_circles(collision_coord: number[], collision_object: any): boolean {
+    for (const circle of collision_object.bounding_circles) {
+        const adjusted_coords = calculate_relative_position(collision_object.world_coords, collision_object.rotation_angle, circle[0]);
+        const radius = circle[1];
+        const distance = get_distance(collision_coord, adjusted_coords);
+        if (distance < radius) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ------------------------------------------------------------------------------
+export function checkCollisionCircleOneResult(wo: any, collision_list: any[], ignore_list: any[]): any {
+    // wo - (worldobject)the object possibly doing the colliding
+    // collision_list - (list[worldobject] a list of all possible objects that
+    // list of objects to ignore (should include wo)
+
+    // returns the first result only
+
+    for (const b of collision_list) {
+        if (b.is_vehicle) {
+            // no collision on disabled vehicles
+            if (b.ai.vehicle_disabled) {
+                continue;
+            }
+        }
+        if (wo !== b && ignore_list.indexOf(b) === -1) {
+            const distance = get_distance(wo.world_coords, b.world_coords);
+            if (distance < (wo.collision_radius + b.collision_radius)) {
+                if (py_bool(b.bounding_circles)) {
+                    if (check_collision_bounding_circles(wo.world_coords, b)) {
+                        return b;
+                    }
+                } else {
+                    return b;
+                }
+            }
+        }
+    }
+
+    return null;
+}
+
+// ------------------------------------------------------------------------------
+export function checkCollisionCircleCoordsAllResults(world_coords: number[], collision_range: number, collision_list: any[], ignore_list: any[]): any[] {
+    // modified collision checkt that uses a world_coords instead of an object
+    // collision_range replaces wo.collision_radius
+
+    const collided: any[] = [];
+    for (const b of collision_list) {
+        const distance = get_distance(world_coords, b.world_coords);
+
+        if (distance < (collision_range + b.collision_radius)) {
+            if (ignore_list.indexOf(b) === -1) {
+                collided.push(b);
+            }
+        }
+    }
+
+    return collided;
+}
+
+// ------------------------------------------------------------------------------
+export function get_distance(coords1: number[], coords2: number[]): number {
+    // get the distance between two sets of coordinates
+    const x = coords1[0] - coords2[0];
+    const y = coords1[1] - coords2[1];
+    const distance = math.sqrt(x * x + y * y);
+    // rounding the distance is slow and not needed
+    return distance;
+}
+
+// ------------------------------------------------------------------------------
+export function segment_intersects_circle(p1: number[], p2: number[], center: number[], radius: number): boolean {
+    // True if line segment p1-p2 intersects or touches a circle.
+    //
+    // Used for building line-of-sight checks. Endpoints inside the circle
+    // count as intersecting (wall between inside and outside).
+
+    if (radius <= 0) {
+        return false;
+    }
+
+    const dx = p2[0] - p1[0];
+    const dy = p2[1] - p1[1];
+    const fx = p1[0] - center[0];
+    const fy = p1[1] - center[1];
+    const radius_sq = radius * radius;
+
+    const a = dx * dx + dy * dy;
+    if (a < 1e-12) {
+        // segment is a point
+        return (fx * fx + fy * fy) <= radius_sq;
+    }
+
+    // clamp projection of center onto segment to [0, 1]
+    let t = -(fx * dx + fy * dy) / a;
+    if (t < 0.0) {
+        t = 0.0;
+    } else if (t > 1.0) {
+        t = 1.0;
+    }
+
+    const closest_x = p1[0] + t * dx - center[0];
+    const closest_y = p1[1] + t * dy - center[1];
+    return (closest_x * closest_x + closest_y * closest_y) <= radius_sq;
+}
+
+// ------------------------------------------------------------------------------
+export function get_column_coords(initial_coords: number[], diameter: number, count: number, rotation_degrees: number, width: number): number[][] {
+    // Returns an array of world coordinates to arrange 'count' of objects in columns.
+    // The columns are rotated by 'rotation_degrees' and have 'width' number of objects wide.
+
+    const coords: number[][] = [];
+    const x = py_floordiv(count, width); // Number of rows needed
+    const x_remaining = py_mod(count, width); // Remaining objects for the last row if any
+    void x;
+    void x_remaining;
+
+    // Convert rotation to radians for math functions
+    const theta = math.radians(rotation_degrees);
+    const cos_theta = math.cos(theta);
+    const sin_theta = math.sin(theta);
+
+    const x0 = initial_coords[0];
+    const y0 = initial_coords[1];
+
+    for (let i = 0; i < count; i++) {
+        // Compute column (x) and row (y) indices
+        const col = py_mod(i, width);
+        const row = py_floordiv(i, width);
+
+        // Position in unrotated grid
+        const x_grid = col * diameter;
+        const y_grid = row * diameter;
+
+        // Apply rotation
+        const x_rotated = x_grid * cos_theta - y_grid * sin_theta;
+        const y_rotated = x_grid * sin_theta + y_grid * cos_theta;
+
+        // Translate back to initial coordinates
+        const x_x_final = x0 + x_rotated;
+        const y_final = y0 + y_rotated;
+
+        coords.push([x_x_final, y_final]);
+    }
+
+    return coords;
+}
+
+// ------------------------------------------------------------------------------
+export function get_grid_coords(initial_coords: number[], diameter: number, count: number): number[][] {
+    // returns an array of world_coords to grid spawn a 'count' of objects.
+    const grid_coords: number[][] = [];
+    const column_count = get_optimal_column_count(count);
+    const column_max = initial_coords[0] + (column_count - 1) * diameter;
+    const last_coord = copy(initial_coords);
+
+    for (let n = 0; n < count; n++) {
+        void n;
+        grid_coords.push(last_coord.slice()); // Append first, then increment
+        if (last_coord[0] >= column_max) {
+            last_coord[0] = initial_coords[0];
+            last_coord[1] += diameter;
+        } else {
+            last_coord[0] += diameter;
+        }
+    }
+    return grid_coords;
+}
+
+// ------------------------------------------------------------------------------
+export function get_heading_vector(location: number[], destination: number[]): number[] {
+    // normalized vector representing the heading (direction) to a target
+
+    // location = [float,float]
+    // destination = [float,float]
+    const vec_to_dest = [destination[0] - location[0], destination[1] - location[1]];
+    const heading = get_normalized(vec_to_dest);
+    return heading;
+}
+
+// --------------------------------------------------------------------------------
+function _heading_from_rotation_cached(rotation: number): [number, number] {
+    // cached pure result as a tuple so the cache never holds a shared mutable list
+    const key = Object.is(rotation, -0) ? 0 : rotation;
+    const hit = _heading_cache.get(key);
+    if (hit) {
+        _heading_cache.delete(key);
+        _heading_cache.set(key, hit);
+        return hit;
+    }
+    const r = math.radians(rotation);
+    const b0 = -math.sin(r);
+    const b1 = -math.cos(r);
+    const l = math.sqrt(b0 * b0 + b1 * b1);
+    let result: [number, number];
+    if (l === 0) {
+        result = [0.0, 0.0];
+    } else {
+        result = [b0 / l, b1 / l];
+    }
+    _heading_cache.set(key, result);
+    if (_heading_cache.size > _HEADING_CACHE_MAX) {
+        const oldest = _heading_cache.keys().next().value;
+        _heading_cache.delete(oldest);
+    }
+    return result;
+}
+
+// --------------------------------------------------------------------------------
+export function get_heading_from_rotation(rotation: number): number[] {
+    // normalized heading vector for a rotation (degrees). always a fresh list.
+    const h = _heading_from_rotation_cached(rotation);
+    return [h[0], h[1]];
+}
+
+// ------------------------------------------------------------------------------
+export function get_normalized(vec2: number[]): number[] {
+    const l = math.sqrt(vec2[0] * vec2[0] + vec2[1] * vec2[1]);
+    // Python catches ZeroDivisionError and returns [0., 0.].
+    // JS 0/0 is NaN, so the zero-length case is handled here.
+    if (l === 0) {
+        return [0.0, 0.0];
+    }
+    return [vec2[0] / l, vec2[1] / l];
+}
+
+// ------------------------------------------------------------------------------
+export function get_normalized_angle(degrees: number): number {
+    return py_round(py_mod(degrees, 360), 2);
+}
+
+// ------------------------------------------------------------------------------
+export function get_optimal_column_count(amount: number): number {
+    // Calculates an optimal column count that balances columns and rows
+
+    if (amount <= 0) {
+        return 1; // Return 1 for zero or negative amounts for practical reasons
+    }
+
+    let optimal_columns = 1;
+    let min_diff = Infinity;
+
+    for (let columns = 1; columns < amount + 1; columns++) {
+        const rows = -py_floordiv(-amount, columns); // Ceiling division to get the number of rows
+        const diff = Math.abs(columns - rows);
+        if (diff < min_diff) {
+            min_diff = diff;
+            optimal_columns = columns;
+        } else if (diff === min_diff && columns > optimal_columns) {
+            optimal_columns = columns; // Prefer more columns if the difference is the same
+        }
+    }
+
+    return optimal_columns;
+}
+
+function cell_key(cx: number, cy: number): string {
+    return cx + "," + cy;
+}
+
+// ------------------------------------------------------------------------------
+// grok4 came up with this after a good 5 minutes of thinking and web search.
+// seems faster..
+export function get_random_constrained_coords_v2(starting_coordinate: number[], max_size: number, minimum_separation: number, count: number, avoid_coords_in: any, avoid_coords_separation: number): number[][] {
+    // Generates a list of map coordinates with specified constraints.
+    // Coordinates are whole numbers (integers).
+    // If max_attempts are exhausted, increases max_size by 1000 and retries.
+
+    const avoid_coords = Array.prototype.slice.call(avoid_coords_in); // Ensure it's a list
+
+    const min_sep_sq = minimum_separation ** 2;
+    const min_avoid_sep_sq = avoid_coords_separation ** 2;
+
+    let current_max_size = max_size;
+    const size_increment = 1000;
+    const retry_limit = 10;
+    let retries = 0;
+
+    // Fixed set of relative neighbor offsets (covers up to ~2 cells away in each direction)
+    const dxdy = [[-1, -2], [0, -2], [1, -2], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1],
+        [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1],
+        [-1, 2], [0, 2], [1, 2]];
+
+    while (retries < retry_limit) {
+        const coordinates: number[][] = [];
+
+        const max_attempts = count * 1000; // Consider increasing this to 10000+ if still failing often
+        let attempts = 0;
+
+        const min_x = starting_coordinate[0] - current_max_size;
+        const min_y = starting_coordinate[1] - current_max_size;
+
+        // Grid setup for generated coordinates
+        const a = minimum_separation / math.sqrt(2);
+        const cells: Record<string, number> = {}; // (cx, cy): index in coordinates
+
+        let avoid_cells: Record<string, number[]> = {};
+        let get_cell_avoid: (x: number, y: number) => [number, number];
+
+        // Grid setup for avoid_coords (only if separation is positive)
+        if (avoid_coords_separation > 0) {
+            const a_avoid = avoid_coords_separation / math.sqrt(2);
+            avoid_cells = {};
+            for (let i = 0; i < avoid_coords.length; i++) {
+                const coord = avoid_coords[i];
+                const cx = math.floor((coord[0] - min_x) / a_avoid);
+                const cy = math.floor((coord[1] - min_y) / a_avoid);
+                const cell = cell_key(cx, cy);
+                if (!(cell in avoid_cells)) {
+                    avoid_cells[cell] = [];
+                }
+                avoid_cells[cell].push(i);
+            }
+
+            get_cell_avoid = function (x: number, y: number): [number, number] {
+                return [math.floor((x - min_x) / a_avoid), math.floor((y - min_y) / a_avoid)];
+            };
+        } else {
+            get_cell_avoid = function (x: number, y: number): [number, number] {
+                return get_cell(x, y);
+            };
+        }
+
+        function get_cell(x: number, y: number): [number, number] {
+            return [math.floor((x - min_x) / a), math.floor((y - min_y) / a)];
+        }
+
+        function get_neighbours(coords: [number, number], is_avoid: boolean = false): number[] {
+            const neighbours: number[] = [];
+            for (const pair of dxdy) {
+                const nc = cell_key(coords[0] + pair[0], coords[1] + pair[1]);
+                if (is_avoid) {
+                    if (nc in avoid_cells) {
+                        for (const idx of avoid_cells[nc]) {
+                            neighbours.push(idx);
+                        }
+                    }
+                } else {
+                    if (nc in cells) {
+                        neighbours.push(cells[nc]);
+                    }
+                }
+            }
+            return neighbours;
+        }
+
+        while (coordinates.length < count && attempts < max_attempts) {
+            const offset_x = random.randint(-current_max_size, current_max_size);
+            const x = starting_coordinate[0] + offset_x;
+            const offset_y = random.randint(-current_max_size, current_max_size);
+            const y = starting_coordinate[1] + offset_y;
+            let too_close = false;
+
+            // Check against generated coordinates (only nearby via grid)
+            const cell = get_cell(x, y);
+            const neigh_idxs = get_neighbours(cell, false);
+            for (const idx of neigh_idxs) {
+                const coord = coordinates[idx];
+                const dx = coord[0] - x;
+                const dy = coord[1] - y;
+                if (dx * dx + dy * dy < min_sep_sq) {
+                    too_close = true;
+                    break;
+                }
+            }
+            if (too_close) {
+                attempts += 1;
+                continue;
+            }
+
+            // Check against avoid_coords (only nearby via grid)
+            if (avoid_coords_separation > 0) {
+                const cell_avoid = get_cell_avoid(x, y);
+                const neigh_avoid_idxs = get_neighbours(cell_avoid, true);
+                for (const idx of neigh_avoid_idxs) {
+                    const coord = avoid_coords[idx];
+                    const dx = coord[0] - x;
+                    const dy = coord[1] - y;
+                    if (dx * dx + dy * dy < min_avoid_sep_sq) {
+                        too_close = true;
+                        break;
+                    }
+                }
+                if (too_close) {
+                    attempts += 1;
+                    continue;
+                }
+            }
+
+            // Valid: add it
+            coordinates.push([x, y]);
+            cells[cell_key(cell[0], cell[1])] = coordinates.length - 1;
+            attempts += 1; // Count all attempts, including successes
+        }
+
+        if (coordinates.length === count) {
+            return coordinates;
+        } else {
+            retries += 1;
+            current_max_size += size_increment;
+            console.log("Attempt " + retries + ": Could only generate " + coordinates.length + " coordinates with max_size=" + (current_max_size - size_increment) + ". Increasing max_size to " + current_max_size + " and retrying...");
+        }
+    }
+
+    throw new PyError("ValueError", "Failed to generate " + count + " coordinates after " + retries + " retries with max_size up to " + current_max_size + ".");
+}
+
+// ------------------------------------------------------------------------------
+export function get_rotation(coords: number[], target_coords: number[]): number {
+    // get rotation angle from one set of coordinates to another
+    const delta_x = coords[0] - target_coords[0];
+    const delta_y = coords[1] - target_coords[1];
+
+    // Calculate the angle in radians
+    const angle_rad = math.atan2(delta_x, delta_y);
+
+    // Convert the angle to degrees and ensure it's positive
+    const angle_deg = math.degrees(angle_rad);
+
+    return get_normalized_angle(angle_deg);
+}
+
+// ------------------------------------------------------------------------------
+export function get_round_vector_2(vector: number[]): number[] {
+    return [py_round(vector[0], 2), py_round(vector[1], 2)];
+}
+
+// ------------------------------------------------------------------------------
+export function get_transfer_results(source_amount: number, destination_amount: number, destination_maximum: number): [number, number] {
+    // get resulting numbers from transfering an amount of something somewhere else
+
+    // Calculate the amount that can be transferred without going over the maximum
+    const transferable_amount = Math.min(source_amount, destination_maximum - destination_amount);
+
+    // Update the source and destination amounts
+    source_amount -= transferable_amount;
+    destination_amount += transferable_amount;
+
+    // round
+    source_amount = py_round(source_amount, 2);
+    destination_amount = py_round(destination_amount, 2);
+
+    return [source_amount, destination_amount];
+}
+
+// ------------------------------------------------------------------------------
+export function get_vector_addition(first_vec: number[], second_vec: number[]): number[] {
+    // add together two vector 2s
+    const result = [first_vec[0] + second_vec[0], first_vec[1] + second_vec[1]];
+    return result;
+}
+
+// ------------------------------------------------------------------------------
+export function get_vector_length(vec2: number[]): number {
+    return math.sqrt(vec2[0] * vec2[0] + vec2[1] * vec2[1]);
+}
+
+// ------------------------------------------------------------------------------
+export function get_vector_rotation(vector: number[], angle_degrees: number): number[] {
+    // note this is adjusted to match how in game coordinates work
+    // in the original code x and y were flipped
+    // Convert angle to radians
+    const angle_rad = math.radians(angle_degrees);
+
+    // Rotation matrix applied to vector
+    const y = vector[0] * math.cos(angle_rad) - vector[1] * math.sin(angle_rad);
+    const x = vector[0] * math.sin(angle_rad) + vector[1] * math.cos(angle_rad);
+
+    return [x, y];
+}
+
+// ------------------------------------------------------------------------------
+export function moveAlongVector(speed: number, location: number[], heading: number[], time_passed: number): number[] {
+    // returns a location vector that has been moved along a heading vector
+    const travel_distance = speed * time_passed;
+    const change = [heading[0] * travel_distance, heading[1] * travel_distance];
+    return get_round_vector_2([location[0] + change[0], location[1] + change[1]]);
+}
+
+// ------------------------------------------------------------------------------
+export function moveTowardsTarget(speed: number, location: number[], destination: number[], time_passed: number): number[] {
+    const vec_to_dest = [destination[0] - location[0], destination[1] - location[1]];
+    const distance = get_vector_length(vec_to_dest);
+    const heading = get_normalized(vec_to_dest);
+    // basically takes the minimum of distance or travel so as not to go past the target
+    const travel_distance = Math.min(distance, time_passed * speed);
+    const change = [heading[0] * travel_distance, heading[1] * travel_distance];
+    return get_round_vector_2([location[0] + change[0], location[1] + change[1]]);
+}
+
+// ------------------------------------------------------------------------------
+export function randomize_coordinates(coords: number[], amount: number): number[] {
+    // randomize a set of coordinates [x,y] and return the results
+    return [coords[0] + Number(random.randint(-amount, amount)), coords[1] + Number(random.randint(-amount, amount))];
+}
+
+// ------------------------------------------------------------------------------
+export function randomize_position_and_rotation(worldobj: any, amount: number = 15): void {
+    // takes a world object and randomizes the rotation and position
+    const w = worldobj.world_coords;
+    worldobj.world_coords = [w[0] + Number(random.randint(-amount, amount)), w[1] + Number(random.randint(-amount, amount))];
+    worldobj.rotation_angle = Number(random.randint(0, 359));
+    worldobj.reset_image = true;
+}
+
+// ------------------------------------------------------------------------------
+export function regress_to_zero(v: number | null = null, time_passed: number | null = null, dead_zone: number = 0.05): number {
+    // regress a variable to zero over time
+    let variable = v as number;
+    if (variable > 0) {
+        variable -= 1 * (time_passed as number);
+        if (variable < dead_zone) {
+            variable = 0;
+        }
+    } else if (variable < 0) {
+        variable += 1 * (time_passed as number);
+        if (variable > -dead_zone) {
+            variable = 0;
+        }
+    }
+
+    // round
+    variable = py_round(variable, 2);
+
+    return variable;
+}
