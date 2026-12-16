@@ -35,7 +35,13 @@ PORTED = {
     "engine/hit_data.py": "ported",
     "engine/log.py": "ported",
     "engine/world_radio.py": "ported",
-    "engine/name_gen.py": "partial",
+    "engine/name_gen.py": "ported",
+    "engine/penetration_calculator.py": "ported",
+    "engine/world_object.py": "ported",
+    "engine/world_builder.py": "partial",
+    "ai/ai_coffee_grinder.py": "ported",
+    "engine/object_defs/components/coffee_grinder.py": "ported",
+    "engine/object_defs/terrain/ground_coffee.py": "ported",
     "ai/ai_human_vehicle_crew_action.py": "ported",
     "ai/ai_battery.py": "ported",
     "ai/ai_optic.py": "ported",
@@ -324,8 +330,8 @@ def notes_of(mod):
         notes.append("sqlite3")
     if mod in cycle_mods:
         notes.append("world_builder cycle")
-    if mod == "engine.name_gen":
-        notes.append("draw pool ported; sqlite load not ported")
+    if mod == "engine.world_builder":
+        notes.append("partial: spawn_object and the coffee-grinder cycle only")
     if mod == "engine._init_":
         notes.append("misnamed file, not a package __init__, imported by nothing")
     if not deps[mod] and mod not in cycle_mods and "pygame" not in external[mod] and "sqlite3" not in external[mod]:

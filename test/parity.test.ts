@@ -26,13 +26,16 @@ import { MapObject } from "../code/engine/map_object.js";
 import * as math_2d from "../code/engine/math_2d.js";
 import * as name_gen from "../code/engine/name_gen.js";
 import { OBJECT_REGISTRY, register_object } from "../code/engine/object_registry.js";
+import * as penetration from "../code/engine/penetration_calculator.js";
 import { TacticalOrder } from "../code/engine/tactical_order.js";
 import { VehicleOrder } from "../code/engine/vehicle_order.js";
 import { VehicleRole } from "../code/engine/vehicle_role.js";
+import * as world_builder from "../code/engine/world_builder.js";
+import { WorldObject } from "../code/engine/world_object.js";
 import * as world_radio from "../code/engine/world_radio.js";
 import { copy, deepcopy } from "../code/ts_compat/copy.js";
 import * as random from "../code/ts_compat/random.js";
-import { PyRange, py_floordiv, py_int, py_mod, py_round, py_round_int } from "../code/ts_compat/python_semantics.js";
+import { PyRange, py_floordiv, py_int, py_mod, py_round, py_round_exact, py_round_int } from "../code/ts_compat/python_semantics.js";
 
 after(() => {
     fs.rmSync(log.log_folder, { recursive: true, force: true });
@@ -66,6 +69,19 @@ const CALLS: Record<string, any> = {
     "math_2d.calculate_hit_side": math_2d.calculate_hit_side,
     "math_2d._aabb_entry_side": math_2d._aabb_entry_side,
     "math_2d.get_random_constrained_coords_v2": math_2d.get_random_constrained_coords_v2,
+    "name_gen.generate_names": name_gen.generate_names,
+    "penetration.plate_throws_fragments": penetration.plate_throws_fragments,
+    "penetration.overmatch_ratio": penetration.overmatch_ratio,
+    "penetration.join_hit_result": penetration.join_hit_result,
+    "penetration.bursts_on_contact": penetration.bursts_on_contact,
+    "penetration.evaluate_spaced_armor": penetration.evaluate_spaced_armor,
+    "penetration.perforation_fragment_attempts": penetration.perforation_fragment_attempts,
+    "penetration.calculate_penetration": penetration.calculate_penetration,
+    "penetration.projectile_diameter": penetration.projectile_diameter,
+    "penetration.is_internal_burst": penetration.is_internal_burst,
+    "penetration.is_explosive": penetration.is_explosive,
+    "penetration.check_passthrough": penetration.check_passthrough,
+    "world_builder.spawn_object": world_builder.spawn_object,
     "math_2d.checkCollisionCircleOneResult": math_2d.checkCollisionCircleOneResult,
     "math_2d.checkCollisionCircleCoordsAllResults": math_2d.checkCollisionCircleCoordsAllResults,
     "math_2d.get_collision_half_extents": math_2d.get_collision_half_extents,
@@ -288,6 +304,14 @@ function runCase(c: any, index: number): void {
             random.seed(c.seed);
         }
         const fn = CALLS[c.fn];
+        if (c.throws) {
+            assert.throws(
+                () => fn(...args),
+                (err: any) => err && (err.name === c.throws || err.kind === c.throws),
+                label
+            );
+            return;
+        }
         const returned = fn(...args);
         const actual = c.result_from_ref ? refs[c.result_from_ref] : returned;
         deepEqual(actual, c.result, label);
@@ -454,6 +478,61 @@ function runCase(c: any, index: number): void {
         deepEqual(cloned, c.result, label);
         return;
     }
+    if (c.type === "projectile_row") {
+        const row = penetration.projectile_data[c.name];
+        assert.equal(row.diameter, c.diameter, label);
+        assert.equal(row.contact_effect, c.contact_effect, label);
+        assert.equal(row["0"], c.zero, label);
+        assert.equal(row["500"], c.at_500, label);
+        assert.equal(row["5000"], c.at_5000, label);
+        return;
+    }
+    if (c.type === "coffee_cycle") {
+        const world: any = { add_queue: [], remove_queue: [] };
+        random.seed(3);
+        const spawned = world_builder.spawn_object(world, [10, 20], "coffee_grinder", false);
+        random.seed(4);
+        const spawned_live = world_builder.spawn_object(world, [1, 2], "coffee_grinder", true);
+        random.seed(11);
+        const grinder = world_builder.spawn_object(world, [8, 9], "coffee_grinder", false);
+        const beans = { name: "coffee_beans", volume: 1.5, weight: 0.2 };
+        random.seed(12);
+        const ground = grinder.ai.grind(beans);
+        const unknown = grinder.ai.grind({ name: "rock" });
+        function snap(obj: any): any {
+            return {
+                name: obj.name,
+                rotation_angle: obj.rotation_angle,
+                world_builder_identity: obj.world_builder_identity,
+                world_coords: obj.world_coords.slice(),
+                no_update: obj.no_update,
+                minimum_visible_scale: obj.minimum_visible_scale,
+                render_level: obj.render_level,
+                volume: obj.volume,
+                weight: obj.weight,
+            };
+        }
+        deepEqual(snap(spawned), c.spawned, label + " spawned");
+        assert.equal(world.add_queue.length, c.live_queue, label + " queue");
+        assert.equal(spawned_live.rotation_angle, c.live_rotation, label + " live");
+        deepEqual(snap(ground), c.ground, label + " ground");
+        assert.equal(unknown === null, c.unknown_is_null, label + " unknown");
+        assert.equal(typeof OBJECT_REGISTRY["coffee_grinder"], "function", label);
+        assert.equal(typeof OBJECT_REGISTRY["ground_coffee"], "function", label);
+        assert.equal(world_builder._cycle_ai_coffee_grinder().name, "AICoffeeGrinder", label);
+        return;
+    }
+    if (c.type === "world_object_physics") {
+        const wob = new WorldObject(null, ["img"], AINone);
+        wob.altitude = 250;
+        wob.world = { time_passed_seconds: 0.5 };
+        wob.update();
+        assert.equal(wob.altitude, c.altitude, label);
+        assert.equal(wob.render_level, c.render_level, label);
+        deepEqual(wob.scale_modifier, c.scale_modifier, label);
+        assert.equal(wob.reset_image, c.reset_image, label);
+        return;
+    }
     if (c.type === "copy_shallow") {
         const original: any = [[1, [2, 3]], { k: [4] }];
         original[0][1][0] = 99;
@@ -480,4 +559,33 @@ test("python/ts parity", () => {
         const shown = failures.slice(0, 12).join("\n---\n");
         throw new Error(failures.length + " case(s) failed\n" + shown);
     }
+});
+
+test("py_round fast path matches exact path", () => {
+    const ties = [2.675, 0.125, 1.005, 2.5, -2.5, 0.285, 1e16, 1e20, 1e-10, 5e-7, -1.005, 123456789.125];
+    for (const value of ties) {
+        for (const digits of [0, 1, 2, 3, 6]) {
+            assert.ok(
+                Object.is(py_round(value, digits), py_round_exact(value, digits)),
+                value + " ndigits " + digits
+            );
+        }
+    }
+    random.seed(1);
+    let mismatches = 0;
+    let first = "";
+    for (let i = 0; i < 1000000; i++) {
+        const magnitude = random.randint(-8, 8);
+        const x = (random.random() - 0.5) * (10 ** magnitude);
+        const digits = i % 9;
+        const fast = py_round(x, digits);
+        const exact = py_round_exact(x, digits);
+        if (!Object.is(fast, exact)) {
+            mismatches += 1;
+            if (first === "") {
+                first = x + " ndigits " + digits + " fast " + fast + " exact " + exact;
+            }
+        }
+    }
+    assert.equal(mismatches, 0, first);
 });

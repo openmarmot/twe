@@ -10,6 +10,7 @@ import copy
 import csv
 import io
 import json
+import os
 import random
 import shutil
 import sys
@@ -18,10 +19,15 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "code"))
+# sqlite paths in the game are relative to code/
+os.chdir(ROOT / "code")
 
 import engine.battlegroup_generator as battlegroup
 import engine.global_finance as global_finance
 import engine.math_2d as math_2d
+import engine.name_gen as name_gen
+import engine.penetration_calculator as penetration
+import engine.world_builder as world_builder
 import engine.world_radio as world_radio
 from ai.ai_battery import AIBattery
 from ai.ai_consumable import AIConsumable
@@ -40,6 +46,7 @@ from engine.object_registry import OBJECT_REGISTRY, register_object
 from engine.tactical_order import TacticalOrder
 from engine.vehicle_order import VehicleOrder
 from engine.vehicle_role import VehicleRole
+from engine.world_object import WorldObject
 import engine.log as log
 
 atexit.register(lambda: shutil.rmtree(Path(log.log_folder), ignore_errors=True))
@@ -146,6 +153,19 @@ def register_calls():
         "math_2d.calculate_hit_side": math_2d.calculate_hit_side,
         "math_2d._aabb_entry_side": math_2d._aabb_entry_side,
         "math_2d.get_random_constrained_coords_v2": math_2d.get_random_constrained_coords_v2,
+        "name_gen.generate_names": name_gen.generate_names,
+        "penetration.plate_throws_fragments": penetration.plate_throws_fragments,
+        "penetration.overmatch_ratio": penetration.overmatch_ratio,
+        "penetration.join_hit_result": penetration.join_hit_result,
+        "penetration.bursts_on_contact": penetration.bursts_on_contact,
+        "penetration.evaluate_spaced_armor": penetration.evaluate_spaced_armor,
+        "penetration.perforation_fragment_attempts": penetration.perforation_fragment_attempts,
+        "penetration.calculate_penetration": penetration.calculate_penetration,
+        "penetration.projectile_diameter": penetration.projectile_diameter,
+        "penetration.is_internal_burst": penetration.is_internal_burst,
+        "penetration.is_explosive": penetration.is_explosive,
+        "penetration.check_passthrough": penetration.check_passthrough,
+        "world_builder.spawn_object": world_builder.spawn_object,
         "battlegroup.get_camo_base_name": battlegroup.get_camo_base_name,
         "battlegroup.get_camo_groups": battlegroup.get_camo_groups,
         "battlegroup.related_squad_names": battlegroup.related_squad_names,
@@ -305,6 +325,11 @@ def add_math_cases():
         (0.5, None), (1.5, None), (2.5, None), (-0.5, None), (-1.5, None),
         (2.675, 2), (1.005, 2), (0.015, 2), (0.005, 2), (-0.005, 2),
         (9.995, 2), (-2.5, 0), (1.25, 1), (1.35, 1), (-0.45, 1), (0.45, 1),
+        (0.125, 2), (0.125, 3), (0.285, 2), (2.5, 0), (-2.5, 1),
+        (-0.125, 2), (-1.005, 2), (-2.675, 2), (1.225, 2),
+        (1e-10, 2), (1e-8, 8), (5e-7, 6), (-1e-12, 2),
+        (1e16, 2), (1e20, 0), (123456789.125, 2), (-987654321.005, 2),
+        (1250, -2), (-1250, -2), (2.675, 0),
     ):
         if digits is None:
             add({"type": "call", "fn": "py.round_int", "args": [value], "seed": None, "result": round(value)})
@@ -324,11 +349,29 @@ def add_math_cases():
         add({"type": "py_int", "value": value, "result": result, "error": error})
 
 
-def add_call_refs(fn, refs, args, seed=None, result_from_ref=None):
+def add_call_refs(fn, refs, args, seed=None, result_from_ref=None, throws=None):
     built = build_refs(refs)
     resolved = [resolve(arg, built) for arg in args]
     if seed is not None:
         random.seed(seed)
+    if throws:
+        try:
+            CALLS[fn](*resolved)
+            thrown = None
+        except Exception as exc:
+            thrown = type(exc).__name__
+        add({
+            "type": "call_refs",
+            "fn": fn,
+            "refs": refs,
+            "args": args,
+            "seed": seed,
+            "result_from_ref": result_from_ref,
+            "throws": throws,
+            "thrown": thrown,
+            "result": None,
+        })
+        return
     returned = CALLS[fn](*resolved)
     if result_from_ref is not None:
         result = norm(built[result_from_ref])
@@ -341,6 +384,8 @@ def add_call_refs(fn, refs, args, seed=None, result_from_ref=None):
         "args": args,
         "seed": seed,
         "result_from_ref": result_from_ref,
+        "throws": None,
+        "thrown": None,
         "result": result,
     })
 
@@ -547,6 +592,7 @@ CLASSES = {
     "ai_battery.AIBattery": AIBattery,
     "ai_optic.AIOptic": AIOptic,
     "ai_container.AIContainer": AIContainer,
+    "world_object.WorldObject": WorldObject,
 }
 
 
@@ -807,6 +853,157 @@ def add_log_and_constants():
     })
 
 
+def add_chunk2_cases():
+    for ethnicity in ("german", "soviet", "polish"):
+        add_call("name_gen.generate_names", [ethnicity])
+    row = penetration.projectile_data["9mm_124"]
+    add({
+        "type": "projectile_row",
+        "name": "9mm_124",
+        "diameter": row["diameter"],
+        "contact_effect": row["contact_effect"],
+        "zero": row["0"],
+        "at_500": row["500"],
+        "at_5000": row["5000"],
+    })
+    for args in (
+        (0, 7.9), (0.4, 8), (10, 20), (80, 0), (5, -1), (1.25, 1),
+    ):
+        add_call("penetration.plate_throws_fragments", list(args))
+    for args in ((100, 80), (10, 0), (0, 40), (90, 30)):
+        add_call("penetration.overmatch_ratio", list(args))
+    add_call("penetration.join_hit_result", ["", None])
+    add_call("penetration.join_hit_result", ["", ""])
+    add_call("penetration.join_hit_result", ["", "crew"])
+    add_call("penetration.join_hit_result", ["penetrated", "crew"])
+    for name in ("9mm_124", "9mm_115"):
+        add_call("penetration.bursts_on_contact", [name])
+    # pick one round of each contact effect that exists
+    seen = set()
+    for name, info in penetration.projectile_data.items():
+        effect = info["contact_effect"]
+        if effect in seen:
+            continue
+        seen.add(effect)
+        add_call("penetration.bursts_on_contact", [name])
+        if len(seen) >= 4:
+            break
+    add_call("penetration.evaluate_spaced_armor", ["9mm_124", 40, 0], seed=2)
+    add_call("penetration.evaluate_spaced_armor", ["9mm_124", 40, 8], seed=2)
+    add_call("penetration.evaluate_spaced_armor", ["9mm_124", 40, 8], seed=7)
+    add_call("penetration.perforation_fragment_attempts", [2, 9, 40, 80], seed=3)
+    add_call("penetration.perforation_fragment_attempts", [40, 75, 90, 80], seed=3)
+    add_call("penetration.perforation_fragment_attempts", [40, 75, 200, 80], seed=4)
+    proj = {
+        "ai": {
+            "projectile_type": "9mm_124",
+            "flightTime": 1.25,
+            "maxTime": 4,
+        }
+    }
+    for distance, side, angle, armor in (
+        (0, "front", 180, [8, 0, 0]),
+        (250, "front", 170, [8, 30, 0]),
+        (800, "right", 90, [20, 10, 5]),
+        (4999, "rear", 10, [8, 0, 0]),
+        (-4, "left", 270, [8, 0, 0]),
+        (6000, "front", 180, [8, 0, 0]),
+    ):
+        add_call_refs(
+            "penetration.calculate_penetration",
+            {"proj": proj},
+            [{"$ref": "proj"}, distance, "steel", armor, side, angle],
+            seed=5,
+        )
+    add_call_refs(
+        "penetration.calculate_penetration",
+        {"proj": proj},
+        [{"$ref": "proj"}, 5000, "steel", [8, 0, 0], "front", 180],
+        seed=1,
+        throws="KeyError",
+    )
+    add_call_refs(
+        "penetration.projectile_diameter",
+        {"proj": proj},
+        [{"$ref": "proj"}],
+    )
+    add_call_refs(
+        "penetration.is_internal_burst",
+        {"proj": proj},
+        [{"$ref": "proj"}],
+    )
+    add_call_refs(
+        "penetration.is_explosive",
+        {"proj": proj},
+        [{"$ref": "proj"}],
+    )
+    human = {"is_building": False, "is_human": True}
+    building = {"is_building": True, "is_human": False}
+    neither = {"is_building": False, "is_human": False}
+    add_call_refs(
+        "penetration.check_passthrough",
+        {"proj": proj, "human": human, "building": building, "neither": neither},
+        [{"$ref": "proj"}, {"$ref": "human"}],
+        seed=8,
+    )
+    add_call_refs(
+        "penetration.check_passthrough",
+        {"proj": proj, "building": building},
+        [{"$ref": "proj"}, {"$ref": "building"}],
+        seed=8,
+    )
+    add_call_refs(
+        "penetration.check_passthrough",
+        {"proj": proj, "neither": neither},
+        [{"$ref": "proj"}, {"$ref": "neither"}],
+        seed=8,
+    )
+    world = SimpleNamespace(add_queue=[], remove_queue=[])
+    random.seed(3)
+    spawned = world_builder.spawn_object(world, [10, 20], "coffee_grinder", False)
+    random.seed(4)
+    spawned_live = world_builder.spawn_object(world, [1, 2], "coffee_grinder", True)
+    random.seed(11)
+    grinder = world_builder.spawn_object(world, [8, 9], "coffee_grinder", False)
+    beans = SimpleNamespace(name="coffee_beans", volume=1.5, weight=0.2)
+    random.seed(12)
+    ground = grinder.ai.grind(beans)
+    unknown = grinder.ai.grind(SimpleNamespace(name="rock"))
+
+    def snap(obj):
+        return {
+            "name": obj.name,
+            "rotation_angle": obj.rotation_angle,
+            "world_builder_identity": obj.world_builder_identity,
+            "world_coords": list(obj.world_coords),
+            "no_update": obj.no_update,
+            "minimum_visible_scale": obj.minimum_visible_scale,
+            "render_level": obj.render_level,
+            "volume": obj.volume,
+            "weight": obj.weight,
+        }
+
+    add({
+        "type": "coffee_cycle",
+        "spawned": snap(spawned),
+        "live_queue": len(world.add_queue),
+        "live_rotation": spawned_live.rotation_angle,
+        "ground": snap(ground),
+        "unknown_is_null": unknown is None,
+    })
+    wob = WorldObject(None, ["img"], AINone)
+    wob.altitude = 250
+    wob.world = SimpleNamespace(time_passed_seconds=0.5)
+    wob.update()
+    add({
+        "type": "world_object_physics",
+        "altitude": wob.altitude,
+        "render_level": wob.render_level,
+        "scale_modifier": wob.scale_modifier,
+        "reset_image": wob.reset_image,
+    })
+
+
 def main():
     register_calls()
     # checkCollision is not in the plain call map until now
@@ -823,6 +1020,7 @@ def main():
     add_name_cases()
     add_radio_case()
     add_log_and_constants()
+    add_chunk2_cases()
     out_dir = ROOT / "test" / "fixtures"
     out_dir.mkdir(parents=True, exist_ok=True)
     dest = out_dir / "parity.json"

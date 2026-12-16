@@ -7,16 +7,10 @@
  * shuffled once and then consumed, so a name is not repeated until
  * every name for that ethnicity has been used. civilian and polish
  * share one pool.
- *
- * Python loads the pools from data/data.sqlite at import time.
- * sqlite3 is not ported yet, so generate_names and load_data throw,
- * and this module does not call load_data on import. refill, take_name,
- * and get_name match the Python draw pool. Callers (or tests) fill
- * the *_names lists, then get_name refills a pool when it is empty.
  */
 
 import * as random from "../ts_compat/random.js";
-import { PyError } from "../ts_compat/python_semantics.js";
+import { select_names } from "../data/sqlite_data.js";
 
 // full lists. draw pools are copied from these and consumed
 export let german_names: string[] = [];
@@ -30,19 +24,36 @@ export let polish_draw: string[] = [];
 export let loaded = false;
 
 // ------------------------------------------------------------------------------
-export function generate_names(_ethnicity: string): string[] {
-    throw new PyError(
-        "NotImplementedError",
-        "name_gen.generate_names reads data/data.sqlite. sqlite3 is not ported yet"
-    );
+export function generate_names(ethnicity: string): string[] {
+    const last_names = select_names(ethnicity, "last");
+    const first_names = select_names(ethnicity, "first");
+
+    const names: string[] = [];
+    for (const b of first_names) {
+        for (const c of last_names) {
+            names.push(b + " " + c);
+        }
+    }
+
+    return names;
 }
 
 // ------------------------------------------------------------------------------
 export function load_data(): void {
-    throw new PyError(
-        "NotImplementedError",
-        "name_gen.load_data reads data/data.sqlite. sqlite3 is not ported yet"
-    );
+    if (loaded == false) {
+        german_names = generate_names("german");
+        soviet_names = generate_names("soviet");
+        polish_names = generate_names("polish");
+        refill(german_draw, german_names);
+        refill(soviet_draw, soviet_names);
+        refill(polish_draw, polish_names);
+
+        loaded = true;
+
+        console.log("Name data load complete");
+    } else {
+        console.log("Error: name data is already loaded");
+    }
 }
 
 // ------------------------------------------------------------------------------
@@ -75,3 +86,6 @@ export function get_name(ethnicity: string): any {
     }
     return null;
 }
+
+// init
+load_data();

@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "python3 test/generate_parity_fixtures.py && tsc && node --test ts_build/test/parity.test.js"
+    "test": "python3 test/export_game_data.py && python3 test/generate_parity_fixtures.py && tsc && node --test ts_build/test/parity.test.js",
+    "bench": "python3 test/export_game_data.py && python3 test/bench.py && tsc && node ts_build/test/bench.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

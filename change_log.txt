@@ -2,6 +2,10 @@ TWE Project : Change Log
 
 -------------------------------
 December 16 2026
+- TypeScript port, second chunk. static game data is exported from data.sqlite to a module the port imports. penetration_calculator and name_gen read that. spawn_object and the coffee-grinder import cycle load under Node. behavior of regress_to_zero and the optic divide-by-zero is unchanged (issues #243 and #244). npm run bench times the hot paths against Python
+
+-------------------------------
+December 16 2026
 - started the TypeScript port. toolchain at the repo root, Python stand-ins in code/ts_compat, and the first leaf modules (math_2d, battlegroup generator, orders, crew-action enum, and small helpers). Python files are unchanged. see code/PORTING_TS.md
 
 -------------------------------

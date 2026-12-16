@@ -43,6 +43,7 @@ export class AIOptic {
 
         // Long range: scale reduction by effective power (tune the 3.0 denominator for balance)
         const effective_power = this.get_effective_power();
+        // NOTE: see issue #244. Zero magnification and quality at 500m or more divides by zero.
         // Python raises ZeroDivisionError when magnification and quality are still 0.
         if (effective_power === 0) {
             throw new PyError("ZeroDivisionError", "float division by zero");
