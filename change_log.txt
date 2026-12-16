@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 16 2026
+- started the TypeScript port. toolchain at the repo root, Python stand-ins in code/ts_compat, and the first leaf modules (math_2d, battlegroup generator, orders, crew-action enum, and small helpers). Python files are unchanged. see code/PORTING_TS.md
+
+-------------------------------
 December 4 2026
 - removed leftover commented-out code, debug prints, and comments that described old behavior or only restated the next line
 
