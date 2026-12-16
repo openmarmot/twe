@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TWE</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #1a1a1a;
+      color: #f0f0f0;
+      font-family: sans-serif;
+    }
+    body { overflow: hidden; }
+    canvas { display: block; margin: 0 auto; }
+    pre { font-family: ui-monospace, monospace; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "node:fs": "/web/shims/node_fs.js",
+      "node:path": "/web/shims/node_path.js",
+      "node:os": "/web/shims/node_os.js",
+      "node:crypto": "/web/shims/node_crypto.js",
+      "node:sqlite": "/web/shims/node_sqlite.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="twe"></div>
+  <script type="module">
+    import { run } from "/ts_build/code/twe.js";
+    run();
+  </script>
+</body>
+</html>
