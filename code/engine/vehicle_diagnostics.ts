@@ -524,10 +524,10 @@ export class VehicleDiagnostics {
         non_penetrated_sorted = py_sorted(py_iter(this.vehicle.ai.collision_log).filter((h) => (py_bool(!(py_bool(h.penetrated))))).map((h) => (h)), (x) => (x.penetration_value), true);
 
         hits_to_show = [];
-        hits_to_show.extend(py_slice(penetrated_sorted, null, this.max_display_hits));
+        hits_to_show.push(...py_slice(penetrated_sorted, null, this.max_display_hits));
         remaining_slots = (this.max_display_hits - py_len(hits_to_show));
         if (py_bool((((_t: any) => py_bool(_t) ? (non_penetrated_sorted) : _t)((remaining_slots > 0))))) {
-            hits_to_show.extend(py_slice(non_penetrated_sorted, null, remaining_slots));
+            hits_to_show.push(...py_slice(non_penetrated_sorted, null, remaining_slots));
         }
 
         for (b of py_iter(hits_to_show)) {
