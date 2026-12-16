@@ -6,8 +6,12 @@
  *
  *   py_round     Python round (banker's / half-even). round(x, ndigits)
  *                follows CPython's decimal rounding of the exact float.
+ *                Values clearly away from a halfway tie use a double
+ *                multiply and divide. Near ties, huge magnitudes, and
+ *                ndigits outside 0..15 use the exact BigInt path.
  *                py_round_int matches round(x) with ndigits omitted, which
- *                is a different code path in CPython (binary half-even).
+ *                is a different code path in CPython (binary half-even)
+ *                and already stays on doubles.
  *   py_mod       Python %. The sign follows the divisor. (-5) % 3 == 1.
  *   py_floordiv  Python //. Floor toward -infinity. (-5) // 2 == -3.
  *   py_int       Python int(): truncates toward zero. py_try_int is the
@@ -66,6 +70,8 @@ function c_round_half_away(y: number): number {
 }
 
 export function py_round_int(x: number): number {
+    // CPython round(x) with ndigits omitted: C round half away from zero,
+    // then an exact binary halfway (.5) goes to even. Doubles only.
     if (!Number.isFinite(x)) {
         return x;
     }
@@ -76,7 +82,20 @@ export function py_round_int(x: number): number {
     return z;
 }
 
-export function py_round(x: number, ndigits: number): number {
+// 10**n for n = 0..15. All of these are exact doubles (5**n fits in 53 bits).
+const POW10 = [
+    1, 10, 100, 1000, 10000, 100000, 1000000, 10000000,
+    100000000, 1000000000, 10000000000, 100000000000,
+    1000000000000, 10000000000000, 100000000000000, 1000000000000000,
+];
+
+// Above this, a double multiply can move the scaled value by more than the
+// tie slack, so the exact path is required. Per-frame rounds (coords, 2 decimals)
+// stay well under it.
+const FAST_MAG_LIMIT = 1e8;
+const TIE_SLACK = 1e-6;
+
+export function py_round_exact(x: number, ndigits: number): number {
     if (!Number.isFinite(x)) {
         return x;
     }
@@ -109,6 +128,29 @@ export function py_round(x: number, ndigits: number): number {
     }
     const mag = Number(rounded) * (10 ** d);
     return negative ? -mag : mag;
+}
+
+export function py_round(x: number, ndigits: number): number {
+    if (!Number.isFinite(x)) {
+        return x;
+    }
+    if ((ndigits | 0) === ndigits && ndigits >= 0 && ndigits <= 15) {
+        const scale = POW10[ndigits];
+        const y = x * scale;
+        const ay = Math.abs(y);
+        if (Number.isFinite(y) && ay < FAST_MAG_LIMIT) {
+            const frac = ay - Math.floor(ay);
+            if (Math.abs(frac - 0.5) > TIE_SLACK) {
+                const rounded = Math.floor(ay + 0.5);
+                const mag = rounded / scale;
+                if (x < 0 || Object.is(x, -0)) {
+                    return mag === 0 ? -0 : -mag;
+                }
+                return mag;
+            }
+        }
+    }
+    return py_round_exact(x, ndigits);
 }
 
 export function py_mod(a: number, b: number): number {

@@ -77,22 +77,22 @@ So the TypeScript port keeps the same static `import` lines. Do not call across 
 
 | function | iters | python_s | ts_s | speedup |
 |---|---:|---:|---:|---:|
-| get_distance | 200000 | 0.0349 | 0.0038 | 9.25x |
-| get_rotation | 200000 | 0.0956 | 0.1968 | 0.49x |
-| get_normalized_angle | 200000 | 0.0544 | 0.2682 | 0.20x |
-| get_vector_rotation | 200000 | 0.0488 | 0.0032 | 15.45x |
-| get_heading_from_rotation | 200000 | 0.0287 | 0.0309 | 0.93x |
-| get_heading_vector | 200000 | 0.0659 | 0.0028 | 23.68x |
-| moveAlongVector | 200000 | 0.1381 | 0.5396 | 0.26x |
-| moveTowardsTarget | 200000 | 0.2267 | 0.5578 | 0.41x |
-| segment_intersects_circle | 200000 | 0.0860 | 0.0038 | 22.43x |
-| calculate_hit_side | 200000 | 0.2741 | 0.0370 | 7.42x |
-| checkCollisionCircleOneResult | 50000 | 0.0287 | 0.0038 | 7.45x |
-| plate_throws_fragments | 200000 | 0.0174 | 0.0011 | 15.98x |
-| overmatch_ratio | 200000 | 0.0131 | 0.0010 | 13.13x |
-| calculate_penetration | 50000 | 0.1088 | 0.0646 | 1.68x |
+| get_distance | 200000 | 0.0348 | 0.0038 | 9.26x |
+| get_rotation | 200000 | 0.0948 | 0.0090 | 10.55x |
+| get_normalized_angle | 200000 | 0.0545 | 0.0019 | 28.27x |
+| get_vector_rotation | 200000 | 0.0459 | 0.0025 | 18.26x |
+| get_heading_from_rotation | 200000 | 0.0284 | 0.0274 | 1.03x |
+| get_heading_vector | 200000 | 0.0641 | 0.0027 | 24.19x |
+| moveAlongVector | 200000 | 0.1378 | 0.0054 | 25.60x |
+| moveTowardsTarget | 200000 | 0.2243 | 0.0100 | 22.38x |
+| segment_intersects_circle | 200000 | 0.0784 | 0.0027 | 29.25x |
+| calculate_hit_side | 200000 | 0.2675 | 0.0295 | 9.07x |
+| checkCollisionCircleOneResult | 50000 | 0.0287 | 0.0031 | 9.36x |
+| plate_throws_fragments | 200000 | 0.0173 | 0.0011 | 15.37x |
+| overmatch_ratio | 200000 | 0.0129 | 0.0011 | 11.61x |
+| calculate_penetration | 50000 | 0.1100 | 0.0186 | 5.93x |
 
-`get_rotation`, `get_normalized_angle`, `moveAlongVector`, and `moveTowardsTarget` call `py_round`, which follows CPython's decimal half-even in JavaScript. That is slower than CPython's C `round`. The math is unchanged. A later chunk can speed the helper up only if the parity tests still match.
+`py_round` stays on doubles unless the scaled value is within `1e-6` of a halfway tie, or the magnitude or digit count is outside the fast range. Those cases use the exact BigInt rounder. A million random values were checked against that exact path, and the near-tie samples (`2.675`, `1.005`, `2.5`, `-2.5`, and others) were checked against CPython. `py_round_int`, `py_mod`, `py_floordiv`, and `py_int` were already a few arithmetic operations and were left as they are.
 
 ## What this chunk ported
 

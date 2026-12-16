@@ -35,7 +35,7 @@ import { WorldObject } from "../code/engine/world_object.js";
 import * as world_radio from "../code/engine/world_radio.js";
 import { copy, deepcopy } from "../code/ts_compat/copy.js";
 import * as random from "../code/ts_compat/random.js";
-import { PyRange, py_floordiv, py_int, py_mod, py_round, py_round_int } from "../code/ts_compat/python_semantics.js";
+import { PyRange, py_floordiv, py_int, py_mod, py_round, py_round_exact, py_round_int } from "../code/ts_compat/python_semantics.js";
 
 after(() => {
     fs.rmSync(log.log_folder, { recursive: true, force: true });
@@ -559,4 +559,33 @@ test("python/ts parity", () => {
         const shown = failures.slice(0, 12).join("\n---\n");
         throw new Error(failures.length + " case(s) failed\n" + shown);
     }
+});
+
+test("py_round fast path matches exact path", () => {
+    const ties = [2.675, 0.125, 1.005, 2.5, -2.5, 0.285, 1e16, 1e20, 1e-10, 5e-7, -1.005, 123456789.125];
+    for (const value of ties) {
+        for (const digits of [0, 1, 2, 3, 6]) {
+            assert.ok(
+                Object.is(py_round(value, digits), py_round_exact(value, digits)),
+                value + " ndigits " + digits
+            );
+        }
+    }
+    random.seed(1);
+    let mismatches = 0;
+    let first = "";
+    for (let i = 0; i < 1000000; i++) {
+        const magnitude = random.randint(-8, 8);
+        const x = (random.random() - 0.5) * (10 ** magnitude);
+        const digits = i % 9;
+        const fast = py_round(x, digits);
+        const exact = py_round_exact(x, digits);
+        if (!Object.is(fast, exact)) {
+            mismatches += 1;
+            if (first === "") {
+                first = x + " ndigits " + digits + " fast " + fast + " exact " + exact;
+            }
+        }
+    }
+    assert.equal(mismatches, 0, first);
 });
