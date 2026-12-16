@@ -1,0 +1,119 @@
+/**
+ * 
+ * soviet_is_2 object definition
+ * 
+ * repo : https://github.com/openmarmot/twe
+ * 
+ * IS-2 model 1944. The straight 120 mm glacis, not the stepped 1943 nose.
+ * Sprite export names: is_2_chassis.png and is_2_turret.png.
+ */
+
+import { py_float, py_get, py_set } from "../../../../../ts_compat/py_runtime.js";
+import { py_range } from "../../../../../ts_compat/python_semantics.js";
+import * as random from "../../../../../ts_compat/random.js";
+import * as world_builder from "../../../../../engine/world_builder.js";
+import { WorldObject } from "../../../../../engine/world_object.js";
+import { AIVehicle } from "../../../../../ai/ai_vehicle.js";
+import { VehicleRole } from "../../../../../engine/vehicle_role.js";
+import { register_object } from "../../../../../engine/object_registry.js";
+
+export const create = register_object("soviet_is_2")(function create(world: any, world_coords: any): any {
+    let z: any;
+    let main_turret: any;
+    let role: any;
+    let b: any;
+    let temp: any;
+
+    // ref : https://en.wikipedia.org/wiki/IS-2
+    z = new WorldObject(world, ["is_2_chassis"], AIVehicle);
+    z.name = "IS-2";
+    z.is_vehicle = true;
+    z.is_towable = true;
+    z.ai.requires_afv_training = true;
+    z.ai.passenger_compartment_ammo_racks = true;
+    // lower hull. angles are degrees from vertical.
+    // lower glacis 100 mm at 30 is about 115 mm line of sight.
+    py_set(z.ai.vehicle_armor, "top", [30, 0, 0]);
+    py_set(z.ai.vehicle_armor, "bottom", [20, 0, 0]);
+    py_set(z.ai.vehicle_armor, "left", [90, 0, 0]);
+    py_set(z.ai.vehicle_armor, "right", [90, 0, 0]);
+    py_set(z.ai.vehicle_armor, "front", [100, 30, 0]);
+    py_set(z.ai.vehicle_armor, "rear", [60, 41, 0]);
+    // upper hull. the 1944 glacis is one 120 mm casting at 60 degrees,
+    // about 240 mm line of sight.
+    py_set(z.ai.passenger_compartment_armor, "top", [30, 0, 0]);
+    py_set(z.ai.passenger_compartment_armor, "bottom", [20, 0, 0]);
+    py_set(z.ai.passenger_compartment_armor, "left", [90, 0, 0]);
+    py_set(z.ai.passenger_compartment_armor, "right", [90, 0, 0]);
+    py_set(z.ai.passenger_compartment_armor, "front", [120, 60, 0]);
+    py_set(z.ai.passenger_compartment_armor, "rear", [60, 49, 0]);
+    main_turret = world_builder.spawn_object(world, world_coords, "is_2_turret", true);
+    z.ai.turrets.push(main_turret);
+    main_turret.ai.vehicle = z;
+    // crew of four. the hull DT sat in a ball on the right of the glacis and
+    // was fired by the driver, so it is not a second turret.
+    role = new VehicleRole("driver", z);
+    role.is_driver = true;
+    z.ai.vehicle_crew.push(role);
+    role = new VehicleRole("gunner", z);
+    role.is_gunner = true;
+    role.turret = main_turret;
+    z.ai.vehicle_crew.push(role);
+    role = new VehicleRole("commander", z);
+    role.is_commander = true;
+    z.ai.vehicle_crew.push(role);
+    role = new VehicleRole("assistant_gunner", z);
+    role.is_assistant_gunner = true;
+    z.ai.vehicle_crew.push(role);
+    // 37 km/h on the road, 19 km/h cross-country. 1 mph = 11.84 game units/s.
+    z.ai.max_speed = 272.32;
+    z.ai.max_offroad_speed = 139.8;
+    // rotation speeds under 40 seem to cause the ai to lose control
+    z.ai.rotation_speed = 40.0;
+    z.collision_radius = 110;
+    // hull about 6.8 m. radius 41 is the 3.09 m width.
+    z.bounding_circles.push([[(-(48.0)), 0.0], 41]);
+    z.bounding_circles.push([[(-(16.0)), 0.0], 41]);
+    z.bounding_circles.push([[16.0, 0.0], 41]);
+    z.bounding_circles.push([[48.0, 0.0], 41]);
+    z.weight = 46000;
+    z.drag_coefficient = 0.9;
+    z.frontal_area = 5;
+    z.ai.fuel_tanks.push(world_builder.spawn_object(world, world_coords, "vehicle_fuel_tank", false));
+    // about 820 L with the external drums. game volume is not liters.
+    py_get(z.ai.fuel_tanks, 0).volume = 130;
+    world_builder.fill_container(world, py_get(z.ai.fuel_tanks, 0), "diesel");
+    z.ai.engines.push(world_builder.spawn_object(world, world_coords, "kharkiv_v2-is_engine", false));
+    py_get(z.ai.engines, 0).ai.exhaust_position_offset = [75, 10];
+    z.ai.batteries.push(world_builder.spawn_object(world, world_coords, "battery_vehicle_6v", false));
+    z.add_inventory(world_builder.spawn_object(world, world_coords, "german_fuel_can", false));
+    z.add_inventory(world_builder.get_random_from_list(world, world_coords, world_builder.list_medical, false));
+    z.add_inventory(world_builder.get_random_from_list(world, world_coords, world_builder.list_consumables, false));
+    z.rotation_angle = py_float(random.randint(0, 359));
+    for (b of py_range(16).toArray()) {
+        z.add_inventory(world_builder.spawn_object(world, world_coords, "dtm_magazine", false));
+    }
+    // 28 rounds. The usual load was 20 OF-471 and 8 BR-471.
+    // BR-471B is in the magazine but was not issued in quantity during the war.
+    z.ai.ammo_rack_capacity = 28;
+    for (b of py_range(8).toArray()) {
+        z.ai.ammo_rack.push(world_builder.spawn_object(world, world_coords, "122mm_d_25t_magazine", false));
+    }
+    for (b of py_range(20).toArray()) {
+        temp = world_builder.spawn_object(world, world_coords, "122mm_d_25t_magazine", false);
+        world_builder.load_magazine(world, temp, "OF-471");
+        z.ai.ammo_rack.push(temp);
+    }
+    // six road wheels a side, split front and rear for the damage check
+    z.ai.min_wheels_per_side_front = 2;
+    z.ai.min_wheels_per_side_rear = 2;
+    z.ai.max_wheels = 12;
+    z.ai.max_spare_wheels = 0;
+    for (b of py_range(3).toArray()) {
+        z.ai.front_left_wheels.push(world_builder.spawn_object(world, world_coords, "is_2_wheel", false));
+        z.ai.front_right_wheels.push(world_builder.spawn_object(world, world_coords, "is_2_wheel", false));
+        z.ai.rear_left_wheels.push(world_builder.spawn_object(world, world_coords, "is_2_wheel", false));
+        z.ai.rear_right_wheels.push(world_builder.spawn_object(world, world_coords, "is_2_wheel", false));
+    }
+    return z;
+});
