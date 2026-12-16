@@ -2,6 +2,10 @@ TWE Project : Change Log
 
 -------------------------------
 December 16 2026
+- TypeScript port, chunks 3A-3C. object definitions through weapons, the world grid, and the weapon and projectile AIs. world_builder is still partial (spawn, magazines, and the projectile effects). ai_human, ai_vehicle, ai_human_vehicle, map_generator, the rest of world_builder, world.py, the menus, and graphics are not ported. see code/PORTING_TS.md
+
+-------------------------------
+December 16 2026
 - TypeScript port, second chunk. static game data is exported from data.sqlite to a module the port imports. penetration_calculator and name_gen read that. spawn_object and the coffee-grinder import cycle load under Node. behavior of regress_to_zero and the optic divide-by-zero is unchanged (issues #243 and #244). npm run bench times the hot paths against Python
 
 -------------------------------

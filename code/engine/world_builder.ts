@@ -4,10 +4,13 @@
  * PARTIAL. This is not a port of world_builder.py.
  *
  * Ported here: spawn_object's registry dispatch, fill_container,
- * get_random_from_list, list_consumables, list_household_items, and the
- * static imports for the object definitions ported so far. Squad lists,
- * sqlite squad loading, gun lists, and the rest of the spawn helpers are
- * not in this file. See PORTING_TS.md.
+ * get_random_from_list, load_magazine, list_consumables,
+ * list_household_items, the weapon/projectile spawn helpers
+ * (spawn_flash, spawn_sparks, spawn_heat_jet, spawn_shrapnel,
+ * spawn_shrapnel_cloud, spawn_smoke_cloud, spawn_explosion_and_fire),
+ * and the static imports for the object definitions ported so far.
+ * Squad lists, sqlite squad loading, and gun lists are not in this file.
+ * See PORTING_TS.md.
  *
  * The object-def imports are static, so they run while this module is still
  * initializing. That is safe because those modules only call register_object
@@ -17,7 +20,16 @@
 import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
 import { AICoffeeGrinder } from "../ai/ai_coffee_grinder.js";
+import { AIProjectile } from "../ai/ai_projectile.js";
+import { AIGun } from "../ai/ai_gun.js";
+import { AIGunMulti } from "../ai/ai_gun_multi.js";
+import { AIThrowable } from "../ai/ai_throwable.js";
+import { AITurret } from "../ai/ai_turret.js";
 import { OBJECT_REGISTRY } from "./object_registry.js";
+import { WorldObject } from "./world_object.js";
+import * as math_2d from "./math_2d.js";
+import * as log from "./log.js";
+import * as penetration_calculator from "./penetration_calculator.js";
 import "./object_defs/components/coffee_grinder.js";
 import "./object_defs/terrain/ground_coffee.js";
 import "./object_defs/batteries/battery_feldfunk_2v.js";
@@ -147,10 +159,155 @@ import "./object_defs/vehicle_engines/praga_ac_engine.js";
 import "./object_defs/vehicle_engines/tatra_103_engine.js";
 import "./object_defs/vehicle_engines/volkswagen_type_82_engine.js";
 import "./object_defs/vehicle_engines/zis_5_engine.js";
+import "./object_defs/components/projectile.js";
+import "./object_defs/terrain/german_field_shovel.js";
+import "./object_defs/terrain/german_folding_shovel.js";
+import "./object_defs/weapons/guns/100mm_d_10.js";
+import "./object_defs/weapons/guns/122mm_d_25t.js";
+import "./object_defs/weapons/guns/1911.js";
+import "./object_defs/weapons/guns/2cm_kwk38_l55.js";
+import "./object_defs/weapons/guns/37mm_m1939_k61.js";
+import "./object_defs/weapons/guns/45mm_19k.js";
+import "./object_defs/weapons/guns/5cm_kwk39_l60.js";
+import "./object_defs/weapons/guns/75mm_kwk37_l24.js";
+import "./object_defs/weapons/guns/75mm_kwk40_l43.js";
+import "./object_defs/weapons/guns/75mm_kwk40_l48.js";
+import "./object_defs/weapons/guns/75mm_leig18.js";
+import "./object_defs/weapons/guns/75mm_pak40.js";
+import "./object_defs/weapons/guns/76mm_m1940_f34.js";
+import "./object_defs/weapons/guns/7_5cm_pak39_L48.js";
+import "./object_defs/weapons/guns/82mm_bm37.js";
+import "./object_defs/weapons/guns/85mm_d_5s.js";
+import "./object_defs/weapons/guns/85mm_zis_s_53.js";
+import "./object_defs/weapons/guns/8_8cm_kwk36_l56.js";
+import "./object_defs/weapons/guns/8_8cm_pak43_l71.js";
+import "./object_defs/weapons/guns/8cmGrW34.js";
+import "./object_defs/weapons/guns/c96.js";
+import "./object_defs/weapons/guns/c96_red_9.js";
+import "./object_defs/weapons/guns/dp28.js";
+import "./object_defs/weapons/guns/dtm.js";
+import "./object_defs/weapons/guns/fg42_type1.js";
+import "./object_defs/weapons/guns/fg42_type2.js";
+import "./object_defs/weapons/guns/g41w.js";
+import "./object_defs/weapons/guns/k43.js";
+import "./object_defs/weapons/guns/k43_sniper.js";
+import "./object_defs/weapons/guns/kampfpistole.js";
+import "./object_defs/weapons/guns/kar98k.js";
+import "./object_defs/weapons/guns/kar98k_schiessbecher.js";
+import "./object_defs/weapons/guns/kar98k_sniper.js";
+import "./object_defs/weapons/guns/kar98k_zf41.js";
+import "./object_defs/weapons/guns/luger_p08.js";
+import "./object_defs/weapons/guns/mg15.js";
+import "./object_defs/weapons/guns/mg151_15.js";
+import "./object_defs/weapons/guns/mg151_20.js";
+import "./object_defs/weapons/guns/mg151_drilling.js";
+import "./object_defs/weapons/guns/mg26t.js";
+import "./object_defs/weapons/guns/mg34.js";
+import "./object_defs/weapons/guns/mg42.js";
+import "./object_defs/weapons/guns/mosin_nagant.js";
+import "./object_defs/weapons/guns/mosin_nagant_sniper.js";
+import "./object_defs/weapons/guns/mp3008.js";
+import "./object_defs/weapons/guns/mp35.js";
+import "./object_defs/weapons/guns/mp40.js";
+import "./object_defs/weapons/guns/nagant_m1895.js";
+import "./object_defs/weapons/guns/nahverteidigungswaffe.js";
+import "./object_defs/weapons/guns/ppk.js";
+import "./object_defs/weapons/guns/pps43.js";
+import "./object_defs/weapons/guns/ppsh41.js";
+import "./object_defs/weapons/guns/ptrs_41.js";
+import "./object_defs/weapons/guns/stg44.js";
+import "./object_defs/weapons/guns/stg44_zf4.js";
+import "./object_defs/weapons/guns/svt40.js";
+import "./object_defs/weapons/guns/svt40_sniper.js";
+import "./object_defs/weapons/guns/tt33.js";
+import "./object_defs/weapons/guns/vg1_5.js";
+import "./object_defs/weapons/guns/walther_p38.js";
+import "./object_defs/weapons/magazines/100mm_d_10_magazine.js";
+import "./object_defs/weapons/magazines/122mm_d_25t_magazine.js";
+import "./object_defs/weapons/magazines/1911_magazine.js";
+import "./object_defs/weapons/magazines/2cm_kwk38_l55_magazine.js";
+import "./object_defs/weapons/magazines/37mm_m1939_k61_magazine.js";
+import "./object_defs/weapons/magazines/45mm_19k_magazine.js";
+import "./object_defs/weapons/magazines/5cm_kwk39_l60_magazine.js";
+import "./object_defs/weapons/magazines/75mm_kwk37_l24_magazine.js";
+import "./object_defs/weapons/magazines/75mm_kwk40_l43_magazine.js";
+import "./object_defs/weapons/magazines/75mm_kwk40_l48_magazine.js";
+import "./object_defs/weapons/magazines/75mm_leig18_magazine.js";
+import "./object_defs/weapons/magazines/75mm_pak40_magazine.js";
+import "./object_defs/weapons/magazines/76mm_m1940_f34_magazine.js";
+import "./object_defs/weapons/magazines/7_5cm_pak39_L48_magazine.js";
+import "./object_defs/weapons/magazines/82mm_bm37_magazine.js";
+import "./object_defs/weapons/magazines/85mm_zis_s_53_magazine.js";
+import "./object_defs/weapons/magazines/8_8cm_kwk36_l56_magazine.js";
+import "./object_defs/weapons/magazines/8_8cm_pak43_l71_magazine.js";
+import "./object_defs/weapons/magazines/GrW34_magazine.js";
+import "./object_defs/weapons/magazines/c96_magazine.js";
+import "./object_defs/weapons/magazines/c96_red_9_magazine.js";
+import "./object_defs/weapons/magazines/dp28_magazine.js";
+import "./object_defs/weapons/magazines/dtm_magazine.js";
+import "./object_defs/weapons/magazines/fg42_type1_magazine.js";
+import "./object_defs/weapons/magazines/fg42_type2_magazine.js";
+import "./object_defs/weapons/magazines/g41w_magazine.js";
+import "./object_defs/weapons/magazines/k43_magazine.js";
+import "./object_defs/weapons/magazines/kampfpistole_magazine.js";
+import "./object_defs/weapons/magazines/kar98k_magazine.js";
+import "./object_defs/weapons/magazines/luger_p08_magazine.js";
+import "./object_defs/weapons/magazines/mg151_15_belt.js";
+import "./object_defs/weapons/magazines/mg151_20_belt.js";
+import "./object_defs/weapons/magazines/mg15_drum_magazine.js";
+import "./object_defs/weapons/magazines/mg26t_magazine.js";
+import "./object_defs/weapons/magazines/mg34_belt.js";
+import "./object_defs/weapons/magazines/mg34_drum_magazine.js";
+import "./object_defs/weapons/magazines/mosin_magazine.js";
+import "./object_defs/weapons/magazines/mp3008_magazine.js";
+import "./object_defs/weapons/magazines/mp35_magazine.js";
+import "./object_defs/weapons/magazines/mp40_magazine.js";
+import "./object_defs/weapons/magazines/nagant_m1895_magazine.js";
+import "./object_defs/weapons/magazines/p38_magazine.js";
+import "./object_defs/weapons/magazines/panzerfaust_100_magazine.js";
+import "./object_defs/weapons/magazines/panzerfaust_60_magazine.js";
+import "./object_defs/weapons/magazines/panzerschreck_magazine.js";
+import "./object_defs/weapons/magazines/ppk_magazine.js";
+import "./object_defs/weapons/magazines/pps43_magazine.js";
+import "./object_defs/weapons/magazines/ppsh41_box_magazine.js";
+import "./object_defs/weapons/magazines/ppsh41_drum_magazine.js";
+import "./object_defs/weapons/magazines/ptrs_41_magazine.js";
+import "./object_defs/weapons/magazines/schiessbecher_grenade.js";
+import "./object_defs/weapons/magazines/schiessbecher_grenade_heat.js";
+import "./object_defs/weapons/magazines/stg44_magazine.js";
+import "./object_defs/weapons/magazines/svt40_magazine.js";
+import "./object_defs/weapons/magazines/tt33_magazine.js";
+import "./object_defs/weapons/throwables/model24.js";
+import "./object_defs/weapons/throwables/molotov_cocktail.js";
+import "./object_defs/weapons/throwables/panzerfaust_100.js";
+import "./object_defs/weapons/throwables/panzerfaust_60.js";
+import "./object_defs/weapons/throwables/panzerschreck.js";
+import "./object_defs/weapons/throwables/rg_42_grenade.js";
+import "./object_defs/weapons/throwables/rpg43.js";
 
-// keeps the AICoffeeGrinder import live. grind() is the other direction.
+// keeps the AI class imports live. their methods are the other direction.
 export function _cycle_ai_coffee_grinder(): any {
     return AICoffeeGrinder;
+}
+
+export function _cycle_ai_projectile(): any {
+    return AIProjectile;
+}
+
+export function _cycle_ai_gun(): any {
+    return AIGun;
+}
+
+export function _cycle_ai_gun_multi(): any {
+    return AIGunMulti;
+}
+
+export function _cycle_ai_throwable(): any {
+    return AIThrowable;
+}
+
+export function _cycle_ai_turret(): any {
+    return AITurret;
 }
 
 function coords_are_origin(coords: any): boolean {
@@ -263,4 +420,302 @@ export function spawn_object(world: any, world_coords: any, object_type: any, sp
         z.wo_start();
     }
     return z;
+}
+
+// ------------------------------------------------------------------------------
+export function load_magazine(world: any, magazine: any, projectile_type: any = null, tracers: boolean = false): void {
+    // loads a magazine with bullets
+    // wipe whatever is in there
+    magazine.ai.projectiles = [];
+
+    // gives the option to specify the projectile to load
+    if (projectile_type === null) {
+        projectile_type = magazine.ai.compatible_projectiles[0];
+    }
+
+    if (magazine.ai.compatible_projectiles.indexOf(projectile_type) !== -1) {
+        let count = magazine.ai.projectiles.length;
+        const tracer_interval = 5;
+        let projectile_count = 0;
+        while (count < magazine.ai.capacity) {
+            projectile_count += 1;
+            const z = spawn_object(world, [0, 0], "projectile", false);
+            z.ai.projectile_type = projectile_type;
+
+            // change to a bigger projectile image. might make a couple more
+            if (
+                penetration_calculator.projectile_data[projectile_type][
+                    "diameter"
+                ]
+                > 14
+            ) {
+                z.image_list = ["projectile_mid"];
+            }
+
+            if (tracers && projectile_count % tracer_interval === 0) {
+                z.image_list = ["tracer_green"];
+            }
+            magazine.ai.projectiles.push(z);
+
+            count += 1;
+        }
+    } else {
+        log.add_data(
+            "Error",
+            "world_builder.load_magazine incompatible projectile type: "
+            + projectile_type,
+            true,
+        );
+    }
+
+    // set use case. first reset defaults as this function can be called multiple times
+    magazine.ai.use_antitank = false;
+    magazine.ai.use_antipersonnel = false;
+    if (penetration_calculator.projectile_data[projectile_type]["use"] === "at") {
+        magazine.ai.use_antitank = true;
+    } else if (penetration_calculator.projectile_data[projectile_type]["use"] === "ap") {
+        magazine.ai.use_antipersonnel = true;
+    } else if (
+        penetration_calculator.projectile_data[projectile_type]["use"] === "both"
+    ) {
+        magazine.ai.use_antipersonnel = true;
+        magazine.ai.use_antitank = true;
+    } else {
+        log.add_data(
+            "Error",
+            "world_builder.load_magazine unknown use for projectile: "
+            + projectile_type,
+            true,
+        );
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_explosion_and_fire(world: any, world_coords: any, fire_duration: any, smoke_duration: any): void {
+    // spawn explosion and fire effects
+    const heading = [0, 0];
+
+    for (let x = 0; x < 10; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-2, 2),
+            world_coords[1] + random.randint(-2, 2),
+        ];
+        const z = spawn_object(world, coords, "small_smoke", true);
+        z.heading = copy(heading);
+        z.ai.speed = random.uniform(1, 2);
+        z.ai.rotation_speed = random.randint(30, 40);
+        z.ai.rotate_time_max = 60;
+        z.ai.move_time_max = 3;
+        z.ai.alive_time_max = smoke_duration;
+    }
+
+    for (let x = 0; x < 1; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-2, 2),
+            world_coords[1] + random.randint(-2, 2),
+        ];
+        const z = spawn_object(world, coords, "small_fire", true);
+        z.heading = copy(heading);
+        z.ai.speed = random.uniform(1, 2);
+        z.ai.rotation_speed = random.randint(80, 90);
+        z.ai.rotate_time_max = 5;
+        z.ai.move_time_max = 5;
+        z.ai.alive_time_max = fire_duration;
+    }
+
+    for (let x = 0; x < 5; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-2, 2),
+            world_coords[1] + random.randint(-2, 2),
+        ];
+        const z = spawn_object(world, coords, "small_flash", true);
+        z.heading = copy(heading);
+        z.ai.speed = random.uniform(1, 2);
+        z.ai.rotation_speed = random.randint(400, 500);
+        z.ai.rotate_time_max = 1.8;
+        z.ai.move_time_max = 3;
+        z.ai.alive_time_max = random.uniform(0.1, 0.4);
+    }
+
+    for (let x = 0; x < 1; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-2, 2),
+            world_coords[1] + random.randint(-2, 2),
+        ];
+        const z = spawn_object(world, coords, "small_explosion", true);
+        z.heading = copy(heading);
+        z.ai.speed = random.uniform(1, 2);
+        z.ai.rotation_speed = random.randint(400, 500);
+        z.ai.rotate_time_max = 1.8;
+        z.ai.move_time_max = 3;
+        z.ai.alive_time_max = random.uniform(0.09, 0.1);
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_flash(world: any, world_coords: any, heading: any, amount: number = 2): void {
+    // spawn flash cloud
+
+    for (let x = 0; x < amount; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-2, 2),
+            world_coords[1] + random.randint(-2, 2),
+        ];
+        const z = spawn_object(world, coords, "small_flash", true);
+        z.heading = copy(heading);
+        z.ai.speed = random.uniform(1, 2);
+        z.ai.rotation_speed = random.randint(400, 500);
+        z.ai.rotate_time_max = 1.8;
+        z.ai.move_time_max = 3;
+        z.ai.alive_time_max = random.uniform(0.1, 0.4);
+    }
+}
+
+// ------------------------------------------------------------------------------
+// basically just a different kind of projectile
+export function spawn_shrapnel(
+    world: any,
+    world_coords: any,
+    target_coords: any,
+    ignore_list: any,
+    projectile_type: any,
+    min_time: any,
+    max_time: any,
+    originator: any,
+    weapon: any,
+): void {
+    // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
+    // MOUSE_AIM bool as to whether to use mouse aim for calculations
+    const z = new WorldObject(world, ["shrapnel"], AIProjectile);
+    z.name = "shrapnel";
+    z.world_coords = copy(world_coords);
+    z.ai.starting_coords = copy(world_coords);
+    z.ai.speed = 300.0;
+    z.ai.maxTime = random.uniform(min_time, max_time);
+    z.is_projectile = true;
+    z.render_level = 3;
+    z.ai.ignore_list = copy(ignore_list);
+    z.ai.projectile_type = projectile_type;
+    z.rotation_angle = math_2d.get_rotation(world_coords, target_coords);
+    z.heading = math_2d.get_heading_vector(world_coords, target_coords);
+    // increase the collision radius to make sure we get hits
+    z.collision_radius = 10;
+    z.ai.shooter = originator;
+    z.ai.weapon = weapon;
+    z.wo_start();
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_shrapnel_cloud(
+    world: any, world_coords: any, amount: any, originator: any, weapon: any, fragment_range: any = null
+): void {
+    // creates a shrapnel starburst pattern. used for grenades
+    // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
+    // fragment_range - game units a splinter can travel. None keeps the old
+    // short cloud (0.1-0.4 s at 300 units/s, about 1-4.5 m) used by shells.
+    let ignore_list: any[] = [];
+    if (originator !== null && world.friendly_fire_explosive === false) {
+        if (originator.is_human) {
+            ignore_list = ignore_list.concat(originator.ai.squad.faction_tactical.allied_humans);
+        }
+
+    } else if (originator !== null && world.friendly_fire_explosive_squad === false) {
+        if (originator.is_human) {
+            // just add the squad
+            ignore_list = ignore_list.concat(originator.ai.squad.members);
+        }
+    }
+
+    // splinters move at 300 units/s. flight time is what sets the reach.
+    let min_time = 0.1;
+    let max_time = 0.4;
+    if (fragment_range !== null && fragment_range > 0) {
+        max_time = fragment_range / 300.0;
+        // some pieces are light and fall short. the far ones make the radius.
+        min_time = max_time * 0.4;
+    }
+
+    for (let x = 0; x < amount; x++) {
+        const target_coords = [
+            Number(random.randint(-150, 150)) + world_coords[0],
+            Number(random.randint(-150, 150)) + world_coords[1],
+        ];
+        spawn_shrapnel(
+            world,
+            world_coords,
+            target_coords,
+            ignore_list,
+            "shrapnel",
+            min_time,
+            max_time,
+            originator,
+            weapon,
+        );
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_smoke_cloud(world: any, world_coords: any, heading: any, amount: number = 30): void {
+    // spawn smoke cloud
+    // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
+
+    for (let x = 0; x < amount; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-2, 2),
+            world_coords[1] + random.randint(-2, 2),
+        ];
+        const z = spawn_object(world, coords, "small_smoke", true);
+        z.heading = copy(heading);
+        z.ai.speed = random.uniform(5, 7);
+        z.ai.rotation_speed = random.randint(400, 500);
+        z.ai.rotate_time_max = 1.8;
+        z.ai.move_time_max = 3;
+        z.ai.alive_time_max = random.uniform(2.5, 3);
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_sparks(world: any, world_coords: any, amount: number = 30): void {
+    // spawn spark
+    // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
+
+    for (let x = 0; x < amount; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-2, 2),
+            world_coords[1] + random.randint(-2, 2),
+        ];
+        const z = spawn_object(world, coords, "spark", true);
+        z.heading = math_2d.get_heading_from_rotation(z.rotation_angle);
+        z.ai.speed = random.uniform(110, 130);
+        z.ai.rotation_speed = 0;
+        z.ai.rotate_time_max = 0;
+        z.ai.move_time_max = 0.91;
+        z.ai.alive_time_max = random.uniform(1.1, 1.3);
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_heat_jet(
+    world: any, world_coords: any, target_coords: any, AMOUNT: any, heat_projectile_type: any, originator: any, weapon: any
+): void {
+    // creates a cone/line of shrapnel. used for panzerfaust
+    // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
+    // heat_projectile_type - a heat name from the projectile database that corresponds to the correct heat jet for the weapon
+    for (let x = 0; x < AMOUNT; x++) {
+        target_coords = [
+            Number(random.randint(-5, 5)) + target_coords[0],
+            Number(random.randint(-5, 5)) + target_coords[1],
+        ];
+        spawn_shrapnel(
+            world,
+            world_coords,
+            target_coords,
+            [],
+            heat_projectile_type,
+            0.1,
+            0.3,
+            originator,
+            weapon,
+        );
+    }
 }

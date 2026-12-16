@@ -6,8 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "python3 test/export_game_data.py && python3 test/generate_parity_fixtures.py && python3 test/generate_chunk_3a_fixtures.py && python3 test/chunk3b_fixtures.py && tsc && node --test ts_build/test/parity.test.js ts_build/test/chunk_3a_object_defs.test.js ts_build/test/chunk3b.test.js",
-    "bench": "python3 test/export_game_data.py && python3 test/bench.py && python3 test/bench_grid.py && tsc && node ts_build/test/bench.js && node ts_build/test/bench_grid.js"
+    "test": "python3 test/export_game_data.py && python3 test/generate_parity_fixtures.py && python3 test/generate_chunk_3a_fixtures.py && python3 test/chunk3b_fixtures.py && python3 test/generate_chunk_3c_fixtures.py && python3 test/generate_chunk_3c_behavior.py && tsc && node --test ts_build/test/parity.test.js ts_build/test/chunk_3a_object_defs.test.js ts_build/test/chunk3b.test.js ts_build/test/chunk_3c_object_defs.test.js ts_build/test/chunk_3c_behavior.test.js",
+    "bench": "python3 test/export_game_data.py && python3 test/bench.py && python3 test/bench_grid.py && python3 test/bench_projectile.py && tsc && node ts_build/test/bench.js && node ts_build/test/bench_grid.js && node ts_build/test/bench_projectile.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

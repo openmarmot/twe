@@ -61,7 +61,7 @@ ES module bindings are live. A cycle loads if neither side reads the other's exp
 
 So the TypeScript port keeps the same static `import` lines. Do not call across the cycle at module scope. Object definitions are static imports (they have to be, so registration still happens at load, synchronously, the way `importlib` does). They are listed from `world_builder.ts`. The list grows as definitions are ported. There is no filesystem walk and no `await import()`.
 
-`engine/world_builder.ts` in this chunk is partial on purpose. It has `spawn_object` (the registry dispatch the Python function uses now) and the imports for `AICoffeeGrinder`, `coffee_grinder`, and `ground_coffee`. Importing that module is the load-time check: the cycle finishes, and both object definitions are in `OBJECT_REGISTRY`. The rest of `world_builder.py` is not in the file yet.
+`engine/world_builder.ts` is still partial. It has `spawn_object`, `fill_container`, `get_random_from_list`, `load_magazine`, `list_consumables`, `list_household_items`, and the weapon and projectile spawn helpers (`spawn_flash`, `spawn_sparks`, `spawn_heat_jet`, `spawn_shrapnel`, `spawn_shrapnel_cloud`, `spawn_smoke_cloud`, `spawn_explosion_and_fire`), plus the static imports for the object definitions ported so far. Squad lists, sqlite squad loading, and gun lists are not in the file. Importing the module is the load-time check: the cycle finishes, and those definitions are in `OBJECT_REGISTRY`.
 
 ## SQLite
 
@@ -96,27 +96,32 @@ So the TypeScript port keeps the same static `import` lines. Do not call across 
 
 ## What this chunk ported
 
-Pure logic and the small data types under it. `npm test` runs the Python and the TypeScript on the same inputs.
+The port through the world-grid chunk (3B) and the weapons chunk (3C). `npm test` runs the Python and the TypeScript on the same inputs. The module table is the file-by-file status.
 
 Ported in full:
 
-- `engine/math_2d.py`
-- `engine/battlegroup_generator.py`
-- `engine/global_finance.py`, `object_registry.py`, `tactical_order.py`, `vehicle_order.py`, `vehicle_role.py`, `fire_mission.py`, `map_object.py`, `hit_data.py`, `log.py`, `world_radio.py`, `world_object.py`, `name_gen.py`, `penetration_calculator.py`
-- `code/ai/ai_human_vehicle_crew_action.py` (`VehicleCrewAction`)
-- `code/ai/ai_battery.py`, `ai_optic.py`, `ai_none.py`, `ai_consumable.py`, `ai_medical.py`, `ai_wearable.py`, `ai_magazine.py`, `ai_wheel.py`, `ai_container.py`, `ai_coffee_grinder.py`
-- `engine/object_defs/components/coffee_grinder.py`, `engine/object_defs/terrain/ground_coffee.py`
+- The first chunks: `math_2d`, `battlegroup_generator`, finance and orders, `hit_data`, `log`, `world_radio`, `world_object`, `name_gen`, `penetration_calculator`, and the small AI leaves (`ai_battery`, `ai_optic`, `ai_none`, `ai_consumable`, `ai_medical`, `ai_wearable`, `ai_magazine`, `ai_wheel`, `ai_container`, `ai_coffee_grinder`, `VehicleCrewAction`).
+- Chunk 3A: object definitions for batteries, buildings, components, consumables, containers, effects, wearables, optics, radio, terrain, and vehicle engines, plus `ai_animated_sprite`, `ai_hit_marker`, `ai_building`, `ai_engine`, `ai_radio`, and `ai_dani`.
+- Chunk 3B: `map_square`, `world_area`, `world_grid_square`, `world_grid_manager`, `self_debug_world`, `vehicle_diagnostics`, `tools/armor_thickness.py`, and the simple AIs (`ai_bank`, `ai_human_command`, `ai_human_radio_operator`, `ai_human_squad_leader`, `ai_human_trader`, `ai_human_vehicle_commander`, `ai_human_vehicle_driver`, `ai_human_vehicle_gunner`, `ai_map_pointer`, `ai_rotor`, `ai_squad`).
+- Chunk 3C: `ai_projectile`, `ai_throwable`, `ai_gun`, `ai_gun_multi`, `ai_turret`, `components/projectile`, the two German shovels, and every module under `object_defs/weapons/`.
 
 Partial:
 
-- `engine/world_builder.py`. Only `spawn_object` and the coffee-grinder imports. Marked in the table. Do not treat the file as the rest of the Python module.
+- `engine/world_builder.py`. `spawn_object`, `fill_container`, `get_random_from_list`, `load_magazine`, the consumable and household lists, and the weapon and projectile spawn helpers. Squad lists, sqlite squad loading, and gun lists are not ported. Marked in the table. Do not treat the file as the rest of the Python module.
+
+Still waiting, the large files:
+
+- `ai/ai_human.py`, `ai/ai_vehicle.py`, `ai/ai_human_vehicle.py`
+- `engine/map_generator.py`
+- the rest of `engine/world_builder.py`
+- `engine/world.py`
+- the menus (`game_menu`, `strategic_menu`, `world_menu`) and `strategic_map`
+- `graphics_2d_pygame.py` and `twe.py`
 
 Skipped on purpose:
 
-- `sqlite3` readers that are not ported yet: `data/query_check.py`, `engine/strategic_map.py` (save files, not the static tables), `tools/projectile_data_tool.py`, `tools/squad_data_tool.py`. The static tables themselves are exported. See SQLite above.
+- `sqlite3` readers that are not the static tables: `data/query_check.py`, `engine/strategic_map.py` (save files), `tools/projectile_data_tool.py`, `tools/squad_data_tool.py`. The static tables themselves are exported. See SQLite above.
 - Anything that imports `pygame`: `engine/graphics_2d_pygame.py`, `twe.py`, `tools/image_tool.py`, and the two data tools.
-- `tools/armor_thickness.py` is a command-line script, not a library. The slope formula lives in `penetration_calculator.py`.
-- The big cycle files (`ai_human.py`, `ai_vehicle.py`, the `ai_human_vehicle_*` modules, `map_generator.py`, and the other object definitions) wait for a later chunk.
 
 `engine/log.ts` uses `node:fs`. Importing it creates `logs/<timestamp>/` in the process working directory, same as the Python module. The game's cwd is `code/`, so Python writes `code/logs/`. A Node test run from the repo root writes `/logs/`, which is gitignored.
 
@@ -136,7 +141,7 @@ These are preserved, not "fixed".
 - `cache_check` in `math_2d` is unused.
 - `world_radio.add_radio` removes that radio from every channel first, so a radio sits on one frequency. Empty channel lists are left behind. `send_message` on a frequency that was never used raises `KeyError` in Python (a missing property read in TS).
 - `engine/_init_.py` is not `__init__.py`. Nothing imports it. It is not the `engine` package.
-- `world_builder` imports the AI classes and `map_generator`, and those import `world_builder` back. At the bottom of the file it `importlib`-loads every module under `engine/object_defs/`. That is one cycle of 339 modules. The table lists it as a block: the AI classes and `map_generator`, then `world_builder`, then the object definitions. Do not port an object definition that imports `world_builder` before `world_builder` itself exists.
+- `world_builder` imports the AI classes and `map_generator`, and those import `world_builder` back. At the bottom of the file it `importlib`-loads every module under `engine/object_defs/`. That is one cycle of 339 modules. The table lists it as a block: the AI classes and `map_generator`, then `world_builder`, then the object definitions. The definitions ported so far are already on the far side of that cycle. The remaining human and vehicle definitions still wait on `ai_human`, `ai_vehicle`, and `map_generator`.
 
 ## Module order
 
@@ -147,7 +152,7 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 1 | ported | `code/ai/ai_battery.py` |  |
 | 2 | ported | `code/ai/ai_consumable.py` |  |
 | 3 | ported | `code/ai/ai_container.py` |  |
-| 4 | not-started | `code/ai/ai_human_radio_operator.py` | leaf |
+| 4 | ported | `code/ai/ai_human_radio_operator.py` |  |
 | 5 | ported | `code/ai/ai_human_vehicle_crew_action.py` |  |
 | 6 | ported | `code/ai/ai_magazine.py` |  |
 | 7 | ported | `code/ai/ai_medical.py` |  |
@@ -168,149 +173,149 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 22 | ported | `code/engine/tactical_order.py` |  |
 | 23 | ported | `code/engine/vehicle_order.py` |  |
 | 24 | ported | `code/engine/vehicle_role.py` |  |
-| 25 | not-started | `code/tools/armor_thickness.py` | leaf |
-| 26 | not-started | `code/ai/ai_animated_sprite.py` |  |
-| 27 | not-started | `code/ai/ai_bank.py` |  |
-| 28 | not-started | `code/ai/ai_building.py` |  |
-| 29 | not-started | `code/ai/ai_dani.py` |  |
-| 30 | not-started | `code/ai/ai_engine.py` |  |
-| 31 | not-started | `code/ai/ai_hit_marker.py` |  |
-| 32 | not-started | `code/ai/ai_human_command.py` |  |
-| 33 | not-started | `code/ai/ai_human_squad_leader.py` |  |
-| 34 | not-started | `code/ai/ai_human_trader.py` |  |
-| 35 | not-started | `code/ai/ai_human_vehicle_driver.py` |  |
-| 36 | not-started | `code/ai/ai_map_pointer.py` |  |
-| 37 | not-started | `code/ai/ai_squad.py` |  |
+| 25 | ported | `code/tools/armor_thickness.py` |  |
+| 26 | ported | `code/ai/ai_animated_sprite.py` |  |
+| 27 | ported | `code/ai/ai_bank.py` |  |
+| 28 | ported | `code/ai/ai_building.py` |  |
+| 29 | ported | `code/ai/ai_dani.py` |  |
+| 30 | ported | `code/ai/ai_engine.py` |  |
+| 31 | ported | `code/ai/ai_hit_marker.py` |  |
+| 32 | ported | `code/ai/ai_human_command.py` |  |
+| 33 | ported | `code/ai/ai_human_squad_leader.py` |  |
+| 34 | ported | `code/ai/ai_human_trader.py` |  |
+| 35 | ported | `code/ai/ai_human_vehicle_driver.py` |  |
+| 36 | ported | `code/ai/ai_map_pointer.py` |  |
+| 37 | ported | `code/ai/ai_squad.py` |  |
 | 38 | ported | `code/engine/hit_data.py` |  |
-| 39 | not-started | `code/engine/map_square.py` |  |
+| 39 | ported | `code/engine/map_square.py` |  |
 | 40 | ported | `code/engine/penetration_calculator.py` | sqlite3 |
-| 41 | not-started | `code/engine/self_debug_world.py` |  |
-| 42 | not-started | `code/engine/vehicle_diagnostics.py` |  |
-| 43 | not-started | `code/engine/world_area.py` |  |
-| 44 | not-started | `code/engine/world_grid_square.py` |  |
+| 41 | ported | `code/engine/self_debug_world.py` |  |
+| 42 | ported | `code/engine/vehicle_diagnostics.py` |  |
+| 43 | ported | `code/engine/world_area.py` |  |
+| 44 | ported | `code/engine/world_grid_square.py` |  |
 | 45 | ported | `code/engine/world_object.py` |  |
 | 46 | ported | `code/engine/world_radio.py` |  |
-| 47 | not-started | `code/ai/ai_human_vehicle_commander.py` |  |
-| 48 | not-started | `code/ai/ai_human_vehicle_gunner.py` |  |
-| 49 | not-started | `code/ai/ai_radio.py` |  |
-| 50 | not-started | `code/ai/ai_rotor.py` |  |
-| 51 | not-started | `code/engine/object_defs/batteries/battery_feldfunk_2v.py` |  |
-| 52 | not-started | `code/engine/object_defs/batteries/battery_vehicle_24v.py` |  |
-| 53 | not-started | `code/engine/object_defs/batteries/battery_vehicle_6v.py` |  |
-| 54 | not-started | `code/engine/object_defs/buildings/hangar.py` |  |
-| 55 | not-started | `code/engine/object_defs/buildings/square_building.py` |  |
-| 56 | not-started | `code/engine/object_defs/buildings/warehouse.py` |  |
-| 57 | not-started | `code/engine/object_defs/components/bicycle_pedals.py` |  |
-| 58 | not-started | `code/engine/object_defs/components/diesel.py` |  |
-| 59 | not-started | `code/engine/object_defs/components/gas_80_octane.py` |  |
-| 60 | not-started | `code/engine/object_defs/components/vehicle_fuel_tank.py` |  |
-| 61 | not-started | `code/engine/object_defs/components/water.py` |  |
-| 62 | not-started | `code/engine/object_defs/consumables/adler_cheese.py` |  |
-| 63 | not-started | `code/engine/object_defs/consumables/bandage.py` |  |
-| 64 | not-started | `code/engine/object_defs/consumables/beer.py` |  |
-| 65 | not-started | `code/engine/object_defs/consumables/camembert_cheese.py` |  |
-| 66 | not-started | `code/engine/object_defs/consumables/canned_carrots.py` |  |
-| 67 | not-started | `code/engine/object_defs/consumables/canned_peas.py` |  |
-| 68 | not-started | `code/engine/object_defs/consumables/champignon_cheese.py` |  |
-| 69 | not-started | `code/engine/object_defs/consumables/coffee.py` |  |
-| 70 | not-started | `code/engine/object_defs/consumables/cucumber.py` |  |
-| 71 | not-started | `code/engine/object_defs/consumables/german_chicken.py` |  |
-| 72 | not-started | `code/engine/object_defs/consumables/german_erbsensuppe.py` |  |
-| 73 | not-started | `code/engine/object_defs/consumables/german_field_rations.py` |  |
-| 74 | not-started | `code/engine/object_defs/consumables/german_gulaschsuppe.py` |  |
-| 75 | not-started | `code/engine/object_defs/consumables/german_herrings.py` |  |
-| 76 | not-started | `code/engine/object_defs/consumables/german_linsen.py` |  |
-| 77 | not-started | `code/engine/object_defs/consumables/german_officer_first_aid_kit.py` |  |
-| 78 | not-started | `code/engine/object_defs/consumables/german_rinderbraten.py` |  |
-| 79 | not-started | `code/engine/object_defs/consumables/german_sardinen.py` |  |
-| 80 | not-started | `code/engine/object_defs/consumables/german_schmalzfleisch.py` |  |
-| 81 | not-started | `code/engine/object_defs/consumables/german_tomatencremesuppe.py` |  |
-| 82 | not-started | `code/engine/object_defs/consumables/german_white_beans.py` |  |
-| 83 | not-started | `code/engine/object_defs/consumables/green_apple.py` |  |
-| 84 | not-started | `code/engine/object_defs/consumables/karwendel_cheese.py` |  |
-| 85 | not-started | `code/engine/object_defs/consumables/kvass.py` |  |
-| 86 | not-started | `code/engine/object_defs/consumables/pickle.py` |  |
-| 87 | not-started | `code/engine/object_defs/consumables/potato.py` |  |
-| 88 | not-started | `code/engine/object_defs/consumables/sauerkraut.py` |  |
-| 89 | not-started | `code/engine/object_defs/consumables/schnaps.py` |  |
-| 90 | not-started | `code/engine/object_defs/consumables/schokakola.py` |  |
-| 91 | not-started | `code/engine/object_defs/consumables/soviet_beef_stew.py` |  |
-| 92 | not-started | `code/engine/object_defs/consumables/soviet_borscht.py` |  |
-| 93 | not-started | `code/engine/object_defs/consumables/soviet_chicken.py` |  |
-| 94 | not-started | `code/engine/object_defs/consumables/soviet_corned_beef.py` |  |
-| 95 | not-started | `code/engine/object_defs/consumables/soviet_field_rations.py` |  |
-| 96 | not-started | `code/engine/object_defs/consumables/soviet_herrings.py` |  |
-| 97 | not-started | `code/engine/object_defs/consumables/soviet_sardines.py` |  |
-| 98 | not-started | `code/engine/object_defs/consumables/soviet_solyanka.py` |  |
-| 99 | not-started | `code/engine/object_defs/consumables/soviet_white_beans.py` |  |
-| 100 | not-started | `code/engine/object_defs/consumables/spam.py` |  |
-| 101 | not-started | `code/engine/object_defs/consumables/turnip.py` |  |
-| 102 | not-started | `code/engine/object_defs/consumables/vodka.py` |  |
-| 103 | not-started | `code/engine/object_defs/consumables/wine.py` |  |
-| 104 | not-started | `code/engine/object_defs/containers/blue_coffee_cup.py` |  |
-| 105 | not-started | `code/engine/object_defs/containers/german_drop_canister.py` |  |
-| 106 | not-started | `code/engine/object_defs/containers/german_mg_ammo_can.py` |  |
-| 107 | not-started | `code/engine/object_defs/containers/jar.py` |  |
-| 108 | not-started | `code/engine/object_defs/containers/small_crate.py` |  |
-| 109 | not-started | `code/engine/object_defs/effects/blood_splatter.py` |  |
-| 110 | not-started | `code/engine/object_defs/effects/brass.py` |  |
-| 111 | not-started | `code/engine/object_defs/effects/dirt.py` |  |
-| 112 | not-started | `code/engine/object_defs/effects/hit_marker.py` |  |
-| 113 | not-started | `code/engine/object_defs/effects/small_blood.py` |  |
-| 114 | not-started | `code/engine/object_defs/effects/small_explosion.py` |  |
-| 115 | not-started | `code/engine/object_defs/effects/small_fire.py` |  |
-| 116 | not-started | `code/engine/object_defs/effects/small_flash.py` |  |
-| 117 | not-started | `code/engine/object_defs/effects/small_smoke.py` |  |
-| 118 | not-started | `code/engine/object_defs/effects/spark.py` |  |
-| 119 | not-started | `code/engine/object_defs/effects/steel_case.py` |  |
-| 120 | not-started | `code/engine/object_defs/effects/tank_tracks.py` |  |
-| 121 | not-started | `code/engine/object_defs/human_wearable/helmet_ssh40.py` |  |
-| 122 | not-started | `code/engine/object_defs/human_wearable/helmet_stahlhelm.py` |  |
-| 123 | not-started | `code/engine/object_defs/human_wearable/sn_42_body_armor.py` |  |
-| 124 | not-started | `code/engine/object_defs/optics/optic_azp_37.py` |  |
-| 125 | not-started | `code/engine/object_defs/optics/optic_iron_sights.py` |  |
-| 126 | not-started | `code/engine/object_defs/optics/optic_kfz_2.py` |  |
-| 127 | not-started | `code/engine/object_defs/optics/optic_rbl_f16.py` |  |
-| 128 | not-started | `code/engine/object_defs/optics/optic_sfl_zf_1.py` |  |
-| 129 | not-started | `code/engine/object_defs/optics/optic_sfl_zf_1a.py` |  |
-| 130 | not-started | `code/engine/object_defs/optics/optic_tmfd_7.py` |  |
-| 131 | not-started | `code/engine/object_defs/optics/optic_tsh_16.py` |  |
-| 132 | not-started | `code/engine/object_defs/optics/optic_tsh_17.py` |  |
-| 133 | not-started | `code/engine/object_defs/optics/optic_tzf_5b.py` |  |
-| 134 | not-started | `code/engine/object_defs/optics/optic_tzf_5f.py` |  |
-| 135 | not-started | `code/engine/object_defs/optics/optic_tzf_6.py` |  |
-| 136 | not-started | `code/engine/object_defs/optics/optic_zf_38.py` |  |
-| 137 | not-started | `code/engine/object_defs/terrain/bomb_sc250.py` |  |
-| 138 | not-started | `code/engine/object_defs/terrain/brown_chair.py` |  |
-| 139 | not-started | `code/engine/object_defs/terrain/coffee_beans.py` |  |
-| 140 | not-started | `code/engine/object_defs/terrain/concrete_square.py` |  |
-| 141 | not-started | `code/engine/object_defs/terrain/dani.py` |  |
-| 142 | not-started | `code/engine/object_defs/terrain/grid_50_foot.py` |  |
+| 47 | ported | `code/ai/ai_human_vehicle_commander.py` |  |
+| 48 | ported | `code/ai/ai_human_vehicle_gunner.py` |  |
+| 49 | ported | `code/ai/ai_radio.py` |  |
+| 50 | ported | `code/ai/ai_rotor.py` |  |
+| 51 | ported | `code/engine/object_defs/batteries/battery_feldfunk_2v.py` |  |
+| 52 | ported | `code/engine/object_defs/batteries/battery_vehicle_24v.py` |  |
+| 53 | ported | `code/engine/object_defs/batteries/battery_vehicle_6v.py` |  |
+| 54 | ported | `code/engine/object_defs/buildings/hangar.py` |  |
+| 55 | ported | `code/engine/object_defs/buildings/square_building.py` |  |
+| 56 | ported | `code/engine/object_defs/buildings/warehouse.py` |  |
+| 57 | ported | `code/engine/object_defs/components/bicycle_pedals.py` |  |
+| 58 | ported | `code/engine/object_defs/components/diesel.py` |  |
+| 59 | ported | `code/engine/object_defs/components/gas_80_octane.py` |  |
+| 60 | ported | `code/engine/object_defs/components/vehicle_fuel_tank.py` |  |
+| 61 | ported | `code/engine/object_defs/components/water.py` |  |
+| 62 | ported | `code/engine/object_defs/consumables/adler_cheese.py` |  |
+| 63 | ported | `code/engine/object_defs/consumables/bandage.py` |  |
+| 64 | ported | `code/engine/object_defs/consumables/beer.py` |  |
+| 65 | ported | `code/engine/object_defs/consumables/camembert_cheese.py` |  |
+| 66 | ported | `code/engine/object_defs/consumables/canned_carrots.py` |  |
+| 67 | ported | `code/engine/object_defs/consumables/canned_peas.py` |  |
+| 68 | ported | `code/engine/object_defs/consumables/champignon_cheese.py` |  |
+| 69 | ported | `code/engine/object_defs/consumables/coffee.py` |  |
+| 70 | ported | `code/engine/object_defs/consumables/cucumber.py` |  |
+| 71 | ported | `code/engine/object_defs/consumables/german_chicken.py` |  |
+| 72 | ported | `code/engine/object_defs/consumables/german_erbsensuppe.py` |  |
+| 73 | ported | `code/engine/object_defs/consumables/german_field_rations.py` |  |
+| 74 | ported | `code/engine/object_defs/consumables/german_gulaschsuppe.py` |  |
+| 75 | ported | `code/engine/object_defs/consumables/german_herrings.py` |  |
+| 76 | ported | `code/engine/object_defs/consumables/german_linsen.py` |  |
+| 77 | ported | `code/engine/object_defs/consumables/german_officer_first_aid_kit.py` |  |
+| 78 | ported | `code/engine/object_defs/consumables/german_rinderbraten.py` |  |
+| 79 | ported | `code/engine/object_defs/consumables/german_sardinen.py` |  |
+| 80 | ported | `code/engine/object_defs/consumables/german_schmalzfleisch.py` |  |
+| 81 | ported | `code/engine/object_defs/consumables/german_tomatencremesuppe.py` |  |
+| 82 | ported | `code/engine/object_defs/consumables/german_white_beans.py` |  |
+| 83 | ported | `code/engine/object_defs/consumables/green_apple.py` |  |
+| 84 | ported | `code/engine/object_defs/consumables/karwendel_cheese.py` |  |
+| 85 | ported | `code/engine/object_defs/consumables/kvass.py` |  |
+| 86 | ported | `code/engine/object_defs/consumables/pickle.py` |  |
+| 87 | ported | `code/engine/object_defs/consumables/potato.py` |  |
+| 88 | ported | `code/engine/object_defs/consumables/sauerkraut.py` |  |
+| 89 | ported | `code/engine/object_defs/consumables/schnaps.py` |  |
+| 90 | ported | `code/engine/object_defs/consumables/schokakola.py` |  |
+| 91 | ported | `code/engine/object_defs/consumables/soviet_beef_stew.py` |  |
+| 92 | ported | `code/engine/object_defs/consumables/soviet_borscht.py` |  |
+| 93 | ported | `code/engine/object_defs/consumables/soviet_chicken.py` |  |
+| 94 | ported | `code/engine/object_defs/consumables/soviet_corned_beef.py` |  |
+| 95 | ported | `code/engine/object_defs/consumables/soviet_field_rations.py` |  |
+| 96 | ported | `code/engine/object_defs/consumables/soviet_herrings.py` |  |
+| 97 | ported | `code/engine/object_defs/consumables/soviet_sardines.py` |  |
+| 98 | ported | `code/engine/object_defs/consumables/soviet_solyanka.py` |  |
+| 99 | ported | `code/engine/object_defs/consumables/soviet_white_beans.py` |  |
+| 100 | ported | `code/engine/object_defs/consumables/spam.py` |  |
+| 101 | ported | `code/engine/object_defs/consumables/turnip.py` |  |
+| 102 | ported | `code/engine/object_defs/consumables/vodka.py` |  |
+| 103 | ported | `code/engine/object_defs/consumables/wine.py` |  |
+| 104 | ported | `code/engine/object_defs/containers/blue_coffee_cup.py` |  |
+| 105 | ported | `code/engine/object_defs/containers/german_drop_canister.py` |  |
+| 106 | ported | `code/engine/object_defs/containers/german_mg_ammo_can.py` |  |
+| 107 | ported | `code/engine/object_defs/containers/jar.py` |  |
+| 108 | ported | `code/engine/object_defs/containers/small_crate.py` |  |
+| 109 | ported | `code/engine/object_defs/effects/blood_splatter.py` |  |
+| 110 | ported | `code/engine/object_defs/effects/brass.py` |  |
+| 111 | ported | `code/engine/object_defs/effects/dirt.py` |  |
+| 112 | ported | `code/engine/object_defs/effects/hit_marker.py` |  |
+| 113 | ported | `code/engine/object_defs/effects/small_blood.py` |  |
+| 114 | ported | `code/engine/object_defs/effects/small_explosion.py` |  |
+| 115 | ported | `code/engine/object_defs/effects/small_fire.py` |  |
+| 116 | ported | `code/engine/object_defs/effects/small_flash.py` |  |
+| 117 | ported | `code/engine/object_defs/effects/small_smoke.py` |  |
+| 118 | ported | `code/engine/object_defs/effects/spark.py` |  |
+| 119 | ported | `code/engine/object_defs/effects/steel_case.py` |  |
+| 120 | ported | `code/engine/object_defs/effects/tank_tracks.py` |  |
+| 121 | ported | `code/engine/object_defs/human_wearable/helmet_ssh40.py` |  |
+| 122 | ported | `code/engine/object_defs/human_wearable/helmet_stahlhelm.py` |  |
+| 123 | ported | `code/engine/object_defs/human_wearable/sn_42_body_armor.py` |  |
+| 124 | ported | `code/engine/object_defs/optics/optic_azp_37.py` |  |
+| 125 | ported | `code/engine/object_defs/optics/optic_iron_sights.py` |  |
+| 126 | ported | `code/engine/object_defs/optics/optic_kfz_2.py` |  |
+| 127 | ported | `code/engine/object_defs/optics/optic_rbl_f16.py` |  |
+| 128 | ported | `code/engine/object_defs/optics/optic_sfl_zf_1.py` |  |
+| 129 | ported | `code/engine/object_defs/optics/optic_sfl_zf_1a.py` |  |
+| 130 | ported | `code/engine/object_defs/optics/optic_tmfd_7.py` |  |
+| 131 | ported | `code/engine/object_defs/optics/optic_tsh_16.py` |  |
+| 132 | ported | `code/engine/object_defs/optics/optic_tsh_17.py` |  |
+| 133 | ported | `code/engine/object_defs/optics/optic_tzf_5b.py` |  |
+| 134 | ported | `code/engine/object_defs/optics/optic_tzf_5f.py` |  |
+| 135 | ported | `code/engine/object_defs/optics/optic_tzf_6.py` |  |
+| 136 | ported | `code/engine/object_defs/optics/optic_zf_38.py` |  |
+| 137 | ported | `code/engine/object_defs/terrain/bomb_sc250.py` |  |
+| 138 | ported | `code/engine/object_defs/terrain/brown_chair.py` |  |
+| 139 | ported | `code/engine/object_defs/terrain/coffee_beans.py` |  |
+| 140 | ported | `code/engine/object_defs/terrain/concrete_square.py` |  |
+| 141 | ported | `code/engine/object_defs/terrain/dani.py` |  |
+| 142 | ported | `code/engine/object_defs/terrain/grid_50_foot.py` |  |
 | 143 | ported | `code/engine/object_defs/terrain/ground_coffee.py` |  |
-| 144 | not-started | `code/engine/object_defs/terrain/ground_cover.py` |  |
-| 145 | not-started | `code/engine/object_defs/terrain/pinus_sylvestris.py` |  |
-| 146 | not-started | `code/engine/object_defs/terrain/road_300.py` |  |
-| 147 | not-started | `code/engine/object_defs/terrain/terrain_green.py` |  |
-| 148 | not-started | `code/engine/object_defs/terrain/terrain_mottled_transparent.py` |  |
-| 149 | not-started | `code/engine/object_defs/terrain/wood_log.py` |  |
-| 150 | not-started | `code/engine/object_defs/terrain/wood_quarter.py` |  |
-| 151 | not-started | `code/engine/object_defs/vehicle_engines/bramo_323_engine.py` |  |
-| 152 | not-started | `code/engine/object_defs/vehicle_engines/chrysler_flathead_straight_6_engine.py` |  |
-| 153 | not-started | `code/engine/object_defs/vehicle_engines/deutz_diesel_65hp_engine.py` |  |
-| 154 | not-started | `code/engine/object_defs/vehicle_engines/gaz_11_engine.py` |  |
-| 155 | not-started | `code/engine/object_defs/vehicle_engines/gaz_202_engine.py` |  |
-| 156 | not-started | `code/engine/object_defs/vehicle_engines/gaz_mm_engine.py` |  |
-| 157 | not-started | `code/engine/object_defs/vehicle_engines/horch_38_v8_engine.py` |  |
-| 158 | not-started | `code/engine/object_defs/vehicle_engines/jumo_211.py` |  |
-| 159 | not-started | `code/engine/object_defs/vehicle_engines/kharkiv_v2_34_engine.py` |  |
-| 160 | not-started | `code/engine/object_defs/vehicle_engines/kharkiv_v2_is_engine.py` |  |
-| 161 | not-started | `code/engine/object_defs/vehicle_engines/maybach_hl120_trm_engine.py` |  |
-| 162 | not-started | `code/engine/object_defs/vehicle_engines/maybach_hl230_p45_engine.py` |  |
-| 163 | not-started | `code/engine/object_defs/vehicle_engines/maybach_hl42_engine.py` |  |
-| 164 | not-started | `code/engine/object_defs/vehicle_engines/praga_ac_engine.py` |  |
-| 165 | not-started | `code/engine/object_defs/vehicle_engines/tatra_103_engine.py` |  |
-| 166 | not-started | `code/engine/object_defs/vehicle_engines/volkswagen_type_82_engine.py` |  |
-| 167 | not-started | `code/engine/object_defs/vehicle_engines/zis_5_engine.py` |  |
+| 144 | ported | `code/engine/object_defs/terrain/ground_cover.py` |  |
+| 145 | ported | `code/engine/object_defs/terrain/pinus_sylvestris.py` |  |
+| 146 | ported | `code/engine/object_defs/terrain/road_300.py` |  |
+| 147 | ported | `code/engine/object_defs/terrain/terrain_green.py` |  |
+| 148 | ported | `code/engine/object_defs/terrain/terrain_mottled_transparent.py` |  |
+| 149 | ported | `code/engine/object_defs/terrain/wood_log.py` |  |
+| 150 | ported | `code/engine/object_defs/terrain/wood_quarter.py` |  |
+| 151 | ported | `code/engine/object_defs/vehicle_engines/bramo_323_engine.py` |  |
+| 152 | ported | `code/engine/object_defs/vehicle_engines/chrysler_flathead_straight_6_engine.py` |  |
+| 153 | ported | `code/engine/object_defs/vehicle_engines/deutz_diesel_65hp_engine.py` |  |
+| 154 | ported | `code/engine/object_defs/vehicle_engines/gaz_11_engine.py` |  |
+| 155 | ported | `code/engine/object_defs/vehicle_engines/gaz_202_engine.py` |  |
+| 156 | ported | `code/engine/object_defs/vehicle_engines/gaz_mm_engine.py` |  |
+| 157 | ported | `code/engine/object_defs/vehicle_engines/horch_38_v8_engine.py` |  |
+| 158 | ported | `code/engine/object_defs/vehicle_engines/jumo_211.py` |  |
+| 159 | ported | `code/engine/object_defs/vehicle_engines/kharkiv_v2_34_engine.py` |  |
+| 160 | ported | `code/engine/object_defs/vehicle_engines/kharkiv_v2_is_engine.py` |  |
+| 161 | ported | `code/engine/object_defs/vehicle_engines/maybach_hl120_trm_engine.py` |  |
+| 162 | ported | `code/engine/object_defs/vehicle_engines/maybach_hl230_p45_engine.py` |  |
+| 163 | ported | `code/engine/object_defs/vehicle_engines/maybach_hl42_engine.py` |  |
+| 164 | ported | `code/engine/object_defs/vehicle_engines/praga_ac_engine.py` |  |
+| 165 | ported | `code/engine/object_defs/vehicle_engines/tatra_103_engine.py` |  |
+| 166 | ported | `code/engine/object_defs/vehicle_engines/volkswagen_type_82_engine.py` |  |
+| 167 | ported | `code/engine/object_defs/vehicle_engines/zis_5_engine.py` |  |
 | 168 | not-started | `code/engine/object_defs/vehicles/civilian/red_bicycle/bicycle_wheel.py` |  |
 | 169 | not-started | `code/engine/object_defs/vehicles/german/german_jagdpanzer_38t_hetzer/panzer38t_wheel.py` |  |
 | 170 | not-started | `code/engine/object_defs/vehicles/german/german_kubelwagen/volkswagen_wheel.py` |  |
@@ -324,31 +329,31 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 178 | not-started | `code/engine/object_defs/vehicles/soviet/soviet_is_2/is_2_wheel.py` |  |
 | 179 | not-started | `code/engine/object_defs/vehicles/soviet/soviet_t20/t20_wheel.py` |  |
 | 180 | not-started | `code/engine/object_defs/vehicles/soviet/soviet_t34_76/t34_wheel.py` |  |
-| 181 | not-started | `code/engine/world_grid_manager.py` |  |
+| 181 | ported | `code/engine/world_grid_manager.py` |  |
 | 182 | not-started | `code/ai/ai_human_vehicle.py` |  |
-| 183 | not-started | `code/engine/object_defs/radio/feldfunk_battery_charger.py` |  |
+| 183 | ported | `code/engine/object_defs/radio/feldfunk_battery_charger.py` |  |
 | 184 | not-started | `code/engine/object_defs/vehicles/german/german_fa223/fa_223_rotor.py` |  |
 | 185 | ported | `code/ai/ai_coffee_grinder.py` | world_builder cycle |
-| 186 | not-started | `code/ai/ai_gun.py` | world_builder cycle |
-| 187 | not-started | `code/ai/ai_gun_multi.py` | world_builder cycle |
+| 186 | ported | `code/ai/ai_gun.py` | world_builder cycle |
+| 187 | ported | `code/ai/ai_gun_multi.py` | world_builder cycle |
 | 188 | not-started | `code/ai/ai_human.py` | world_builder cycle |
-| 189 | not-started | `code/ai/ai_projectile.py` | world_builder cycle |
-| 190 | not-started | `code/ai/ai_throwable.py` | world_builder cycle |
-| 191 | not-started | `code/ai/ai_turret.py` | world_builder cycle |
+| 189 | ported | `code/ai/ai_projectile.py` | world_builder cycle |
+| 190 | ported | `code/ai/ai_throwable.py` | world_builder cycle |
+| 191 | ported | `code/ai/ai_turret.py` | world_builder cycle |
 | 192 | not-started | `code/ai/ai_vehicle.py` | world_builder cycle |
 | 193 | not-started | `code/engine/map_generator.py` | world_builder cycle |
-| 194 | partial | `code/engine/world_builder.py` | sqlite3, world_builder cycle, partial: spawn_object and the coffee-grinder cycle only |
+| 194 | partial | `code/engine/world_builder.py` | sqlite3, world_builder cycle, partial: spawn_object, load_magazine, consumable lists, and weapon spawn helpers |
 | 195 | ported | `code/engine/object_defs/components/coffee_grinder.py` | world_builder cycle |
-| 196 | not-started | `code/engine/object_defs/components/projectile.py` | world_builder cycle |
-| 197 | not-started | `code/engine/object_defs/containers/55_gallon_drum.py` | world_builder cycle |
-| 198 | not-started | `code/engine/object_defs/containers/barrel.py` | world_builder cycle |
-| 199 | not-started | `code/engine/object_defs/containers/coffee_tin.py` | world_builder cycle |
-| 200 | not-started | `code/engine/object_defs/containers/crate.py` | world_builder cycle |
-| 201 | not-started | `code/engine/object_defs/containers/crate_mp40.py` | world_builder cycle |
-| 202 | not-started | `code/engine/object_defs/containers/crate_random_consumables.py` | world_builder cycle |
-| 203 | not-started | `code/engine/object_defs/containers/cupboard.py` | world_builder cycle |
-| 204 | not-started | `code/engine/object_defs/containers/german_fuel_can.py` | world_builder cycle |
-| 205 | not-started | `code/engine/object_defs/containers/pickle_jar.py` | world_builder cycle |
+| 196 | ported | `code/engine/object_defs/components/projectile.py` | world_builder cycle |
+| 197 | ported | `code/engine/object_defs/containers/55_gallon_drum.py` | world_builder cycle |
+| 198 | ported | `code/engine/object_defs/containers/barrel.py` | world_builder cycle |
+| 199 | ported | `code/engine/object_defs/containers/coffee_tin.py` | world_builder cycle |
+| 200 | ported | `code/engine/object_defs/containers/crate.py` | world_builder cycle |
+| 201 | ported | `code/engine/object_defs/containers/crate_mp40.py` | world_builder cycle |
+| 202 | ported | `code/engine/object_defs/containers/crate_random_consumables.py` | world_builder cycle |
+| 203 | ported | `code/engine/object_defs/containers/cupboard.py` | world_builder cycle |
+| 204 | ported | `code/engine/object_defs/containers/german_fuel_can.py` | world_builder cycle |
+| 205 | ported | `code/engine/object_defs/containers/pickle_jar.py` | world_builder cycle |
 | 206 | not-started | `code/engine/object_defs/humans/civilian/civilian_big_cheese.py` | world_builder cycle |
 | 207 | not-started | `code/engine/object_defs/humans/civilian/civilian_man.py` | world_builder cycle |
 | 208 | not-started | `code/engine/object_defs/humans/civilian/civilian_shovel_man.py` | world_builder cycle |
@@ -441,9 +446,9 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 295 | not-started | `code/engine/object_defs/humans/soviet/soviet_svt40.py` | world_builder cycle |
 | 296 | not-started | `code/engine/object_defs/humans/soviet/soviet_svt40_sniper.py` | world_builder cycle |
 | 297 | not-started | `code/engine/object_defs/humans/soviet/soviet_tt33.py` | world_builder cycle |
-| 298 | not-started | `code/engine/object_defs/radio/radio_feldfu_b.py` | world_builder cycle |
-| 299 | not-started | `code/engine/object_defs/terrain/german_field_shovel.py` | world_builder cycle |
-| 300 | not-started | `code/engine/object_defs/terrain/german_folding_shovel.py` | world_builder cycle |
+| 298 | ported | `code/engine/object_defs/radio/radio_feldfu_b.py` | world_builder cycle |
+| 299 | ported | `code/engine/object_defs/terrain/german_field_shovel.py` | world_builder cycle |
+| 300 | ported | `code/engine/object_defs/terrain/german_folding_shovel.py` | world_builder cycle |
 | 301 | not-started | `code/engine/object_defs/vehicles/civilian/red_bicycle/red_bicycle.py` | world_builder cycle |
 | 302 | not-started | `code/engine/object_defs/vehicles/german/german_8cm_mortar/german_8cm_mortar.py` | world_builder cycle |
 | 303 | not-started | `code/engine/object_defs/vehicles/german/german_8cm_mortar/german_8cm_mortar_turret.py` | world_builder cycle |
@@ -545,128 +550,128 @@ Leaves first, `graphics_2d_pygame.py` and `twe.py` last. Generated by `python3 t
 | 399 | not-started | `code/engine/object_defs/vehicles/soviet/soviet_zis_3_76mm_field_gun/soviet_zis_3.py` | world_builder cycle |
 | 400 | not-started | `code/engine/object_defs/vehicles/soviet/soviet_zis_3_76mm_field_gun/soviet_zis_3_turret.py` | world_builder cycle |
 | 401 | not-started | `code/engine/object_defs/vehicles/soviet/soviet_zis_5/gimp/soviet_zis_5.py` | world_builder cycle |
-| 402 | not-started | `code/engine/object_defs/weapons/guns/100mm_d_10.py` | world_builder cycle |
-| 403 | not-started | `code/engine/object_defs/weapons/guns/122mm_d_25t.py` | world_builder cycle |
-| 404 | not-started | `code/engine/object_defs/weapons/guns/1911.py` | world_builder cycle |
-| 405 | not-started | `code/engine/object_defs/weapons/guns/2cm_kwk38_l55.py` | world_builder cycle |
-| 406 | not-started | `code/engine/object_defs/weapons/guns/37mm_m1939_k61.py` | world_builder cycle |
-| 407 | not-started | `code/engine/object_defs/weapons/guns/45mm_19k.py` | world_builder cycle |
-| 408 | not-started | `code/engine/object_defs/weapons/guns/5cm_kwk39_l60.py` | world_builder cycle |
-| 409 | not-started | `code/engine/object_defs/weapons/guns/75mm_kwk37_l24.py` | world_builder cycle |
-| 410 | not-started | `code/engine/object_defs/weapons/guns/75mm_kwk40_l43.py` | world_builder cycle |
-| 411 | not-started | `code/engine/object_defs/weapons/guns/75mm_kwk40_l48.py` | world_builder cycle |
-| 412 | not-started | `code/engine/object_defs/weapons/guns/75mm_leig18.py` | world_builder cycle |
-| 413 | not-started | `code/engine/object_defs/weapons/guns/75mm_pak40.py` | world_builder cycle |
-| 414 | not-started | `code/engine/object_defs/weapons/guns/76mm_m1940_f34.py` | world_builder cycle |
-| 415 | not-started | `code/engine/object_defs/weapons/guns/7_5cm_pak39_L48.py` | world_builder cycle |
-| 416 | not-started | `code/engine/object_defs/weapons/guns/82mm_bm37.py` | world_builder cycle |
-| 417 | not-started | `code/engine/object_defs/weapons/guns/85mm_d_5s.py` | world_builder cycle |
-| 418 | not-started | `code/engine/object_defs/weapons/guns/85mm_zis_s_53.py` | world_builder cycle |
-| 419 | not-started | `code/engine/object_defs/weapons/guns/8_8cm_kwk36_l56.py` | world_builder cycle |
-| 420 | not-started | `code/engine/object_defs/weapons/guns/8_8cm_pak43_l71.py` | world_builder cycle |
-| 421 | not-started | `code/engine/object_defs/weapons/guns/8cmGrW34.py` | world_builder cycle |
-| 422 | not-started | `code/engine/object_defs/weapons/guns/c96.py` | world_builder cycle |
-| 423 | not-started | `code/engine/object_defs/weapons/guns/c96_red_9.py` | world_builder cycle |
-| 424 | not-started | `code/engine/object_defs/weapons/guns/dp28.py` | world_builder cycle |
-| 425 | not-started | `code/engine/object_defs/weapons/guns/dtm.py` | world_builder cycle |
-| 426 | not-started | `code/engine/object_defs/weapons/guns/fg42_type1.py` | world_builder cycle |
-| 427 | not-started | `code/engine/object_defs/weapons/guns/fg42_type2.py` | world_builder cycle |
-| 428 | not-started | `code/engine/object_defs/weapons/guns/g41w.py` | world_builder cycle |
-| 429 | not-started | `code/engine/object_defs/weapons/guns/k43.py` | world_builder cycle |
-| 430 | not-started | `code/engine/object_defs/weapons/guns/k43_sniper.py` | world_builder cycle |
-| 431 | not-started | `code/engine/object_defs/weapons/guns/kampfpistole.py` | world_builder cycle |
-| 432 | not-started | `code/engine/object_defs/weapons/guns/kar98k.py` | world_builder cycle |
-| 433 | not-started | `code/engine/object_defs/weapons/guns/kar98k_schiessbecher.py` | world_builder cycle |
-| 434 | not-started | `code/engine/object_defs/weapons/guns/kar98k_sniper.py` | world_builder cycle |
-| 435 | not-started | `code/engine/object_defs/weapons/guns/kar98k_zf41.py` | world_builder cycle |
-| 436 | not-started | `code/engine/object_defs/weapons/guns/luger_p08.py` | world_builder cycle |
-| 437 | not-started | `code/engine/object_defs/weapons/guns/mg15.py` | world_builder cycle |
-| 438 | not-started | `code/engine/object_defs/weapons/guns/mg151_15.py` | world_builder cycle |
-| 439 | not-started | `code/engine/object_defs/weapons/guns/mg151_20.py` | world_builder cycle |
-| 440 | not-started | `code/engine/object_defs/weapons/guns/mg151_drilling.py` | world_builder cycle |
-| 441 | not-started | `code/engine/object_defs/weapons/guns/mg26t.py` | world_builder cycle |
-| 442 | not-started | `code/engine/object_defs/weapons/guns/mg34.py` | world_builder cycle |
-| 443 | not-started | `code/engine/object_defs/weapons/guns/mg42.py` | world_builder cycle |
-| 444 | not-started | `code/engine/object_defs/weapons/guns/mosin_nagant.py` | world_builder cycle |
-| 445 | not-started | `code/engine/object_defs/weapons/guns/mosin_nagant_sniper.py` | world_builder cycle |
-| 446 | not-started | `code/engine/object_defs/weapons/guns/mp3008.py` | world_builder cycle |
-| 447 | not-started | `code/engine/object_defs/weapons/guns/mp35.py` | world_builder cycle |
-| 448 | not-started | `code/engine/object_defs/weapons/guns/mp40.py` | world_builder cycle |
-| 449 | not-started | `code/engine/object_defs/weapons/guns/nagant_m1895.py` | world_builder cycle |
-| 450 | not-started | `code/engine/object_defs/weapons/guns/nahverteidigungswaffe.py` | world_builder cycle |
-| 451 | not-started | `code/engine/object_defs/weapons/guns/ppk.py` | world_builder cycle |
-| 452 | not-started | `code/engine/object_defs/weapons/guns/pps43.py` | world_builder cycle |
-| 453 | not-started | `code/engine/object_defs/weapons/guns/ppsh41.py` | world_builder cycle |
-| 454 | not-started | `code/engine/object_defs/weapons/guns/ptrs_41.py` | world_builder cycle |
-| 455 | not-started | `code/engine/object_defs/weapons/guns/stg44.py` | world_builder cycle |
-| 456 | not-started | `code/engine/object_defs/weapons/guns/stg44_zf4.py` | world_builder cycle |
-| 457 | not-started | `code/engine/object_defs/weapons/guns/svt40.py` | world_builder cycle |
-| 458 | not-started | `code/engine/object_defs/weapons/guns/svt40_sniper.py` | world_builder cycle |
-| 459 | not-started | `code/engine/object_defs/weapons/guns/tt33.py` | world_builder cycle |
-| 460 | not-started | `code/engine/object_defs/weapons/guns/vg1_5.py` | world_builder cycle |
-| 461 | not-started | `code/engine/object_defs/weapons/guns/walther_p38.py` | world_builder cycle |
-| 462 | not-started | `code/engine/object_defs/weapons/magazines/100mm_d_10_magazine.py` | world_builder cycle |
-| 463 | not-started | `code/engine/object_defs/weapons/magazines/122mm_d_25t_magazine.py` | world_builder cycle |
-| 464 | not-started | `code/engine/object_defs/weapons/magazines/1911_magazine.py` | world_builder cycle |
-| 465 | not-started | `code/engine/object_defs/weapons/magazines/2cm_kwk38_l55_magazine.py` | world_builder cycle |
-| 466 | not-started | `code/engine/object_defs/weapons/magazines/37mm_m1939_k61_magazine.py` | world_builder cycle |
-| 467 | not-started | `code/engine/object_defs/weapons/magazines/45mm_19k_magazine.py` | world_builder cycle |
-| 468 | not-started | `code/engine/object_defs/weapons/magazines/5cm_kwk39_l60_magazine.py` | world_builder cycle |
-| 469 | not-started | `code/engine/object_defs/weapons/magazines/75mm_kwk37_l24_magazine.py` | world_builder cycle |
-| 470 | not-started | `code/engine/object_defs/weapons/magazines/75mm_kwk40_l43_magazine.py` | world_builder cycle |
-| 471 | not-started | `code/engine/object_defs/weapons/magazines/75mm_kwk40_l48_magazine.py` | world_builder cycle |
-| 472 | not-started | `code/engine/object_defs/weapons/magazines/75mm_leig18_magazine.py` | world_builder cycle |
-| 473 | not-started | `code/engine/object_defs/weapons/magazines/75mm_pak40_magazine.py` | world_builder cycle |
-| 474 | not-started | `code/engine/object_defs/weapons/magazines/76mm_m1940_f34_magazine.py` | world_builder cycle |
-| 475 | not-started | `code/engine/object_defs/weapons/magazines/7_5cm_pak39_L48_magazine.py` | world_builder cycle |
-| 476 | not-started | `code/engine/object_defs/weapons/magazines/82mm_bm37_magazine.py` | world_builder cycle |
-| 477 | not-started | `code/engine/object_defs/weapons/magazines/85mm_zis_s_53_magazine.py` | world_builder cycle |
-| 478 | not-started | `code/engine/object_defs/weapons/magazines/8_8cm_kwk36_l56_magazine.py` | world_builder cycle |
-| 479 | not-started | `code/engine/object_defs/weapons/magazines/8_8cm_pak43_l71_magazine.py` | world_builder cycle |
-| 480 | not-started | `code/engine/object_defs/weapons/magazines/GrW34_magazine.py` | world_builder cycle |
-| 481 | not-started | `code/engine/object_defs/weapons/magazines/c96_magazine.py` | world_builder cycle |
-| 482 | not-started | `code/engine/object_defs/weapons/magazines/c96_red_9_magazine.py` | world_builder cycle |
-| 483 | not-started | `code/engine/object_defs/weapons/magazines/dp28_magazine.py` | world_builder cycle |
-| 484 | not-started | `code/engine/object_defs/weapons/magazines/dtm_magazine.py` | world_builder cycle |
-| 485 | not-started | `code/engine/object_defs/weapons/magazines/fg42_type1_magazine.py` | world_builder cycle |
-| 486 | not-started | `code/engine/object_defs/weapons/magazines/fg42_type2_magazine.py` | world_builder cycle |
-| 487 | not-started | `code/engine/object_defs/weapons/magazines/g41w_magazine.py` | world_builder cycle |
-| 488 | not-started | `code/engine/object_defs/weapons/magazines/k43_magazine.py` | world_builder cycle |
-| 489 | not-started | `code/engine/object_defs/weapons/magazines/kampfpistole_magazine.py` | world_builder cycle |
-| 490 | not-started | `code/engine/object_defs/weapons/magazines/kar98k_magazine.py` | world_builder cycle |
-| 491 | not-started | `code/engine/object_defs/weapons/magazines/luger_p08_magazine.py` | world_builder cycle |
-| 492 | not-started | `code/engine/object_defs/weapons/magazines/mg151_15_belt.py` | world_builder cycle |
-| 493 | not-started | `code/engine/object_defs/weapons/magazines/mg151_20_belt.py` | world_builder cycle |
-| 494 | not-started | `code/engine/object_defs/weapons/magazines/mg15_drum_magazine.py` | world_builder cycle |
-| 495 | not-started | `code/engine/object_defs/weapons/magazines/mg26t_magazine.py` | world_builder cycle |
-| 496 | not-started | `code/engine/object_defs/weapons/magazines/mg34_belt.py` | world_builder cycle |
-| 497 | not-started | `code/engine/object_defs/weapons/magazines/mg34_drum_magazine.py` | world_builder cycle |
-| 498 | not-started | `code/engine/object_defs/weapons/magazines/mosin_magazine.py` | world_builder cycle |
-| 499 | not-started | `code/engine/object_defs/weapons/magazines/mp3008_magazine.py` | world_builder cycle |
-| 500 | not-started | `code/engine/object_defs/weapons/magazines/mp35_magazine.py` | world_builder cycle |
-| 501 | not-started | `code/engine/object_defs/weapons/magazines/mp40_magazine.py` | world_builder cycle |
-| 502 | not-started | `code/engine/object_defs/weapons/magazines/nagant_m1895_magazine.py` | world_builder cycle |
-| 503 | not-started | `code/engine/object_defs/weapons/magazines/p38_magazine.py` | world_builder cycle |
-| 504 | not-started | `code/engine/object_defs/weapons/magazines/panzerfaust_100_magazine.py` | world_builder cycle |
-| 505 | not-started | `code/engine/object_defs/weapons/magazines/panzerfaust_60_magazine.py` | world_builder cycle |
-| 506 | not-started | `code/engine/object_defs/weapons/magazines/panzerschreck_magazine.py` | world_builder cycle |
-| 507 | not-started | `code/engine/object_defs/weapons/magazines/ppk_magazine.py` | world_builder cycle |
-| 508 | not-started | `code/engine/object_defs/weapons/magazines/pps43_magazine.py` | world_builder cycle |
-| 509 | not-started | `code/engine/object_defs/weapons/magazines/ppsh41_box_magazine.py` | world_builder cycle |
-| 510 | not-started | `code/engine/object_defs/weapons/magazines/ppsh41_drum_magazine.py` | world_builder cycle |
-| 511 | not-started | `code/engine/object_defs/weapons/magazines/ptrs_41_magazine.py` | world_builder cycle |
-| 512 | not-started | `code/engine/object_defs/weapons/magazines/schiessbecher_grenade.py` | world_builder cycle |
-| 513 | not-started | `code/engine/object_defs/weapons/magazines/schiessbecher_grenade_heat.py` | world_builder cycle |
-| 514 | not-started | `code/engine/object_defs/weapons/magazines/stg44_magazine.py` | world_builder cycle |
-| 515 | not-started | `code/engine/object_defs/weapons/magazines/svt40_magazine.py` | world_builder cycle |
-| 516 | not-started | `code/engine/object_defs/weapons/magazines/tt33_magazine.py` | world_builder cycle |
-| 517 | not-started | `code/engine/object_defs/weapons/throwables/model24.py` | world_builder cycle |
-| 518 | not-started | `code/engine/object_defs/weapons/throwables/molotov_cocktail.py` | world_builder cycle |
-| 519 | not-started | `code/engine/object_defs/weapons/throwables/panzerfaust_100.py` | world_builder cycle |
-| 520 | not-started | `code/engine/object_defs/weapons/throwables/panzerfaust_60.py` | world_builder cycle |
-| 521 | not-started | `code/engine/object_defs/weapons/throwables/panzerschreck.py` | world_builder cycle |
-| 522 | not-started | `code/engine/object_defs/weapons/throwables/rg_42_grenade.py` | world_builder cycle |
-| 523 | not-started | `code/engine/object_defs/weapons/throwables/rpg43.py` | world_builder cycle |
+| 402 | ported | `code/engine/object_defs/weapons/guns/100mm_d_10.py` | world_builder cycle |
+| 403 | ported | `code/engine/object_defs/weapons/guns/122mm_d_25t.py` | world_builder cycle |
+| 404 | ported | `code/engine/object_defs/weapons/guns/1911.py` | world_builder cycle |
+| 405 | ported | `code/engine/object_defs/weapons/guns/2cm_kwk38_l55.py` | world_builder cycle |
+| 406 | ported | `code/engine/object_defs/weapons/guns/37mm_m1939_k61.py` | world_builder cycle |
+| 407 | ported | `code/engine/object_defs/weapons/guns/45mm_19k.py` | world_builder cycle |
+| 408 | ported | `code/engine/object_defs/weapons/guns/5cm_kwk39_l60.py` | world_builder cycle |
+| 409 | ported | `code/engine/object_defs/weapons/guns/75mm_kwk37_l24.py` | world_builder cycle |
+| 410 | ported | `code/engine/object_defs/weapons/guns/75mm_kwk40_l43.py` | world_builder cycle |
+| 411 | ported | `code/engine/object_defs/weapons/guns/75mm_kwk40_l48.py` | world_builder cycle |
+| 412 | ported | `code/engine/object_defs/weapons/guns/75mm_leig18.py` | world_builder cycle |
+| 413 | ported | `code/engine/object_defs/weapons/guns/75mm_pak40.py` | world_builder cycle |
+| 414 | ported | `code/engine/object_defs/weapons/guns/76mm_m1940_f34.py` | world_builder cycle |
+| 415 | ported | `code/engine/object_defs/weapons/guns/7_5cm_pak39_L48.py` | world_builder cycle |
+| 416 | ported | `code/engine/object_defs/weapons/guns/82mm_bm37.py` | world_builder cycle |
+| 417 | ported | `code/engine/object_defs/weapons/guns/85mm_d_5s.py` | world_builder cycle |
+| 418 | ported | `code/engine/object_defs/weapons/guns/85mm_zis_s_53.py` | world_builder cycle |
+| 419 | ported | `code/engine/object_defs/weapons/guns/8_8cm_kwk36_l56.py` | world_builder cycle |
+| 420 | ported | `code/engine/object_defs/weapons/guns/8_8cm_pak43_l71.py` | world_builder cycle |
+| 421 | ported | `code/engine/object_defs/weapons/guns/8cmGrW34.py` | world_builder cycle |
+| 422 | ported | `code/engine/object_defs/weapons/guns/c96.py` | world_builder cycle |
+| 423 | ported | `code/engine/object_defs/weapons/guns/c96_red_9.py` | world_builder cycle |
+| 424 | ported | `code/engine/object_defs/weapons/guns/dp28.py` | world_builder cycle |
+| 425 | ported | `code/engine/object_defs/weapons/guns/dtm.py` | world_builder cycle |
+| 426 | ported | `code/engine/object_defs/weapons/guns/fg42_type1.py` | world_builder cycle |
+| 427 | ported | `code/engine/object_defs/weapons/guns/fg42_type2.py` | world_builder cycle |
+| 428 | ported | `code/engine/object_defs/weapons/guns/g41w.py` | world_builder cycle |
+| 429 | ported | `code/engine/object_defs/weapons/guns/k43.py` | world_builder cycle |
+| 430 | ported | `code/engine/object_defs/weapons/guns/k43_sniper.py` | world_builder cycle |
+| 431 | ported | `code/engine/object_defs/weapons/guns/kampfpistole.py` | world_builder cycle |
+| 432 | ported | `code/engine/object_defs/weapons/guns/kar98k.py` | world_builder cycle |
+| 433 | ported | `code/engine/object_defs/weapons/guns/kar98k_schiessbecher.py` | world_builder cycle |
+| 434 | ported | `code/engine/object_defs/weapons/guns/kar98k_sniper.py` | world_builder cycle |
+| 435 | ported | `code/engine/object_defs/weapons/guns/kar98k_zf41.py` | world_builder cycle |
+| 436 | ported | `code/engine/object_defs/weapons/guns/luger_p08.py` | world_builder cycle |
+| 437 | ported | `code/engine/object_defs/weapons/guns/mg15.py` | world_builder cycle |
+| 438 | ported | `code/engine/object_defs/weapons/guns/mg151_15.py` | world_builder cycle |
+| 439 | ported | `code/engine/object_defs/weapons/guns/mg151_20.py` | world_builder cycle |
+| 440 | ported | `code/engine/object_defs/weapons/guns/mg151_drilling.py` | world_builder cycle |
+| 441 | ported | `code/engine/object_defs/weapons/guns/mg26t.py` | world_builder cycle |
+| 442 | ported | `code/engine/object_defs/weapons/guns/mg34.py` | world_builder cycle |
+| 443 | ported | `code/engine/object_defs/weapons/guns/mg42.py` | world_builder cycle |
+| 444 | ported | `code/engine/object_defs/weapons/guns/mosin_nagant.py` | world_builder cycle |
+| 445 | ported | `code/engine/object_defs/weapons/guns/mosin_nagant_sniper.py` | world_builder cycle |
+| 446 | ported | `code/engine/object_defs/weapons/guns/mp3008.py` | world_builder cycle |
+| 447 | ported | `code/engine/object_defs/weapons/guns/mp35.py` | world_builder cycle |
+| 448 | ported | `code/engine/object_defs/weapons/guns/mp40.py` | world_builder cycle |
+| 449 | ported | `code/engine/object_defs/weapons/guns/nagant_m1895.py` | world_builder cycle |
+| 450 | ported | `code/engine/object_defs/weapons/guns/nahverteidigungswaffe.py` | world_builder cycle |
+| 451 | ported | `code/engine/object_defs/weapons/guns/ppk.py` | world_builder cycle |
+| 452 | ported | `code/engine/object_defs/weapons/guns/pps43.py` | world_builder cycle |
+| 453 | ported | `code/engine/object_defs/weapons/guns/ppsh41.py` | world_builder cycle |
+| 454 | ported | `code/engine/object_defs/weapons/guns/ptrs_41.py` | world_builder cycle |
+| 455 | ported | `code/engine/object_defs/weapons/guns/stg44.py` | world_builder cycle |
+| 456 | ported | `code/engine/object_defs/weapons/guns/stg44_zf4.py` | world_builder cycle |
+| 457 | ported | `code/engine/object_defs/weapons/guns/svt40.py` | world_builder cycle |
+| 458 | ported | `code/engine/object_defs/weapons/guns/svt40_sniper.py` | world_builder cycle |
+| 459 | ported | `code/engine/object_defs/weapons/guns/tt33.py` | world_builder cycle |
+| 460 | ported | `code/engine/object_defs/weapons/guns/vg1_5.py` | world_builder cycle |
+| 461 | ported | `code/engine/object_defs/weapons/guns/walther_p38.py` | world_builder cycle |
+| 462 | ported | `code/engine/object_defs/weapons/magazines/100mm_d_10_magazine.py` | world_builder cycle |
+| 463 | ported | `code/engine/object_defs/weapons/magazines/122mm_d_25t_magazine.py` | world_builder cycle |
+| 464 | ported | `code/engine/object_defs/weapons/magazines/1911_magazine.py` | world_builder cycle |
+| 465 | ported | `code/engine/object_defs/weapons/magazines/2cm_kwk38_l55_magazine.py` | world_builder cycle |
+| 466 | ported | `code/engine/object_defs/weapons/magazines/37mm_m1939_k61_magazine.py` | world_builder cycle |
+| 467 | ported | `code/engine/object_defs/weapons/magazines/45mm_19k_magazine.py` | world_builder cycle |
+| 468 | ported | `code/engine/object_defs/weapons/magazines/5cm_kwk39_l60_magazine.py` | world_builder cycle |
+| 469 | ported | `code/engine/object_defs/weapons/magazines/75mm_kwk37_l24_magazine.py` | world_builder cycle |
+| 470 | ported | `code/engine/object_defs/weapons/magazines/75mm_kwk40_l43_magazine.py` | world_builder cycle |
+| 471 | ported | `code/engine/object_defs/weapons/magazines/75mm_kwk40_l48_magazine.py` | world_builder cycle |
+| 472 | ported | `code/engine/object_defs/weapons/magazines/75mm_leig18_magazine.py` | world_builder cycle |
+| 473 | ported | `code/engine/object_defs/weapons/magazines/75mm_pak40_magazine.py` | world_builder cycle |
+| 474 | ported | `code/engine/object_defs/weapons/magazines/76mm_m1940_f34_magazine.py` | world_builder cycle |
+| 475 | ported | `code/engine/object_defs/weapons/magazines/7_5cm_pak39_L48_magazine.py` | world_builder cycle |
+| 476 | ported | `code/engine/object_defs/weapons/magazines/82mm_bm37_magazine.py` | world_builder cycle |
+| 477 | ported | `code/engine/object_defs/weapons/magazines/85mm_zis_s_53_magazine.py` | world_builder cycle |
+| 478 | ported | `code/engine/object_defs/weapons/magazines/8_8cm_kwk36_l56_magazine.py` | world_builder cycle |
+| 479 | ported | `code/engine/object_defs/weapons/magazines/8_8cm_pak43_l71_magazine.py` | world_builder cycle |
+| 480 | ported | `code/engine/object_defs/weapons/magazines/GrW34_magazine.py` | world_builder cycle |
+| 481 | ported | `code/engine/object_defs/weapons/magazines/c96_magazine.py` | world_builder cycle |
+| 482 | ported | `code/engine/object_defs/weapons/magazines/c96_red_9_magazine.py` | world_builder cycle |
+| 483 | ported | `code/engine/object_defs/weapons/magazines/dp28_magazine.py` | world_builder cycle |
+| 484 | ported | `code/engine/object_defs/weapons/magazines/dtm_magazine.py` | world_builder cycle |
+| 485 | ported | `code/engine/object_defs/weapons/magazines/fg42_type1_magazine.py` | world_builder cycle |
+| 486 | ported | `code/engine/object_defs/weapons/magazines/fg42_type2_magazine.py` | world_builder cycle |
+| 487 | ported | `code/engine/object_defs/weapons/magazines/g41w_magazine.py` | world_builder cycle |
+| 488 | ported | `code/engine/object_defs/weapons/magazines/k43_magazine.py` | world_builder cycle |
+| 489 | ported | `code/engine/object_defs/weapons/magazines/kampfpistole_magazine.py` | world_builder cycle |
+| 490 | ported | `code/engine/object_defs/weapons/magazines/kar98k_magazine.py` | world_builder cycle |
+| 491 | ported | `code/engine/object_defs/weapons/magazines/luger_p08_magazine.py` | world_builder cycle |
+| 492 | ported | `code/engine/object_defs/weapons/magazines/mg151_15_belt.py` | world_builder cycle |
+| 493 | ported | `code/engine/object_defs/weapons/magazines/mg151_20_belt.py` | world_builder cycle |
+| 494 | ported | `code/engine/object_defs/weapons/magazines/mg15_drum_magazine.py` | world_builder cycle |
+| 495 | ported | `code/engine/object_defs/weapons/magazines/mg26t_magazine.py` | world_builder cycle |
+| 496 | ported | `code/engine/object_defs/weapons/magazines/mg34_belt.py` | world_builder cycle |
+| 497 | ported | `code/engine/object_defs/weapons/magazines/mg34_drum_magazine.py` | world_builder cycle |
+| 498 | ported | `code/engine/object_defs/weapons/magazines/mosin_magazine.py` | world_builder cycle |
+| 499 | ported | `code/engine/object_defs/weapons/magazines/mp3008_magazine.py` | world_builder cycle |
+| 500 | ported | `code/engine/object_defs/weapons/magazines/mp35_magazine.py` | world_builder cycle |
+| 501 | ported | `code/engine/object_defs/weapons/magazines/mp40_magazine.py` | world_builder cycle |
+| 502 | ported | `code/engine/object_defs/weapons/magazines/nagant_m1895_magazine.py` | world_builder cycle |
+| 503 | ported | `code/engine/object_defs/weapons/magazines/p38_magazine.py` | world_builder cycle |
+| 504 | ported | `code/engine/object_defs/weapons/magazines/panzerfaust_100_magazine.py` | world_builder cycle |
+| 505 | ported | `code/engine/object_defs/weapons/magazines/panzerfaust_60_magazine.py` | world_builder cycle |
+| 506 | ported | `code/engine/object_defs/weapons/magazines/panzerschreck_magazine.py` | world_builder cycle |
+| 507 | ported | `code/engine/object_defs/weapons/magazines/ppk_magazine.py` | world_builder cycle |
+| 508 | ported | `code/engine/object_defs/weapons/magazines/pps43_magazine.py` | world_builder cycle |
+| 509 | ported | `code/engine/object_defs/weapons/magazines/ppsh41_box_magazine.py` | world_builder cycle |
+| 510 | ported | `code/engine/object_defs/weapons/magazines/ppsh41_drum_magazine.py` | world_builder cycle |
+| 511 | ported | `code/engine/object_defs/weapons/magazines/ptrs_41_magazine.py` | world_builder cycle |
+| 512 | ported | `code/engine/object_defs/weapons/magazines/schiessbecher_grenade.py` | world_builder cycle |
+| 513 | ported | `code/engine/object_defs/weapons/magazines/schiessbecher_grenade_heat.py` | world_builder cycle |
+| 514 | ported | `code/engine/object_defs/weapons/magazines/stg44_magazine.py` | world_builder cycle |
+| 515 | ported | `code/engine/object_defs/weapons/magazines/svt40_magazine.py` | world_builder cycle |
+| 516 | ported | `code/engine/object_defs/weapons/magazines/tt33_magazine.py` | world_builder cycle |
+| 517 | ported | `code/engine/object_defs/weapons/throwables/model24.py` | world_builder cycle |
+| 518 | ported | `code/engine/object_defs/weapons/throwables/molotov_cocktail.py` | world_builder cycle |
+| 519 | ported | `code/engine/object_defs/weapons/throwables/panzerfaust_100.py` | world_builder cycle |
+| 520 | ported | `code/engine/object_defs/weapons/throwables/panzerfaust_60.py` | world_builder cycle |
+| 521 | ported | `code/engine/object_defs/weapons/throwables/panzerschreck.py` | world_builder cycle |
+| 522 | ported | `code/engine/object_defs/weapons/throwables/rg_42_grenade.py` | world_builder cycle |
+| 523 | ported | `code/engine/object_defs/weapons/throwables/rpg43.py` | world_builder cycle |
 | 524 | not-started | `code/ai/ai_faction_strategic.py` |  |
 | 525 | not-started | `code/engine/game_menu.py` |  |
 | 526 | not-started | `code/engine/squad_builder.py` |  |
