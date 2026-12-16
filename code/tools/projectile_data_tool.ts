@@ -1529,7 +1529,7 @@ export class ProjectileReview {
 // ------------------------------------------------------------------------------
 export function print_usage(): void {
     console.log("Usage: node ts_build/code/tools/projectile_data_tool.js [data.sqlite]");
-    console.log("  http://127.0.0.1:8080/?tool=projectile_data_tool");
+    console.log("  http://127.0.0.1:8080/play.html?tool=projectile_data_tool");
     console.log("Opens a chart and table of projectile_data penetration columns.");
 }
 

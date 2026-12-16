@@ -130,7 +130,7 @@ npm install
 npm run build && npm run serve
 ```
 
-Then open http://127.0.0.1:8080/ . A quick battle from the page is `http://127.0.0.1:8080/?quick-battle=civilian&option=2`. Headless:
+Then open http://127.0.0.1:8080/ . That page links to the game, each quick battle, and the dev tools. The game itself is http://127.0.0.1:8080/play.html . A quick battle is `http://127.0.0.1:8080/play.html?quick-battle=civilian&option=2`. Headless:
 
 ```bash
 node ts_build/code/twe.js --ai-test civilian 3
@@ -138,7 +138,7 @@ node ts_build/code/twe.js --screen-size 1280x720
 ```
 
 ### Resolution / Window Size
-Pass `--screen-size 1280x720`, or `?screen-size=1280x720` on the page. The default is `auto`, which sizes the window for a desktop. Note that I mostly test in a windowed mode.  
+Pass `--screen-size 1280x720`, or `?screen-size=1280x720` on the game page (`/play.html`). The launcher can add the same flag to its game links. The default is `auto`, which sizes the window for a desktop. Note that I mostly test in a windowed mode.  
 
 ### Controls
 

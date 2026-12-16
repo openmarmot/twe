@@ -3,11 +3,14 @@
  *
  *   npm run build && npm run serve
  *
- * Serves the repo so index.html, ts_build (native ES modules), code/images,
+ * Serves the repo so the launcher (web/index.html at /), the game
+ * (web/play.html at /play.html), ts_build (native ES modules), code/images,
  * and code/engine/object_defs PNGs share one origin. GET /__assets.json is
  * the PNG list the renderer preloads. GET /__files.json is every file under
- * code/ (the dev tools walk that tree). POST /__sql runs a read-only
- * statement against code/data/data.sqlite. Directory listings are not exposed.
+ * code/ (the dev tools walk that tree). GET /__objects.json is the
+ * register_object() names under code/engine/object_defs (what the registry
+ * holds once world_builder loads). POST /__sql runs a read-only statement
+ * against code/data/data.sqlite. Directory listings are not exposed.
  * The listen address stays 127.0.0.1.
  */
 
@@ -151,6 +154,57 @@ function file_index() {
     return out;
 }
 
+function collect_object_names(dir, out) {
+    let entries = [];
+    try {
+        entries = fs.readdirSync(dir);
+    } catch (_err) {
+        return;
+    }
+    const dirs = [];
+    const files = [];
+    for (const name of entries) {
+        if (name === "__pycache__" || BLOCKED.has(name)) {
+            continue;
+        }
+        const full = path.join(dir, name);
+        let stat = null;
+        try {
+            stat = fs.statSync(full);
+        } catch (_err) {
+            continue;
+        }
+        if (stat.isDirectory()) {
+            dirs.push(name);
+        } else if (name.endsWith(".ts")) {
+            files.push(name);
+        }
+    }
+    for (const name of files) {
+        let text = "";
+        try {
+            text = fs.readFileSync(path.join(dir, name), "utf8");
+        } catch (_err) {
+            continue;
+        }
+        const re = /register_object\(\s*["']([^"']+)["']\s*\)/g;
+        let match = re.exec(text);
+        while (match) {
+            out.add(match[1]);
+            match = re.exec(text);
+        }
+    }
+    for (const name of dirs) {
+        collect_object_names(path.join(dir, name), out);
+    }
+}
+
+function object_index() {
+    const names = new Set();
+    collect_object_names(path.join(root, "code", "engine", "object_defs"), names);
+    return Array.from(names).sort();
+}
+
 let game_db = null;
 
 function open_game_db() {
@@ -255,6 +309,10 @@ const server = http.createServer((req, res) => {
         send(res, 200, JSON.stringify(file_index()), "application/json; charset=utf-8");
         return;
     }
+    if (url_path === "/__objects.json") {
+        send(res, 200, JSON.stringify(object_index()), "application/json; charset=utf-8");
+        return;
+    }
     if (url_path === "/__sql") {
         if (req.method !== "POST") {
             send(res, 405, "POST only", "text/plain; charset=utf-8");
@@ -290,8 +348,10 @@ const server = http.createServer((req, res) => {
         return;
     }
     let rel = url_path;
-    if (rel === "/") {
+    if (rel === "/" || rel === "/index.html") {
         rel = "/web/index.html";
+    } else if (rel === "/play.html") {
+        rel = "/web/play.html";
     }
     const full = safe_path(rel);
     if (!full) {
@@ -314,6 +374,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, host, () => {
-    console.log("TWE browser  http://" + host + ":" + port + "/");
+    console.log("TWE launcher http://" + host + ":" + port + "/");
+    console.log("game         http://" + host + ":" + port + "/play.html");
     console.log("source root  " + root);
 });

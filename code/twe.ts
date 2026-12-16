@@ -23,9 +23,10 @@
  * body once per requestAnimationFrame (setTimeout when there is no rAF).
  * clock.tick(0) on the default vsync path reads the gap that wait already
  * produced. Node: `node ts_build/code/twe.js --screen-size 1280x720`.
- * Browser query (same flags): ?screen-size=1280x720
+ * Browser query (same flags, on /play.html): ?screen-size=1280x720
  *   ?quick-battle=civilian&option=2
  *   ?ai-test=civilian&seconds=3
+ * The launcher is http://127.0.0.1:8080/ . The game is /play.html.
  */
 
 //import built in modules

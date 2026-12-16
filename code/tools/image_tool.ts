@@ -1938,7 +1938,7 @@ export function resolve_object_type(arg: string): string | null {
 export function print_usage(): void {
     console.log("Usage: node ts_build/code/tools/image_tool.js <object_def.ts | object_type>");
     console.log("  node ts_build/code/tools/image_tool.js german_stug_iii_ausf_g");
-    console.log("  http://127.0.0.1:8080/?tool=image_tool&object=german_stug_iii_ausf_g");
+    console.log("  http://127.0.0.1:8080/play.html?tool=image_tool&object=german_stug_iii_ausf_g");
 }
 
 export function main(argv?: string[]): void {
