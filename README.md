@@ -130,6 +130,8 @@ npm install
 npm run build && npm run serve
 ```
 
+`./start.sh` installs dependencies when `node_modules` is missing, then starts the server.
+
 Then open http://127.0.0.1:8080/ . That page links to the game, each quick battle, and the dev tools. The game itself is http://127.0.0.1:8080/play.html . A quick battle is `http://127.0.0.1:8080/play.html?quick-battle=civilian&option=2`. Headless:
 
 ```bash
