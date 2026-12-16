@@ -9,7 +9,6 @@ notes :
 
 #import custom packages
 
-#global variables
 
 class AIMedical():
     def __init__(self, owner):

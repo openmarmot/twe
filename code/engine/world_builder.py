@@ -23,12 +23,9 @@ Object definitions:
 """
 
 # import built in modules
-import math
 import random
 import copy
-import os
 import sqlite3
-import pkgutil
 import importlib
 
 # import custom packages
@@ -437,8 +434,6 @@ def add_standard_loadout(wo, world, loadout):
 def convert_map_objects_to_world_objects(world, map_objects):
     """handles converting map_objects to world_objects and spawns them"""
 
-    # note - unsure whether it is best to spawn the objects at this time or not.
-    # for now i'm going to spawn them here
 
     for map_object in map_objects:
         # world_area_ is a special case object
@@ -473,7 +468,6 @@ def convert_map_objects_to_world_objects(world, map_objects):
                 # add in the saved inventory
                 # remember that map_object.inventory is a array of world_builder_identity names
                 if len(map_object.inventory) > 0:
-                    # print('inventory',map_object.inventory)
                     # need to prevent duplicates. this could be better
                     for a in map_object.inventory:
                         already_exists = False
@@ -843,18 +837,28 @@ def expand_squad_counts(order, counts):
 
 
 # ------------------------------------------------------------------------------
-def custom_scenario_budgets(points):
-    """German budget and the soviet budget with the quick battle advantage"""
+def custom_scenario_budget_range(points, year):
+    """German budget and the low and high soviet budgets. No roll."""
 
-    # load_quick_battle_map_objects gives the soviets half again as many
-    # points. custom scenario uses that same split.
     try:
         german_budget = int(points)
     except (TypeError, ValueError):
         german_budget = 0
     if german_budget < 0:
         german_budget = 0
-    soviet_budget = int(german_budget * 1.5)
+    low, high = engine.battlegroup_generator.soviet_advantage_percent_range(year)
+    soviet_low = int(german_budget * (100 + low) / 100)
+    soviet_high = int(german_budget * (100 + high) / 100)
+    return german_budget, soviet_low, soviet_high
+
+
+def custom_scenario_budgets(points, year=1944):
+    """German budget and a soviet budget rolled like a quick battle"""
+
+    german_budget, _, _ = custom_scenario_budget_range(points, year)
+    soviet_budget = engine.battlegroup_generator.roll_soviet_budget(
+        german_budget, year
+    )
     return german_budget, soviet_budget
 
 
@@ -901,7 +905,7 @@ def generate_custom_scenario_forces(points, year):
         year = int(year)
     except (TypeError, ValueError):
         year = 1944
-    german_budget, soviet_budget = custom_scenario_budgets(points)
+    german_budget, soviet_budget = custom_scenario_budgets(points, year)
     german = engine.battlegroup_generator.create_random_battlegroup(
         "german", german_budget, squad_data, year
     )
@@ -1005,44 +1009,12 @@ def roll_quick_battle_forces(battle_option):
     squads = []
     reinforcement_squads = []
     points = 0
-    soviet_advantage = 0
-    soviet_advantage_multiplier = 0.5
     if battle_option == "1":
         points = 2500
-        soviet_advantage = points * soviet_advantage_multiplier
-        print(f"soviet advantage: {soviet_advantage}")
-        squads += engine.battlegroup_generator.create_random_battlegroup(
-            "german", points, squad_data, year
-        )
-        squads += engine.battlegroup_generator.create_random_battlegroup(
-            "soviet", points + soviet_advantage, squad_data, year
-        )
-
     elif battle_option == "2":
         points = 5000
-        soviet_advantage = points * soviet_advantage_multiplier
-        print(f"soviet advantage: {soviet_advantage}")
-        squads += engine.battlegroup_generator.create_random_battlegroup(
-            "german", points, squad_data, year
-        )
-        squads += engine.battlegroup_generator.create_random_battlegroup(
-            "soviet", points + soviet_advantage, squad_data, year
-        )
-        # squads.append('German Panzerjager Tiger P camo1')
-        # squads.append('Soviet SU-85')
-        # squads.append('Soviet SU-85')
-        # squads.append('Soviet SU-85')
-
     elif battle_option == "3":
         points = 10000
-        soviet_advantage = points * soviet_advantage_multiplier
-        print(f"soviet advantage: {soviet_advantage}")
-        squads += engine.battlegroup_generator.create_random_battlegroup(
-            "german", points, squad_data, year
-        )
-        squads += engine.battlegroup_generator.create_random_battlegroup(
-            "soviet", points + soviet_advantage, squad_data, year
-        )
 
     # testing
     elif battle_option == "4":
@@ -1056,10 +1028,6 @@ def roll_quick_battle_forces(battle_option):
             squads.append("German Sd.kfz.251/2")
             squads.append("German 1944 Rifle")
 
-        # squads.append('Soviet T34-76 Model 1943')
-
-        # squads.append('German Sd.kfz.251/9')
-
     # bench mark
     elif battle_option == "5":
         for _ in range(100):
@@ -1069,8 +1037,20 @@ def roll_quick_battle_forces(battle_option):
     # reinforcements are a sample of the full selection, not a second
     # purchase. a small extra point roll could only afford rifle squads.
     if points > 0:
+        soviet_budget = engine.battlegroup_generator.roll_soviet_budget(
+            points, year
+        )
+        print(
+            f"soviet advantage: {soviet_budget - points} "
+            f"(year {year}, german {points})"
+        )
+        squads += engine.battlegroup_generator.create_random_battlegroup(
+            "german", points, squad_data, year
+        )
+        squads += engine.battlegroup_generator.create_random_battlegroup(
+            "soviet", soviet_budget, squad_data, year
+        )
         squads, reinforcement_squads = split_reinforcements_by_faction(squads)
-        soviet_budget = int(points + soviet_advantage)
     else:
         soviet_budget = 0
 
@@ -1217,7 +1197,6 @@ quick_battle_summary_type_order = (
     "fire_support_vehicle",
     "towed_antiair",
     "recon",
-    "afv",
     "utility",
     "air",
     "artillery",
@@ -1391,9 +1370,7 @@ def load_sqlite_squad_data():
 
     cursor.execute("SELECT * FROM squad_data")
 
-    # Fetch all column names
     column_names = [description[0] for description in cursor.description]
-    # Fetch all rows from the table
     rows = cursor.fetchall()
 
     # Convert rows to dictionary, excluding the 'id' field
@@ -1406,7 +1383,6 @@ def load_sqlite_squad_data():
         key = row_dict.pop("name")
         squad_data[key] = row_dict
 
-    # Close the database connection
     conn.close()
 
 
@@ -1467,44 +1443,6 @@ def load_world(world, map_objects, defending_faction):
 
 
 # ------------------------------------------------------------------------------
-def spawn_aligned_pile(
-    world, point_a, point_b, spawn_string, separation_distance, count, second_layer=True
-):
-    """spawn an aligned pile like a wood pile"""
-    # point_a - initial spawn point
-    # point_b - direction in which the pile grows to
-    # spawn_string - name of the object to spawn
-    # separation_distance - distance betwween objects
-
-    rotation = engine.math_2d.get_rotation(point_a, point_b)
-    heading = engine.math_2d.get_heading_from_rotation(rotation)
-
-    # bottom layer
-    current_coords = point_a
-    for x in range(count):
-        current_coords = engine.math_2d.moveAlongVector(
-            separation_distance, current_coords, heading, 1
-        )
-
-        x = spawn_object(world, current_coords, spawn_string, True)
-        x.rotation_angle = rotation
-        x.heading = copy.copy(heading)
-
-    if second_layer:
-        current_coords = engine.math_2d.moveAlongVector(
-            separation_distance / 3, point_a, heading, 1
-        )
-        for x in range(int(count / 2)):
-            current_coords = engine.math_2d.moveAlongVector(
-                separation_distance, current_coords, heading, 1
-            )
-
-            x = spawn_object(world, current_coords, spawn_string, True)
-            x.rotation_angle = rotation
-            x.heading = copy.copy(heading)
-
-
-# ------------------------------------------------------------------------------
 def spawn_container_body(name, world_object, image_index):
     """spawns a custom container for a body"""
     # name
@@ -1527,39 +1465,6 @@ def spawn_container_body(name, world_object, image_index):
     # containers normally update to handle leaks - this is no update for performance considerations
     z.no_update = True
     z.wo_start()
-
-
-# ------------------------------------------------------------------------------
-def spawn_drop_canister(world, world_coords, CRATE_TYPE):
-    """generates different crate types with contents"""
-
-    z = spawn_object(world, world_coords, "german_drop_canister", True)
-
-    if CRATE_TYPE == "mixed_supply":
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_german_guns, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_german_guns, False)
-        )
-        z.ai.inventory.append(
-            spawn_object(world, world_coords, "panzerfaust_60", False)
-        )
-        z.ai.inventory.append(
-            spawn_object(world, world_coords, "panzerfaust_100", False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_consumables_common, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_consumables_common, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_medical, False)
-        )
-        z.ai.inventory.append(
-            get_random_from_list(world, world_coords, list_medical, False)
-        )
 
 
 # ------------------------------------------------------------------------------

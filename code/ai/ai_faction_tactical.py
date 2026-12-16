@@ -662,7 +662,6 @@ class AIFactionTactical:
         if self.time_since_update > self.think_rate:
             self.time_since_update = 0
             # randomize think_rate a bit
-            # self.think_rate=random.randint(60,90)
 
             self.update_human_lists()
 

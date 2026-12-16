@@ -79,7 +79,6 @@ class AIAnimatedSprite():
 
             else:
                 if self.alive_time<self.rotate_time_max:
-                    #rotate
                     self.owner.rotation_angle+=self.rotation_speed*time_passed
 
                     # normalize angles

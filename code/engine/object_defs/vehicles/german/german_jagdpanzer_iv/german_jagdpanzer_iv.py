@@ -80,7 +80,7 @@ def create(world, world_coords):
     # same HL 120 and chassis family as the Panzer IV. shared road and off-road figures.
     z.ai.max_speed = 367.04
     z.ai.max_offroad_speed = 177.6
-    # z.ai.rotation_speed=30. # !! note rotation speeds <40 seem to cause ai to lose control
+    # rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0
     z.collision_radius = 100
     # hull about 6 m long and 3.2 m wide. radius 42 is the width.

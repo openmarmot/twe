@@ -15,7 +15,6 @@ import engine.penetration_calculator
 import random
 
 
-#global variables
 
 class AIRotor():
     def __init__(self, owner):
@@ -90,7 +89,6 @@ class AIRotor():
             # controls should return to neutral over time 
             time_passed=self.owner.world.time_passed_seconds
 
-            #return wheel to neutral
             self.rotation_change=engine.math_2d.regress_to_zero(self.rotation_change,time_passed)
 
     #---------------------------------------------------------------------------
@@ -99,7 +97,6 @@ class AIRotor():
         
         self.update_physics()
 
-        #self.neutral_controls()
 
     #---------------------------------------------------------------------------
     def update_physics(self):

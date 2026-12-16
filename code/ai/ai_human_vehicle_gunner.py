@@ -16,7 +16,6 @@ import engine.penetration_calculator
 from engine.vehicle_order import VehicleOrder
 from engine.tactical_order import TacticalOrder
 
-# import engine.global_exchange_rates
 
 
 class AIHumanVehicleGunner:
@@ -105,7 +104,6 @@ class AIHumanVehicleGunner:
         ):
             if turret.ai.handle_fire():
                 fire_mission.rounds_fired += 1
-                # engine.log.add_data('note',f'{turret.name} fired a indirect fire round',True)
 
         # thats pretty much it. think can stop the engagement when we've fired enough as indirect fire weapons are fairly slow firing
 
@@ -245,81 +243,6 @@ class AIHumanVehicleGunner:
         # --- Store result ---
         self.owner.ai.memory["task_vehicle_crew"]["calculated_turret_angle"] = (
             final_angle
-        )
-
-    # ---------------------------------------------------------------------------
-    def calculate_turret_aim_old(self, turret, target, weapon):
-        """calculates the correct turret angle to hit a target"""
-
-        # this is where we should be applying the majority of the aim adjustments
-
-        # target : world_object
-        # turret : world_object with ai_turret
-
-        aim_coords = target.world_coords
-        # guess how long it will take for the bullet to arrive
-        distance = engine.math_2d.get_distance(turret.world_coords, target.world_coords)
-
-        # - determine adjustment -
-        adjust_max = 0
-        adjust_max += weapon.ai.mechanical_accuracy
-
-        if self.owner.ai.blood_pressure < 100:
-            adjust_max += 1
-        if self.owner.ai.blood_pressure < 50:
-            adjust_max += 20
-
-        if distance > 1000:
-            adjust_max += 1
-        if distance > 2000:
-            adjust_max += 2
-        if distance > 3000:
-            adjust_max += 5
-        if distance > 3500:
-            adjust_max += 5
-
-        if adjust_max < 0:
-            adjust_max = 0
-
-        # final results
-        aim_coords = [
-            aim_coords[0] + random.uniform(-adjust_max, adjust_max),
-            aim_coords[1] + random.uniform(-adjust_max, adjust_max),
-        ]
-
-        # we want the projectile to collide so aim point will be a bit past it
-        weapon.ai.calculated_range = distance + random.randint(0, 500)
-        time_passed = distance / weapon.ai.muzzle_velocity
-        if target.is_vehicle:
-            if target.ai.current_speed > 0:
-                aim_coords = engine.math_2d.moveAlongVector(
-                    target.ai.current_speed, aim_coords, target.heading, time_passed
-                )
-
-        if target.is_human:
-            if target.ai.in_vehicle():
-                vehicle = target.ai.memory["task_vehicle_crew"]["vehicle_role"].vehicle
-                if vehicle.ai.current_speed > 0:
-                    aim_coords = engine.math_2d.moveAlongVector(
-                        vehicle.ai.current_speed,
-                        aim_coords,
-                        vehicle.heading,
-                        time_passed,
-                    )
-            else:
-                if target.ai.memory["current_task"] == "task_move_to_location":
-                    destination = target.ai.memory["task_move_to_location"][
-                        "destination"
-                    ]
-                    aim_coords = engine.math_2d.moveTowardsTarget(
-                        target.ai.get_calculated_speed(),
-                        aim_coords,
-                        destination,
-                        time_passed,
-                    )
-
-        self.owner.ai.memory["task_vehicle_crew"]["calculated_turret_angle"] = (
-            engine.math_2d.get_rotation(turret.world_coords, aim_coords)
         )
 
     # ---------------------------------------------------------------------------
@@ -594,7 +517,6 @@ class AIHumanVehicleGunner:
         if turret.ai.coaxial_weapon:
             if turret.ai.coaxial_weapon.ai.damaged:
                 # don't want this because it soft locks the gunner
-                # weapons_damaged=True
                 # do this instead which will prevent engaging with the coax, but will still allow primary weapon engagement
                 out_of_ammo_coax = True
             if turret.ai.coaxial_weapon.ai.action_jammed:
@@ -612,7 +534,6 @@ class AIHumanVehicleGunner:
             return
 
         if turret_jammed:
-            # # if this was the primary turret the vehicle will be marked disabled.
             self.owner.ai.memory["task_vehicle_crew"]["current_action"] = (
                 VehicleCrewAction.TURRET_JAMMED
             )
@@ -621,7 +542,6 @@ class AIHumanVehicleGunner:
 
         # need to figure out what we do if anything for a damaged coax
         if weapons_damaged:
-            # if this was the primary weapon in a primary turret the vehicle will be marked disabled (if not a transport)
             self.owner.ai.memory["task_vehicle_crew"]["current_action"] = (
                 VehicleCrewAction.WEAPONS_DAMAGED
             )
@@ -1050,7 +970,6 @@ class AIHumanVehicleGunner:
                 )
                 return
 
-        # if we got this far then we are set to fire i guess
         self.calculate_turret_aim_indirect(
             turret, fire_mission.world_coords, turret.ai.primary_weapon
         )

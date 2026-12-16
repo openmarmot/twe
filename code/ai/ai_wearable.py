@@ -9,9 +9,7 @@ notes : a wearable is a piece of clothing armor, etc. something you can wear
 
 #import custom packages
 
-# this is for objects that don't need AI
 
-#global variables
 
 class AIWearable():
     def __init__(self, owner):

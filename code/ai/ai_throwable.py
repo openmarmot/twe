@@ -15,7 +15,6 @@ import engine.world_builder
 
 
 
-#global variables
 
 class AIThrowable():
     def __init__(self, owner):
@@ -79,7 +78,7 @@ class AIThrowable():
         self.heat_projectile_type=None # matches up with the projectile_data dict in penetration_calculator.py
 
         # the object (human) that actually equipped this weapon
-        # set by ai_man.event_inventory
+        # set by ai_human.event_inventory
         self.equipper=None
 
         self.redirected=False

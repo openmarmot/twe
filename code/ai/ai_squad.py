@@ -15,7 +15,6 @@ import copy
 import engine.math_2d
 import engine.log
 
-#global variables
 
 class AISquad():
     def __init__(self,world):
@@ -69,6 +68,27 @@ class AISquad():
         return None
 
     #---------------------------------------------------------------------------
+    def command_order_text(self):
+        '''the field commander's current order, or None.
+
+        only orders he wrote carry order_text. a squad leader's own
+        decision leaves it empty, so the menu does not invent a destination.
+        '''
+        leader = self.squad_leader
+        if leader is None or leader.is_human is False:
+            return None
+        task_mem = leader.ai.memory.get('task_squad_leader')
+        if task_mem is None:
+            return None
+        orders = task_mem.get('orders')
+        if orders is None or len(orders) == 0:
+            return None
+        text = orders[0].order_text
+        if text is None or text == '':
+            return None
+        return text
+
+    #---------------------------------------------------------------------------
     def add_to_squad(self, WORLD_OBJECT):
         ''' add a world_object to the squad. DOES NOT SPAWN AT THE MOMENT'''
         if WORLD_OBJECT.is_human:
@@ -86,10 +106,3 @@ class AISquad():
         else:
             engine.log.add_data('error',f'AISquad.add_to_squad() unknown object type {WORLD_OBJECT.name}',True)
 
-
-    #---------------------------------------------------------------------------
-    def reset_squad_variable(self):
-        # this is called by world builder after it adds the members
-        for b in self.members:
-            if b.is_human:
-                b.ai.squad=self

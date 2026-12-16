@@ -10,7 +10,6 @@ notes : this records all the data for a hit on a vehicle or other object
 #import custom packages
 import engine.math_2d
 
-#global variables
 
 class HitData():
     '''Hit Data'''

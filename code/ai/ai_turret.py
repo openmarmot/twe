@@ -204,19 +204,16 @@ class AITurret:
         # EVENT - text describing event
         # event_data - most likely a world_object but could be anything
 
-        # not sure what to do here yet. will have to think of some standard events
         if event == "add_inventory":
             engine.log.add_data(
                 "Error", "ai_turret handle_event add_inventory not implemented", True
             )
-            # self.event_add_inventory(event_data)
         elif event == "collision":
             self.event_collision(event_data)
         elif event == "remove_inventory":
             engine.log.add_data(
                 "Error", "ai_turret handle_event remove_inventory not implemented", True
             )
-            # self.event_remove_inventory(event_data)
         else:
             print("Error: " + self.owner.name + " cannot handle event " + event)
 
@@ -441,7 +438,6 @@ class AITurret:
             # controls should return to neutral over time
             time_passed = self.owner.world.time_passed_seconds
 
-            # return wheel to neutral
             self.rotation_change = engine.math_2d.regress_to_zero(
                 self.rotation_change, time_passed
             )

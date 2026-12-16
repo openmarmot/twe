@@ -227,18 +227,6 @@ def generate_map_area_rail_yard(world_coords,name):
     return map_objects
 
 #------------------------------------------------------------------------------
-def generate_map_area_simple(world_coords,count,diameter,world_builder_identity,name,rotation):
-    '''generates a simple one object type world area '''
-    # count: int
-    # diameter : int - rough size of the object
-    coords=engine.math_2d.get_grid_coords(world_coords,diameter,count)
-    map_objects=[]
-    for _ in range(count):
-        map_objects.append(MapObject(world_builder_identity,name,coords.pop(),rotation,[]))
-    
-    return map_objects
-
-#------------------------------------------------------------------------------
 def generate_map_area_town(world_coords,name):
     count_warehouse=random.randint(2,5)
     count_building=random.randint(2,14)

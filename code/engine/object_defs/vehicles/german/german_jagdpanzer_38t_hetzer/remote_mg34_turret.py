@@ -29,7 +29,6 @@ def create(world, world_coords):
     z.ai.turret_armor["front"] = [15, 60, 0]
     z.ai.turret_armor["rear"] = [0, 0, 0]
     # this weapon is shared, so set this when you add the turret
-    # z.ai.position_offset=[-65,13] # Best to set this when you spawn per vehicle
     z.ai.rotation_range = [-360, 360]
     z.ai.rotation_speed = 10  # periscope crank
     z.ai.primary_weapon = engine.world_builder.spawn_object(world, world_coords, "mg34", False)

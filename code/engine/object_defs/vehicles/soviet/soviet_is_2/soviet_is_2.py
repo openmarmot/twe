@@ -69,7 +69,7 @@ def create(world, world_coords):
     # 37 km/h on the road, 19 km/h cross-country. 1 mph = 11.84 game units/s.
     z.ai.max_speed = 272.32
     z.ai.max_offroad_speed = 139.8
-    # z.ai.rotation_speed=30. # !! note rotation speeds <40 seem to cause ai to lose control
+    # rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0
     z.collision_radius = 110
     # hull about 6.8 m. radius 41 is the 3.09 m width.

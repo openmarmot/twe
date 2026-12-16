@@ -18,7 +18,6 @@ from engine.object_registry import register_object
 @register_object("soviet_dodge_g505_wc")
 def create(world, world_coords):
     # note! at the moment this is meant to represent a 6x6 american truck
-    #
     # ref : https://truck-encyclopedia.com/ww2/us/Dodge-WC-3-4-tons-series.php
     # ref : https://truck-encyclopedia.com/ww2/us/dodge-WC-62-63-6x6.php
     z = WorldObject(world, ["dodge_g505_wc"], AIVehicle)
@@ -38,7 +37,7 @@ def create(world, world_coords):
 
     z.ai.max_speed = 651.2
     z.ai.max_offroad_speed = 177.6
-    # z.ai.rotation_speed=30. # !! note rotation speeds <40 seem to cause ai to lose control
+    # rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0
     z.collision_radius = 100
     z.bounding_circles.append([[-32.0, 0.0], 25])

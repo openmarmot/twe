@@ -16,7 +16,6 @@ import engine.world_builder
 import engine.log
 from engine.map_object import MapObject
 
-#global variables
 
 class AIFactionStrategic():
     def __init__(self,strategic_map,faction):

@@ -14,7 +14,6 @@ import engine.math_2d
 import engine.log
 from engine.vehicle_order import VehicleOrder
 
-# import engine.global_exchange_rates
 
 
 class AIHumanVehicleDriver:
@@ -232,7 +231,6 @@ class AIHumanVehicleDriver:
 
                 # out of fuel.
                 # disable the vehicle for now. in the future we will want to try and get fuel and refuel
-                # engine.log.add_data('warn',f'ai_human_vehicle.think_drive_to_destination out of fuel. driver {self.owner.name} vehicle {vehicle.name} marking vehicle disabled',True)
                 vehicle.ai.vehicle_disabled = True
 
     # ---------------------------------------------------------------------------

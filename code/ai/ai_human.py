@@ -27,7 +27,6 @@ from ai.ai_human_radio_operator import AIHumanRadioOperator
 from ai.ai_human_squad_leader import AIHumanSquadLeader
 from ai.ai_human_command import AIHumanCommand
 from ai.ai_human_trader import AIHumanTrader
-# import engine.global_exchange_rates
 
 # global variables
 
@@ -116,7 +115,6 @@ class AIHuman:
         self.primary_weapon = None
         self.throwable = None
         self.antitank = None
-        # self.melee=None
         # objects that are large_human_pickup. only one at a time
         self.large_pickup = None
 
@@ -171,14 +169,14 @@ class AIHuman:
         # the ai group that this human is a part of
         self.squad = None
 
-        # # target lists. these are refreshed by evaluate_targets
+        # target lists. these are refreshed by evaluate_targets
         self.human_targets = []
         self.vehicle_targets = []
 
         self.last_target_eval_time = 0
         self.target_eval_rate = random.uniform(0.1, 0.9)
 
-        # # used to prevent repeats
+        # used to prevent repeats
         self.last_speak = ""
 
     # ---------------------------------------------------------------------------
@@ -388,7 +386,6 @@ class AIHuman:
         if distance > 1000 and not weapon.ai.bipod:
             target_coords = [target_coords[0] + adjust0, target_coords[1] + adjust1]
 
-        # for now i'm thinking no other conditions at this range
         if distance > 2000:
             target_coords = [target_coords[0] + adjust0, target_coords[1] + adjust1]
 
@@ -512,8 +509,6 @@ class AIHuman:
     def check_ammo(self, gun, object_with_inventory):
         """check ammo and magazines for a gun. return ammo_gun,ammo_inventory,magazine_count"""
         # gun - a world object with ai_gun
-        # check_inventory - bool. if true also check inventory
-        # return [ammo in gun, ammo in inventory]
         ammo_gun = 0
         if getattr(gun.ai, "multi_barrel", False):
             ammo_gun = gun.ai.rounds_loaded()
@@ -1038,8 +1033,11 @@ class AIHuman:
                 # vehicle gunners have a lot of logic to pick new targets now
                 pass
             else:
-                # don't want to over ride exiting a vehicle
-                if self.memory["current_task"] != "task_exit_vehicle":
+                # don't override exiting a vehicle or an ordered foot retreat
+                if (
+                    self.memory["current_task"] != "task_exit_vehicle"
+                    and self.is_retreating_on_foot() is False
+                ):
                     if self.primary_weapon is not None:
                         if self.check_ammo_bool(self.primary_weapon, self.owner):
                             self.switch_task_engage_enemy(closest_object)
@@ -1284,7 +1282,6 @@ class AIHuman:
                 self.throwable = None
                 # equipper is used to figure out who threw the grenade
                 # need a better way to handle this in the future
-                # EVENT_DATA.ai.equipper=None
                 self.update_equipment_slots()
             elif self.antitank == event_data:
                 self.antitank = None
@@ -1634,7 +1631,6 @@ class AIHuman:
             )
             return
 
-        # not sure what to do here yet. will have to think of some standard events
         if event == "add_inventory":
             self.event_add_inventory(event_data)
         elif event == "collision":
@@ -1652,7 +1648,6 @@ class AIHuman:
             else:
                 pass
                 # this actually happens pretty frequently
-                # engine.log.add_data('warn','ai_human.handle_event vehicle_hit but user is not in vehicle',True)
 
         else:
             engine.log.add_data(
@@ -1830,7 +1825,6 @@ class AIHuman:
             self.add_journal_entry(f"Picked up: {world_object.name}")
 
             self.event_add_inventory(world_object)
-            # remove from world
             self.owner.world.remove_queue.append(world_object)
 
     # ---------------------------------------------------------------------------
@@ -1849,7 +1843,6 @@ class AIHuman:
                         role.role_occupied = False
 
                         if role.is_driver:
-                            # this may not do anything. i think it regresses to zero
                             # turn on the brakes to prevent roll away
                             vehicle.ai.brake_power = 1
 
@@ -2158,7 +2151,36 @@ class AIHuman:
         self.memory["current_task"] = task_name
 
     # ---------------------------------------------------------------------------
-    def switch_task_move_to_location(self, destination, moving_object):
+    def is_retreating_on_foot(self):
+        """true while walking on an ordered fallback"""
+        if self.memory.get("current_task") != "task_move_to_location":
+            return False
+        task_mem = self.memory.get("task_move_to_location")
+        if task_mem is None:
+            return False
+        return bool(task_mem.get("is_retreat", False))
+
+    # ---------------------------------------------------------------------------
+    def squad_retreat_order(self):
+        """the squad leader's active retreat TacticalOrder, or None"""
+        if self.squad is None:
+            return None
+        leader = self.squad.squad_leader
+        if leader is None or leader.is_human is False:
+            return None
+        task_mem = leader.ai.memory.get("task_squad_leader")
+        if task_mem is None:
+            return None
+        orders = task_mem.get("orders")
+        if not orders:
+            return None
+        order = orders[0]
+        if order.is_retreat:
+            return order
+        return None
+
+    # ---------------------------------------------------------------------------
+    def switch_task_move_to_location(self, destination, moving_object, is_retreat=False):
         """switch task"""
         # moving_object : optional game_object. set when we are moving to something that may move position
         # destination : this is a world_coords
@@ -2168,7 +2190,11 @@ class AIHuman:
             "moving_object": moving_object,
             "last_think_time": 0,
             "think_interval": 0.5,
+            "is_retreat": is_retreat,
         }
+
+        if is_retreat and self.prone:
+            self.prone_state_change()
 
         self.memory[task_name] = task_details
         self.memory["current_task"] = task_name
@@ -2290,6 +2316,8 @@ class AIHuman:
             "task_mechanic",
         ):
             return
+        if current == "task_move_to_location":
+            self.memory.pop("task_move_to_location", None)
         self.memory["current_task"] = task_name
 
     # ---------------------------------------------------------------------------
@@ -2395,7 +2423,6 @@ class AIHuman:
                 role.role_occupied = False
 
                 if role.role_name == "driver":
-                    # this may not do anything. i think it regresses to zero
                     # turn on the brakes to prevent roll away
                     vehicle.ai.brake_power = 1
 
@@ -2581,8 +2608,6 @@ class AIHuman:
                     )
 
             else:
-                # if self.memory['current_task'] not in ['None','task_sit_down','']:
-                #    engine.log.add_data('debug',f"ai_human.update() task {self.memory['current_task']} not in memory",True)
                 self.switch_task_think()
 
             # identify and categorize targets. should not be run for the player as it can result in new current_task
@@ -2811,7 +2836,6 @@ class AIHuman:
                 "body: " + self.owner.name, self.owner, 2
             )
 
-            # remove from world
             self.owner.world.remove_queue.append(self.owner)
 
             if self.owner.is_player:
@@ -2821,8 +2845,6 @@ class AIHuman:
                 # fake input to get the text added
                 self.owner.world.world_menu.handle_input("none")
 
-            # print death message
-            # print(dm)
 
     # ---------------------------------------------------------------------------
     def update_large_pickup_position(self):
@@ -3187,7 +3209,6 @@ class AIHuman:
             )
 
         if vehicle_role.role_name == "driver":
-            # this may not do anything. i think it regresses to zero
             # turn on the brakes to prevent roll away
             vehicle_role.vehicle.ai.brake_power = 1
 
@@ -3435,7 +3456,6 @@ class AIHuman:
             )
             return
 
-        # if we get this far we are close enough to work on the vehicle
         # engine
         for b in current_vehicle.ai.engines:
             if b.ai.damaged:
@@ -3449,7 +3469,6 @@ class AIHuman:
         # clear out this vehicle so a new one is picked next cycle
         self.memory["task_mechanic"]["current_vehicle"] = None
 
-        # update this stat counter so i can track if this ever actually happens.. lol
         self.owner.world.mechanic_fixes += 1
 
     # ---------------------------------------------------------------------------
@@ -3484,13 +3503,11 @@ class AIHuman:
             self.switch_task_move_to_location(patient.world_coords, patient)
             return
 
-        # if we get this far we are close enough to treat the patient
         patient.ai.bleeding = False
         patient.ai.blood_pressure += 15
         self.memory["task_medic"]["current_patient"] = None
         self.speak("You will live soldier. All patched up.")
 
-        # update this stat counter so i can track if this ever actually happens.. lol
         self.owner.world.medic_heals += 1
 
     # ---------------------------------------------------------------------------
@@ -3566,6 +3583,9 @@ class AIHuman:
                         self.memory["task_move_to_location"]["destination"]
                     )
                     vehicle_order.exit_vehicle_when_finished = True
+                    vehicle_order.is_retreat = self.memory["task_move_to_location"].get(
+                        "is_retreat", False
+                    )
                     self.switch_task_enter_vehicle(b, vehicle_order)
 
                 else:
@@ -3834,6 +3854,19 @@ class AIHuman:
         if self.is_civilian and recent_danger:
             self.civilian_flee_gunfire()
             return
+
+        # honor an active squad fallback order before stopping to fight or go prone
+        if not self.is_civilian and not self.in_vehicle():
+            retreat_order = self.squad_retreat_order()
+            if retreat_order is not None and retreat_order.world_coords is not None:
+                retreat_dist = engine.math_2d.get_distance(
+                    self.owner.world_coords, retreat_order.world_coords
+                )
+                if retreat_dist > 300:
+                    self.switch_task_move_to_location(
+                        retreat_order.world_coords, None, is_retreat=True
+                    )
+                    return
 
         has_target = bool(self.human_targets)
         in_range = False

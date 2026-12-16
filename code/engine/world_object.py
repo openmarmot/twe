@@ -11,7 +11,6 @@ import copy
 #import custom packages
 import engine.math_2d
 
-#global variables
 
 
 class WorldObject():
@@ -190,7 +189,6 @@ class WorldObject():
         # doesn't do much here, should also be called after all variables are set by the spawner
         self.reset_render_level()
 
-        # is this used? pretty sure its not
         self.id = 0
 
         # the world_grid_square the object is in

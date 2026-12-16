@@ -11,7 +11,6 @@ notes : a bank.
 #import custom packages
 import engine.global_finance
 
-#global variables
 
 class AIBank():
     def __init__(self):

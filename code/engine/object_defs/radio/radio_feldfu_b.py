@@ -22,7 +22,7 @@ def create(world, world_coords):
     z.is_radio = True
     z.weight = 15
     z.is_large_human_pickup = True
-    # z.ai.frequency_range=[90.57,109.45]
+    # wartime Feldfunk.b was about 90.57-109.45 MHz. the game stores a channel index
     z.ai.frequency_range = [0, 10]
     z.ai.battery = engine.world_builder.spawn_object(world, world_coords, "battery_feldfunk_2v", False)
     z.rotation_angle = float(random.randint(0, 359))

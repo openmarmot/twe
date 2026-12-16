@@ -11,7 +11,6 @@ notes :
 from engine.map_object import MapObject
 import engine.log
 
-#global variables
 
 
 class MapSquare():

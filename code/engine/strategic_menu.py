@@ -16,7 +16,6 @@ import random
 import engine.world_builder 
 import engine.math_2d
 
-#global variables
 
 
 class StrategicMenu():
@@ -24,7 +23,6 @@ class StrategicMenu():
 
     #---------------------------------------------------------------------------
     def __init__(self,strategic_map):
-        # called/created by world.__init__
 
         self.active_menu='start' # which menu type (debug/weapon/vehicle/etc)
         self.menu_state='none' # where you are in the menu
@@ -100,7 +98,6 @@ class StrategicMenu():
     #---------------------------------------------------------------------------            
     def map_square_menu(self, key):
 
-        # print out the basic menu
         self.text_queue=[]
         self.text_queue.append('-- Map Square ' + self.selected_object.name + ' --')
         self.text_queue.append('North: '+(self.selected_object.north.name if self.selected_object.north is not None else 'None'))
@@ -158,7 +155,6 @@ class StrategicMenu():
     #---------------------------------------------------------------------------
     def start_menu(self, key):
         if self.menu_state=='none':
-            #self.graphics_engine.world.is_paused=False
             self.text_queue=[]
             self.text_queue.append('Situation Map')
             self.text_queue.append('--- Map Key ---')
@@ -199,7 +195,6 @@ class StrategicMenu():
     #---------------------------------------------------------------------------
     def update(self,time_passed_seconds):
 
-        # should maybe check if a menu is active first. no need for this to be constantly running
         # make the menu auto close after a period of time
         self.time_since_input+=time_passed_seconds
         if self.time_since_input>self.max_menu_idle_time and self.active_menu!='start':

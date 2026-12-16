@@ -13,7 +13,6 @@ import engine.math_2d
 import engine.penetration_calculator
 import engine.world_builder
 
-#global variables
 
 class AIProjectile():
     def __init__(self, owner):
@@ -30,7 +29,6 @@ class AIProjectile():
 
         # variables for collision checks
         self.last_collision_check=0
-        #self.collision_check_interval=0.005
         self.collision_check_interval=0.01 # this seems to be plenty
 
         # matches up with the projectile_data dict in penetration_calculator.py

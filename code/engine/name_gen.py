@@ -32,7 +32,6 @@ loaded=False
 
 #------------------------------------------------------------------------------
 def generate_names(ethnicity):
-    # Connect to the SQLite database
     conn = sqlite3.connect('data/data.sqlite')
     cursor = conn.cursor()
 
@@ -45,7 +44,6 @@ def generate_names(ethnicity):
     rows = cursor.fetchall()
     first_names = [row[0] for row in rows]
 
-    # Close the connection
     conn.close()
 
     names=[]

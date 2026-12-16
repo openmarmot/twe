@@ -8,7 +8,6 @@ notes : this is the compressed map version of a world_object that is suitable fo
 
 #import custom packages
 
-#global variables
 
 class MapObject():
     '''a world object in its compressed strategic map form'''

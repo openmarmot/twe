@@ -27,7 +27,6 @@ def create(world, world_coords):
     z.ai.reload_speed = 14
     z.ai.range = 2418
     z.ai.type = "rifle"
-    # z.ai.use_antipersonnel=True
     z.ai.use_antitank = True
     z.rotation_angle = float(random.randint(0, 359))
     return z

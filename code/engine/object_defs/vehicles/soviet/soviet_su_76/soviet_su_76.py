@@ -79,7 +79,7 @@ def create(world, world_coords):
     # cross-country average is about 21 km/h. the T-70 cap is 177.6.
     z.ai.max_speed = 331.0
     z.ai.max_offroad_speed = 160.0
-    # z.ai.rotation_speed=30. # !! note rotation speeds <40 seem to cause ai to lose control
+    # rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0
     z.collision_radius = 100
     # hull sprite is about 144 px long and 74 px wide, centered.
