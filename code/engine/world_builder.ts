@@ -284,6 +284,7 @@ import "./object_defs/weapons/throwables/panzerfaust_60.js";
 import "./object_defs/weapons/throwables/panzerschreck.js";
 import "./object_defs/weapons/throwables/rg_42_grenade.js";
 import "./object_defs/weapons/throwables/rpg43.js";
+import "./object_defs/vehicles/register_vehicles.js";
 
 // keeps the AI class imports live. their methods are the other direction.
 export function _cycle_ai_coffee_grinder(): any {
@@ -719,3 +720,9 @@ export function spawn_heat_jet(
         );
     }
 }
+
+// ------------------------------------------------------------------------------
+// Chunk 4A vehicle lists. The vehicle definitions read these by name.
+// Squad lists, gun lists, and sqlite loading stay in world_builder.py.
+export const list_medical = ["bandage", "german_officer_first_aid_kit"];
+export const list_german_military_equipment = ["german_folding_shovel", "german_field_shovel"];

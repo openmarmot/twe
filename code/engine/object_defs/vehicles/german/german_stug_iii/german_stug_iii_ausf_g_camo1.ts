@@ -1,0 +1,17 @@
+/**
+ * 
+ * german_stug_iii_ausf_g_camo1 object definition
+ * 
+ * repo : https://github.com/openmarmot/twe
+ */
+
+import * as world_builder from "../../../../../engine/world_builder.js";
+import { register_object } from "../../../../../engine/object_registry.js";
+
+export const create = register_object("german_stug_iii_ausf_g_camo1")(function create(world: any, world_coords: any): any {
+    let z: any;
+
+    z = world_builder.spawn_object(world, world_coords, "german_stug_iii_ausf_g", false);
+    z.image_list = ["stug_iii_chassis_camo_1"];
+    return z;
+});
