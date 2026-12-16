@@ -23,16 +23,45 @@
       "node:path": "/web/shims/node_path.js",
       "node:os": "/web/shims/node_os.js",
       "node:crypto": "/web/shims/node_crypto.js",
-      "node:sqlite": "/web/shims/node_sqlite.js"
+      "node:sqlite": "/web/shims/node_sqlite.js",
+      "node:url": "/web/shims/node_url.js"
     }
   }
   </script>
 </head>
 <body>
   <div id="twe"></div>
+  <script>
+    // Tool pages need a process global before the modules load. versions
+    // is left unset so is_node() stays false and SQL goes to /__sql.
+    (function () {
+      var tool = new URLSearchParams(location.search).get("tool");
+      if (!tool || typeof window.process !== "undefined") {
+        return;
+      }
+      var query = new URLSearchParams(location.search);
+      var argv = ["twe"];
+      if (tool === "image_tool") {
+        argv.push(query.get("object") || "german_stug_iii_ausf_g");
+      }
+      window.process = {
+        argv: argv,
+        env: {},
+        cwd: function () { return "/"; },
+        chdir: function () {},
+        exit: function (code) { throw new Error("process.exit " + (code || 0)); }
+      };
+    })();
+  </script>
   <script type="module">
-    import { run } from "/ts_build/code/twe.js";
-    run();
+    const tool = new URLSearchParams(location.search).get("tool");
+    if (tool === "squad_data_tool" || tool === "projectile_data_tool" || tool === "image_tool") {
+      const { run_tool } = await import("/ts_build/code/ts_compat/tool_page.js");
+      await run_tool(tool);
+    } else {
+      const { run } = await import("/ts_build/code/twe.js");
+      run();
+    }
   </script>
 </body>
 </html>

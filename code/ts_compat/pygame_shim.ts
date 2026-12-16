@@ -22,13 +22,23 @@
  *   A virtual clock (set_virtual_ticks) does advance time, for tests.
  * - get_fps uses pygame 2.6.1's 10-frame window and float32 division.
  *   The first tick only stores the baseline and does not count.
- * - Browser key repeat is ignored. pygame does not repeat KEYDOWN unless
- *   key.set_repeat is called, and this game does not call it. get_pressed
- *   stays true while the key is held.
+ * - Browser auto-repeat is ignored unless key.set_repeat(delay) is called.
+ *   The game does not call it, so get_pressed stays true while a key is
+ *   held and KEYDOWN is posted once. After set_repeat, further KEYDOWNs
+ *   are scheduled at delay/interval. That timer is not the OS repeat rate.
  * - image.load returns the preloaded surface rather than a fresh copy.
  *   rotozoom does not mutate the source.
  * - Screenshot save downloads a PNG in the browser. Node writes a PNG only
- *   when the surface has a canvas.
+ *   when the surface has a canvas. The dev tools use that same save.
+ * - draw.rect's border is a centered canvas stroke. pygame draws the
+ *   border inside the rectangle. border_radius uses roundRect.
+ * - draw.lines is a canvas polyline, not pygame's pixel-wide segments.
+ * - freetype.SysFont is the same Liberation Sans stack as Font. It is not
+ *   bold unless the caller asks. render() returns [surface, rect].
+ * - display.get_driver() is "canvas" in a browser and "dummy" in Node.
+ * - TEXTINPUT is the single character on keydown. IME composition is not
+ *   collected. MOUSEWHEEL y is one notch, opposite DOM deltaY, and the
+ *   legacy button 4/5 MOUSEBUTTONDOWN is still posted for the game.
  */
 
 import { py_floordiv, py_int } from "./python_semantics.js";
@@ -41,13 +51,32 @@ export const __file__ = "pygame/__init__.py";
 
 export const QUIT = 256;
 export const KEYDOWN = 768;
+export const TEXTINPUT = 771;
 export const MOUSEMOTION = 1024;
 export const MOUSEBUTTONDOWN = 1025;
+export const MOUSEBUTTONUP = 1026;
+export const MOUSEWHEEL = 1027;
 
 export const FULLSCREEN = -2147483648;
 export const DOUBLEBUF = 1073741824;
 export const SCALED = 512;
 export const RESIZABLE = 16;
+// pygame.SRCALPHA. Per-pixel alpha. Canvas surfaces already have it.
+export const SRCALPHA = 65536;
+
+// SDL keymod bits. pygame.KMOD_META is the GUI pair, not a separate bit.
+export const KMOD_LSHIFT = 1;
+export const KMOD_RSHIFT = 2;
+export const KMOD_SHIFT = 3;
+export const KMOD_LCTRL = 64;
+export const KMOD_RCTRL = 128;
+export const KMOD_CTRL = 192;
+export const KMOD_LALT = 256;
+export const KMOD_RALT = 512;
+export const KMOD_ALT = 768;
+export const KMOD_LMETA = 1024;
+export const KMOD_RMETA = 2048;
+export const KMOD_META = 3072;
 
 export const K_BACKSPACE = 8;
 export const K_TAB = 9;
@@ -101,7 +130,17 @@ export const K_DOWN = 1073741905;
 export const K_UP = 1073741906;
 export const K_LCTRL = 1073742048;
 export const K_LSHIFT = 1073742049;
+export const K_LALT = 1073742050;
+export const K_LMETA = 1073742051;
 export const K_RCTRL = 1073742052;
+export const K_RSHIFT = 1073742053;
+export const K_RALT = 1073742054;
+export const K_RMETA = 1073742055;
+export const K_HOME = 1073741898;
+export const K_PAGEUP = 1073741899;
+export const K_END = 1073741901;
+export const K_PAGEDOWN = 1073741902;
+export const K_KP_ENTER = 1073741912;
 
 const CODE_TO_KEY: Record<string, number> = {
     ArrowUp: K_UP,
@@ -119,9 +158,31 @@ const CODE_TO_KEY: Record<string, number> = {
     BracketLeft: K_LEFTBRACKET,
     BracketRight: K_RIGHTBRACKET,
     ShiftLeft: K_LSHIFT,
+    ShiftRight: K_RSHIFT,
+    AltLeft: K_LALT,
+    AltRight: K_RALT,
+    MetaLeft: K_LMETA,
+    MetaRight: K_RMETA,
     Enter: K_RETURN,
+    // Kept as K_RETURN. The 5c browser-key fixture maps NumpadEnter there.
+    // The tools also accept K_KP_ENTER, so both values still select a row.
     NumpadEnter: K_RETURN,
     Backspace: K_BACKSPACE,
+    Home: K_HOME,
+    End: K_END,
+    PageUp: K_PAGEUP,
+    PageDown: K_PAGEDOWN,
+};
+
+const CODE_MOD: Record<string, number> = {
+    ShiftLeft: KMOD_LSHIFT,
+    ShiftRight: KMOD_RSHIFT,
+    ControlLeft: KMOD_LCTRL,
+    ControlRight: KMOD_RCTRL,
+    AltLeft: KMOD_LALT,
+    AltRight: KMOD_RALT,
+    MetaLeft: KMOD_LMETA,
+    MetaRight: KMOD_RMETA,
 };
 
 const PREVENT_CODE: Record<string, boolean> = {
@@ -131,6 +192,11 @@ const PREVENT_CODE: Record<string, boolean> = {
     ArrowRight: true,
     Space: true,
     Tab: true,
+    Backspace: true,
+    PageUp: true,
+    PageDown: true,
+    Home: true,
+    End: true,
 };
 
 export function browser_key_to_pygame(key: string, code: string): number | null {
@@ -178,6 +244,7 @@ export class Rect {
         return this.h;
     }
 
+    // Height grows down. top (y) stays. pygame.Rect.height does the same.
     set height(value: number) {
         this.h = py_int(value);
     }
@@ -326,11 +393,17 @@ export class Surface {
     canvas: any;
     _ctx: any;
     _clip: Rect | null;
+    _flags: number;
 
     constructor(size: any, height?: number) {
+        this._flags = 0;
         if (Array.isArray(size)) {
             this.width = py_int(size[0]);
             this.height = py_int(size[1]);
+            // pygame.Surface((w, h), flags). SRCALPHA / DOUBLEBUF.
+            if (typeof height === "number") {
+                this._flags = height | 0;
+            }
         } else {
             this.width = py_int(size);
             this.height = py_int(height || 0);
@@ -587,7 +660,62 @@ export const draw = {
             }
         });
     },
+
+    // width 0 fills. The 5th arg is border_radius (tools pass it positionally).
+    rect(target: Surface, color: any, area: any, width: number = 0, border_radius: number = 0): void {
+        const box = rect_box(area);
+        const x = box[0];
+        const y = box[1];
+        const w = box[2];
+        const h = box[3];
+        const radius = border_radius > 0 ? border_radius : 0;
+        target._use((ctx) => {
+            ctx.beginPath();
+            if (radius && typeof ctx.roundRect === "function") {
+                ctx.roundRect(x, y, w, h, radius);
+            } else {
+                ctx.rect(x, y, w, h);
+            }
+            if (width) {
+                ctx.strokeStyle = css_color(color);
+                ctx.lineWidth = width;
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = css_color(color);
+                ctx.fill();
+            }
+        });
+    },
+
+    lines(target: Surface, color: any, closed: boolean, points: any[], width: number = 1): void {
+        if (!points || points.length < 2) {
+            return;
+        }
+        target._use((ctx) => {
+            ctx.beginPath();
+            ctx.moveTo(points[0][0], points[0][1]);
+            for (let i = 1; i < points.length; i++) {
+                const point = points[i];
+                ctx.lineTo(point[0], point[1]);
+            }
+            if (closed) {
+                ctx.closePath();
+            }
+            ctx.strokeStyle = css_color(color);
+            ctx.lineWidth = width || 1;
+            ctx.stroke();
+        });
+    },
 };
+
+function rect_box(area: any): number[] {
+    if (Array.isArray(area)) {
+        return [py_int(area[0]), py_int(area[1]), py_int(area[2]), py_int(area[3])];
+    }
+    const w = area.w !== undefined ? area.w : area.width;
+    const h = area.h !== undefined ? area.h : area.height;
+    return [py_int(area.x), py_int(area.y), py_int(w), py_int(h)];
+}
 
 const loaded_images = new Map<string, Surface>();
 
@@ -686,14 +814,18 @@ function measure_context(): any {
 export class Font {
     path: string;
     size: number;
+    bold: boolean;
 
-    constructor(font_path: string, size: number) {
+    // Game fonts are freesansbold. bold defaults on so those metrics stay.
+    constructor(font_path: string, size: number, bold: boolean = true) {
         this.path = font_path;
         this.size = size;
+        this.bold = bold;
     }
 
     css_font(): string {
-        return "bold " + this.size + "px \"Liberation Sans\", Arial, \"Nimbus Sans\", \"Helvetica Neue\", sans-serif";
+        const weight = this.bold ? "bold " : "";
+        return weight + this.size + "px \"Liberation Sans\", Arial, \"Nimbus Sans\", \"Helvetica Neue\", sans-serif";
     }
 
     get_rect(text: string): Rect {
@@ -726,15 +858,60 @@ export class Font {
         rect.y = py_int(y);
         return rect;
     }
+
+    // pygame.freetype.Font.render -> (Surface, Rect). Tools index [0].
+    render(text: string, fgcolor: any, bgcolor?: any): [Surface, Rect] {
+        const value = text == null ? "" : String(text);
+        const measured = this.get_rect(value);
+        const w = Math.max(1, Math.ceil(measured.width || 0));
+        const h = Math.max(1, Math.ceil(measured.height || this.size));
+        const surf = new Surface([w, h]);
+        if (bgcolor != null) {
+            surf.fill(bgcolor);
+        }
+        if (value) {
+            this.render_to(surf, [0, 0], value, fgcolor);
+        }
+        return [surf, new Rect(0, 0, w, h)];
+    }
 }
 
-export const freetype = { Font };
+export const freetype = {
+    Font,
+    init(): void {
+    },
+    // name None picks a default. The tools pass None or get_default_font().
+    SysFont(name: any, size: number, bold: boolean = false, italic: boolean = false): Font {
+        void italic;
+        const label = name == null ? "" : String(name);
+        return new Font(label, size, !!bold);
+    },
+};
+
+export const font = {
+    get_default_font(): string {
+        return "freesansbold.ttf";
+    },
+};
+
+// pygame.error. image_tool catches this around rotozoom.
+export class error extends Error {
+    constructor(message?: string) {
+        super(message === undefined ? "" : String(message));
+        this.name = "pygame.error";
+    }
+}
 
 export class Event {
     type: number;
     key: number;
     button: number;
     pos: number[];
+    text: string;
+    mod: number;
+    x: number;
+    y: number;
+    rel: number[];
     dict: any;
 
     constructor(type: number, attrs?: any) {
@@ -742,6 +919,11 @@ export class Event {
         this.key = 0;
         this.button = 0;
         this.pos = [0, 0];
+        this.text = "";
+        this.mod = 0;
+        this.x = 0;
+        this.y = 0;
+        this.rel = [0, 0];
         this.dict = attrs || null;
         if (attrs) {
             if (attrs.key != null) {
@@ -753,6 +935,21 @@ export class Event {
             if (attrs.pos) {
                 this.pos = attrs.pos;
             }
+            if (attrs.text != null) {
+                this.text = attrs.text;
+            }
+            if (attrs.mod != null) {
+                this.mod = attrs.mod;
+            }
+            if (attrs.x != null) {
+                this.x = attrs.x;
+            }
+            if (attrs.y != null) {
+                this.y = attrs.y;
+            }
+            if (attrs.rel) {
+                this.rel = attrs.rel;
+            }
         }
     }
 }
@@ -761,6 +958,76 @@ const event_queue: Event[] = [];
 const pressed = new Map<number, boolean>();
 let mouse_pos: [number, number] = [0, 0];
 let listening = false;
+let mods = 0;
+let repeat_delay = 0;
+let repeat_interval = 0;
+const repeat_timers = new Map<number, { delay: any, interval: any }>();
+
+function set_mod(code: string, down: boolean): void {
+    const bit = CODE_MOD[code];
+    if (!bit) {
+        return;
+    }
+    if (down) {
+        mods |= bit;
+    } else {
+        mods &= ~bit;
+    }
+}
+
+function text_of(ev: any): string {
+    if (!ev || ev.ctrlKey || ev.metaKey || ev.altKey) {
+        return "";
+    }
+    const value = ev.key || "";
+    if (value.length !== 1) {
+        return "";
+    }
+    return value;
+}
+
+function stop_repeat(key_code: number): void {
+    const timer = repeat_timers.get(key_code);
+    if (!timer) {
+        return;
+    }
+    if (timer.delay) {
+        clearTimeout(timer.delay);
+    }
+    if (timer.interval) {
+        clearInterval(timer.interval);
+    }
+    repeat_timers.delete(key_code);
+}
+
+function stop_all_repeats(): void {
+    for (const key_code of repeat_timers.keys()) {
+        stop_repeat(key_code);
+    }
+}
+
+function start_repeat(key_code: number, text: string): void {
+    stop_repeat(key_code);
+    if (repeat_delay <= 0) {
+        return;
+    }
+    const slot: { delay: any, interval: any } = { delay: null, interval: null };
+    slot.delay = setTimeout(() => {
+        const tick = () => {
+            if (!pressed.get(key_code)) {
+                stop_repeat(key_code);
+                return;
+            }
+            event_queue.push(new Event(KEYDOWN, { key: key_code, mod: mods }));
+            if (text) {
+                event_queue.push(new Event(TEXTINPUT, { text: text }));
+            }
+        };
+        tick();
+        slot.interval = setInterval(tick, repeat_interval || repeat_delay);
+    }, repeat_delay);
+    repeat_timers.set(key_code, slot);
+}
 
 function canvas_mouse(ev: any): [number, number] {
     const canvas = visible_canvas;
@@ -777,13 +1044,20 @@ function canvas_mouse(ev: any): [number, number] {
 }
 
 function on_keydown(ev: any): void {
+    set_mod(ev.code || "", true);
     const key = browser_key_to_pygame(ev.key || "", ev.code || "");
-    if (key === null) {
-        return;
+    const text = text_of(ev);
+    // OS key-repeat is ignored. set_repeat schedules its own KEYDOWNs.
+    // Default delay is 0, which is the game's behavior (one KEYDOWN).
+    if (key !== null) {
+        pressed.set(key, true);
+        if (!ev.repeat) {
+            event_queue.push(new Event(KEYDOWN, { key, mod: mods }));
+            start_repeat(key, text);
+        }
     }
-    pressed.set(key, true);
-    if (!ev.repeat) {
-        event_queue.push(new Event(KEYDOWN, { key }));
+    if (text && !ev.repeat) {
+        event_queue.push(new Event(TEXTINPUT, { text: text }));
     }
     if (PREVENT_CODE[ev.code]) {
         ev.preventDefault();
@@ -791,11 +1065,13 @@ function on_keydown(ev: any): void {
 }
 
 function on_keyup(ev: any): void {
+    set_mod(ev.code || "", false);
     const key = browser_key_to_pygame(ev.key || "", ev.code || "");
     if (key === null) {
         return;
     }
     pressed.set(key, false);
+    stop_repeat(key);
 }
 
 function on_mousedown(ev: any): void {
@@ -804,14 +1080,42 @@ function on_mousedown(ev: any): void {
     event_queue.push(new Event(MOUSEBUTTONDOWN, { button, pos: mouse_pos.slice() }));
 }
 
+function on_mouseup(ev: any): void {
+    mouse_pos = canvas_mouse(ev);
+    const button = (ev.button || 0) + 1;
+    event_queue.push(new Event(MOUSEBUTTONUP, { button, pos: mouse_pos.slice() }));
+}
+
 function on_mousemove(ev: any): void {
     mouse_pos = canvas_mouse(ev);
-    event_queue.push(new Event(MOUSEMOTION, { pos: mouse_pos.slice() }));
+    event_queue.push(new Event(MOUSEMOTION, { pos: mouse_pos.slice(), rel: [ev.movementX || 0, ev.movementY || 0] }));
 }
 
 function on_wheel(ev: any): void {
-    const button = ev.deltaY < 0 ? 4 : 5;
-    event_queue.push(new Event(MOUSEBUTTONDOWN, { button, pos: mouse_pos.slice() }));
+    const pos = canvas_mouse(ev);
+    mouse_pos = pos;
+    const dy = ev.deltaY || 0;
+    const dx = ev.deltaX || 0;
+    // Legacy buttons stay. The game zooms on button 4 and 5.
+    if (dy !== 0) {
+        const button = dy < 0 ? 4 : 5;
+        event_queue.push(new Event(MOUSEBUTTONDOWN, { button, pos: pos.slice() }));
+    }
+    let y = 0;
+    let x = 0;
+    if (dy < 0) {
+        y = 1;
+    } else if (dy > 0) {
+        y = -1;
+    }
+    if (dx < 0) {
+        x = 1;
+    } else if (dx > 0) {
+        x = -1;
+    }
+    if (x !== 0 || y !== 0) {
+        event_queue.push(new Event(MOUSEWHEEL, { x: x, y: y, pos: pos.slice() }));
+    }
     if (typeof ev.preventDefault === "function") {
         ev.preventDefault();
     }
@@ -825,6 +1129,7 @@ function attach_input(): void {
     G.window.addEventListener("keydown", on_keydown);
     G.window.addEventListener("keyup", on_keyup);
     G.window.addEventListener("mousedown", on_mousedown);
+    G.window.addEventListener("mouseup", on_mouseup);
     G.window.addEventListener("mousemove", on_mousemove);
     G.window.addEventListener("wheel", on_wheel, { passive: false });
     G.window.addEventListener("contextmenu", (ev: any) => ev.preventDefault());
@@ -846,6 +1151,8 @@ export const event = {
         event_queue.length = 0;
         pressed.clear();
         mouse_pos = [0, 0];
+        mods = 0;
+        stop_all_repeats();
     },
 };
 
@@ -858,6 +1165,22 @@ export const key = {
             }
         }
         return out;
+    },
+
+    // delay 0, or no args, turns repeat off. interval defaults to delay.
+    set_repeat(delay?: number, interval?: number): void {
+        stop_all_repeats();
+        if (!delay) {
+            repeat_delay = 0;
+            repeat_interval = 0;
+            return;
+        }
+        repeat_delay = delay;
+        repeat_interval = interval == null ? delay : interval;
+    },
+
+    get_mods(): number {
+        return mods;
     },
 };
 
@@ -1023,6 +1346,13 @@ export const display = {
     get_surface(): Surface | null {
         return screen_surface;
     },
+
+    get_driver(): string {
+        if (typeof G.document !== "undefined" && G.document.createElement) {
+            return "canvas";
+        }
+        return "dummy";
+    },
 };
 
 let virtual_ticks: { now: number } | null = null;
@@ -1172,3 +1502,131 @@ export function request_frame(callback: () => void): void {
         setTimeout(callback, 0);
     }
 }
+
+// The object the dev tools import. The game uses the named exports above
+// (`import * as pygame`), so Surface/Rect/Clock stay classes there and
+// `new` keeps working. Python calls them without `new`, so these wrappers
+// return the same instances either way.
+export const pygame: any = {
+    init,
+    get_init,
+    error,
+    Rect(x: any, y: any, w: any, h: any): Rect {
+        return new Rect(x, y, w, h);
+    },
+    Surface(size: any, flags?: any): Surface {
+        return new Surface(size, flags);
+    },
+    display,
+    draw,
+    event,
+    key,
+    mouse,
+    image,
+    transform,
+    math,
+    font,
+    freetype,
+    surface: {
+        Surface(size: any, flags?: any): Surface {
+            return new Surface(size, flags);
+        },
+    },
+    time: {
+        Clock(): Clock {
+            return new Clock();
+        },
+        get_ticks(): number {
+            return time.get_ticks();
+        },
+        set_virtual_ticks,
+    },
+    request_frame,
+    QUIT,
+    KEYDOWN,
+    TEXTINPUT,
+    MOUSEMOTION,
+    MOUSEBUTTONDOWN,
+    MOUSEBUTTONUP,
+    MOUSEWHEEL,
+    FULLSCREEN,
+    DOUBLEBUF,
+    SCALED,
+    RESIZABLE,
+    SRCALPHA,
+    KMOD_LSHIFT,
+    KMOD_RSHIFT,
+    KMOD_SHIFT,
+    KMOD_LCTRL,
+    KMOD_RCTRL,
+    KMOD_CTRL,
+    KMOD_LALT,
+    KMOD_RALT,
+    KMOD_ALT,
+    KMOD_LMETA,
+    KMOD_RMETA,
+    KMOD_META,
+    K_BACKSPACE,
+    K_TAB,
+    K_RETURN,
+    K_ESCAPE,
+    K_SPACE,
+    K_MINUS,
+    K_0,
+    K_1,
+    K_2,
+    K_3,
+    K_4,
+    K_5,
+    K_6,
+    K_7,
+    K_8,
+    K_9,
+    K_EQUALS,
+    K_BACKQUOTE,
+    K_a,
+    K_b,
+    K_c,
+    K_d,
+    K_e,
+    K_f,
+    K_g,
+    K_h,
+    K_i,
+    K_j,
+    K_k,
+    K_l,
+    K_m,
+    K_n,
+    K_o,
+    K_p,
+    K_q,
+    K_r,
+    K_s,
+    K_t,
+    K_u,
+    K_v,
+    K_w,
+    K_x,
+    K_y,
+    K_z,
+    K_LEFTBRACKET,
+    K_RIGHTBRACKET,
+    K_RIGHT,
+    K_LEFT,
+    K_DOWN,
+    K_UP,
+    K_HOME,
+    K_END,
+    K_PAGEUP,
+    K_PAGEDOWN,
+    K_KP_ENTER,
+    K_LCTRL,
+    K_LSHIFT,
+    K_LALT,
+    K_LMETA,
+    K_RCTRL,
+    K_RSHIFT,
+    K_RALT,
+    K_RMETA,
+};

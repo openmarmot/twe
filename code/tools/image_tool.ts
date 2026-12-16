@@ -27,7 +27,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import * as math from "../ts_compat/math.js";
 import { py_floordiv, py_int, py_mod } from "../ts_compat/python_semantics.js";
 import { py_bool, py_getattr, py_hasattr, py_in, py_min_key, py_round, py_sorted } from "../ts_compat/py_runtime.js";
-import { pygame } from "../ts_compat/tools_pygame.js";
+import { pygame, pump_frames } from "../ts_compat/tools_pygame.js";
 import { OBJECT_REGISTRY } from "../engine/object_registry.js";
 // Python imports world_builder inside load_object_def and main. The binding
 // is only read from those functions. Loading it registers the object defs.
@@ -1887,7 +1887,9 @@ export function setup_code_path(): string[] {
     // put code/ on sys.path and chdir there so sqlite paths in engine work
     const code_dir = code_directory();
     const tools_dir = tools_directory();
-    process.chdir(code_dir);
+    if (typeof process !== "undefined" && typeof process.chdir === "function") {
+        process.chdir(code_dir);
+    }
     return [tools_dir, code_dir];
 }
 
@@ -1976,13 +1978,16 @@ export function main(argv?: string[]): void {
         process.exit(1);
     }
 
-    while (image_tool.quit === false) {
+    // Node blocks here, same as the Python `while image_tool.quit is False`.
+    // The browser runs that body once per frame (see pump_frames).
+    pump_frames(() => {
         image_tool.update();
         image_tool.render();
-    }
+        return image_tool.quit === false;
+    });
 }
 
-const invoked = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const invoked = typeof process !== "undefined" && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invoked) {
     main();
 }
