@@ -10,7 +10,7 @@
 
 // import built in modules
 import * as random from "../ts_compat/random.js";
-import { PyError, py_bool, py_float_str, py_in, py_is_float_field, py_len, py_list_pop, py_mark_float, py_min_key, py_not, py_print, py_round, py_str, py_str_round } from "../ts_compat/py_runtime.js";
+import { py_float_str, py_is_float_field, py_mark_float, py_round, py_str, py_str_round } from "../ts_compat/py_runtime.js";
 
 // import custom packages
 import { World_Menu } from "./world_menu.js";
@@ -42,7 +42,7 @@ class Thread {
 
     start(): void {
         if (this._started) {
-            throw new PyError("RuntimeError", "threads can only be started once");
+            throw new Error("threads can only be started once");
         }
         this._started = true;
         try {
@@ -55,19 +55,12 @@ class Thread {
 
     join(): void {
         if (!this._started) {
-            throw new PyError("RuntimeError", "cannot join thread before it is started");
+            throw new Error("cannot join thread before it is started");
         }
     }
 }
 
-function py_extend(target: any[], source: any): void {
-    // list += other. Extends in place, in iteration order.
-    for (const item of source) {
-        target.push(item);
-    }
-}
-
-function py_float_list_str(coords: any): string {
+function format_float_list(coords: any): string {
     // str() of a list whose elements are floats. Whole values keep ".0".
     const parts = [];
     for (const item of coords) {
@@ -96,13 +89,13 @@ function object_can_leave_map(b: any): boolean {
         return false;
     }
     if (
-        py_bool(b.is_projectile)
-        || py_bool(b.is_ground_texture)
-        || py_bool(b.is_building)
-        || py_bool(b.is_particle_effect)
-        || py_bool(b.is_map_pointer)
-        || py_bool(b.is_turret)
-        || py_bool(b.is_hit_marker)
+        b.is_projectile
+        || b.is_ground_texture
+        || b.is_building
+        || b.is_particle_effect
+        || b.is_map_pointer
+        || b.is_turret
+        || b.is_hit_marker
     ) {
         return false;
     }
@@ -113,17 +106,23 @@ function object_can_leave_map(b: any): boolean {
 }
 
 function zoom_index(levels: number[], scale: number): number {
-    // list.index, then the ValueError snap used by zoom_in / zoom_out.
+    // Half-to-even to 3 decimals, then the nearest level on a miss.
+    // A distance tie keeps the earlier index.
     const rounded = py_round(scale, 3);
     const found = levels.indexOf(rounded);
     if (found !== -1) {
         return found;
     }
-    const indexes = [];
-    for (let i = 0; i < levels.length; i++) {
-        indexes.push(i);
+    let best = 0;
+    let best_distance = Math.abs(levels[0] - scale);
+    for (let i = 1; i < levels.length; i++) {
+        const distance = Math.abs(levels[i] - scale);
+        if (distance < best_distance) {
+            best = i;
+            best_distance = distance;
+        }
     }
-    return py_min_key(indexes, (i: number) => Math.abs(levels[i] - scale));
+    return best;
 }
 
 export function explosion_power(distance: any, explosion_radius: any, lethal_radius: any = null, edge_power: any = 0): number {
@@ -371,7 +370,7 @@ export class World {
         // called when player hits tab, activates a menu based on the context
 
         if (this.world_menu.active_menu === "none") {
-            if (py_bool(this.player.ai.in_vehicle())) {
+            if (this.player.ai.in_vehicle()) {
                 const vehicle = this.player.ai.memory["task_vehicle_crew"][
                     "vehicle_role"
                 ].vehicle;
@@ -420,14 +419,14 @@ export class World {
             collider, objects, ignore_list
         );
         if (collided !== null) {
-            if (py_bool(collided.is_human)) {
-                if (py_bool(collided.ai.in_vehicle())) {
+            if (collided.is_human) {
+                if (collided.ai.in_vehicle()) {
                     collided = collided.ai.memory["task_vehicle_crew"][
                         "vehicle_role"
                     ].vehicle;
                 } else {
                     // check if object misses due to prone
-                    if (py_bool(consider_prone) && py_bool(collided.ai.prone)) {
+                    if (consider_prone && collided.ai.prone) {
                         const chance = random.randint(0, 3);
                         if (chance !== 0) {
                             // missed due to prone
@@ -467,7 +466,7 @@ export class World {
     check_object_exists(wo_obj: any): boolean {
         // returns a bool as to whether the object is in the world
 
-        if (py_in(this.add_queue, wo_obj)) {
+        if (this.add_queue.includes(wo_obj)) {
             log.add_data(
                 "debug",
                 "check_object_exists on object: " + wo_obj.name + " in add_queue",
@@ -476,8 +475,8 @@ export class World {
             return false;
         }
 
-        if (py_bool(wo_obj.grid_square)) {
-            if (!py_in(wo_obj.grid_square.wo_objects, wo_obj)) {
+        if (wo_obj.grid_square) {
+            if (!wo_obj.grid_square.wo_objects.includes(wo_obj)) {
                 log.add_data(
                     "debug",
                     "check_object_exists on object: " + wo_obj.name + " that is not in its grid square",
@@ -494,14 +493,14 @@ export class World {
             return false;
         }
 
-        if (py_in(this.remove_queue, wo_obj)) {
+        if (this.remove_queue.includes(wo_obj)) {
             log.add_data(
                 "debug",
                 "check_object_exists on object: " + wo_obj.name + " in remove_queue",
                 true,
             );
             return false;
-        } else if (py_in(this.exit_queue, wo_obj)) {
+        } else if (this.exit_queue.includes(wo_obj)) {
             log.add_data(
                 "debug",
                 "check_object_exists on object: " + wo_obj.name + " in exit_queue",
@@ -544,7 +543,7 @@ export class World {
                 const power = explosion_power(
                     distance, explosion_radius, lethal_radius, edge_power
                 );
-                if (py_bool(b.is_human) && py_not(b.ai.in_vehicle())) {
+                if (b.is_human && !b.ai.in_vehicle()) {
                     // Outside the burst and the lethal-radius cap return ints
                     // (0 and 100). The two division curves return floats,
                     // even when the value is a whole number.
@@ -555,7 +554,7 @@ export class World {
                     delete b.ai._blast_float;
                 }
                 // vehicle will also handle any passengers
-                if (py_bool(b.is_vehicle)) {
+                if (b.is_vehicle) {
                     b.ai.handle_event(
                         "explosion", { "power": power, "coords": world_coords }
                     );
@@ -604,9 +603,9 @@ export class World {
             );
 
             for (const hit of hit_list) {
-                if (py_bool(hit.is_vehicle)) {
+                if (hit.is_vehicle) {
                     hit.ai.handle_hit_with_flame();
-                } else if (py_bool(hit.is_human)) {
+                } else if (hit.is_human) {
                     if (hit.ai.memory["current_task"] !== "task_vehicle_crew") {
                         hit.ai.handle_hit_with_flame();
                     }
@@ -631,11 +630,11 @@ export class World {
 
         const ignore_list = [obj];
 
-        if (py_bool(obj.is_turret)) {
+        if (obj.is_turret) {
             if (obj.ai.vehicle !== null) {
                 // reset to (any) human that is crewing the vehicle
                 for (const role of obj.ai.vehicle.ai.vehicle_crew) {
-                    if (py_bool(role.role_occupied)) {
+                    if (role.role_occupied) {
                         obj = role.human;
                         break;
                     }
@@ -644,23 +643,23 @@ export class World {
         }
 
         // this should always be true at this point
-        if (py_bool(obj.is_human)) {
+        if (obj.is_human) {
             if (this.friendly_fire === false) {
-                py_extend(ignore_list, obj.ai.squad.faction_tactical.allied_humans);
+                ignore_list.push(...obj.ai.squad.faction_tactical.allied_humans);
             } else if (this.friendly_fire_squad === false) {
                 // just add the squad
-                py_extend(ignore_list, obj.ai.squad.members);
+                ignore_list.push(...obj.ai.squad.members);
             }
 
             if (this.friendly_fire_vehicle === false) {
-                py_extend(ignore_list, obj.ai.squad.faction_tactical.allied_crewed_vehicles);
+                ignore_list.push(...obj.ai.squad.faction_tactical.allied_crewed_vehicles);
             }
 
-            if (py_bool(obj.is_player)) {
+            if (obj.is_player) {
                 // pass
             }
 
-            if (py_bool(obj.ai.in_vehicle())) {
+            if (obj.ai.in_vehicle()) {
                 // add the vehicle otherwise it tends to get hit
                 ignore_list.push(
                     obj.ai.memory["task_vehicle_crew"]["vehicle_role"].vehicle
@@ -675,16 +674,16 @@ export class World {
                 for (const b of obj.ai.memory["task_vehicle_crew"][
                     "vehicle_role"
                 ].vehicle.ai.vehicle_crew) {
-                    if (py_bool(b.role_occupied)) {
+                    if (b.role_occupied) {
                         ignore_list.push(b.human);
                     }
                 }
             }
 
-            if (py_bool(obj.ai.in_building)) {
+            if (obj.ai.in_building) {
                 // add possible buildings the equipper is in.
                 // assuming they are shooting out windows so should not hit the building
-                py_extend(ignore_list, obj.ai.building_list);
+                ignore_list.push(...obj.ai.building_list);
             }
         } else {
             log.add_data(
@@ -728,26 +727,26 @@ export class World {
         for (const b of possible_vehicles) {
             let acceptable = true;
 
-            if (py_bool(b.ai.vehicle_disabled)) {
+            if (b.ai.vehicle_disabled) {
                 continue;
             }
 
             // first check if its full
-            if (py_bool(b.ai.check_if_vehicle_is_full())) {
+            if (b.ai.check_if_vehicle_is_full()) {
                 continue;
             }
 
-            if (py_bool(b.is_airplane) && human.ai.is_pilot === false) {
+            if (b.is_airplane && human.ai.is_pilot === false) {
                 continue;
             }
 
-            if (py_bool(b.ai.requires_afv_training) && human.ai.is_afv_trained === false) {
+            if (b.ai.requires_afv_training && human.ai.is_afv_trained === false) {
                 continue;
             }
 
             // factions
             for (const role of b.ai.vehicle_crew) {
-                if (py_bool(role.role_occupied)) {
+                if (role.role_occupied) {
                     if (role.human.ai.squad.faction !== human.ai.squad.faction) {
                         acceptable = false;
                     }
@@ -755,11 +754,11 @@ export class World {
             }
 
             // skip non-transport vehicles out of ammo
-            if (py_bool(b.ai.vehicle_out_of_ammo) && b.ai.is_transport === false) {
+            if (b.ai.vehicle_out_of_ammo && b.ai.is_transport === false) {
                 acceptable = false;
             }
 
-            if (py_bool(acceptable)) {
+            if (acceptable) {
                 const d = math_2d.get_distance(human.world_coords, b.world_coords);
                 if (d < best_distance) {
                     best_distance = d;
@@ -791,10 +790,10 @@ export class World {
 
         this.world_menu.handle_input(key);
 
-        if (py_bool(this.player.ai.in_vehicle())) {
-            if (py_bool(this.player.ai.memory["task_vehicle_crew"][
+        if (this.player.ai.in_vehicle()) {
+            if (this.player.ai.memory["task_vehicle_crew"][
                 "vehicle_role"
-            ].vehicle.is_airplane)) {
+            ].vehicle.is_airplane) {
                 if (key === "p") {
                     this.player.ai.switch_task_exit_vehicle(
                         this.player.ai.memory["task_vehicle_crew"][
@@ -851,13 +850,13 @@ export class World {
         if (this.player.ai.blood_pressure > 0) {
             // key press is when a key is held down
             // key - string  example 'w'
-            if (py_bool(this.player.ai.in_vehicle())) {
+            if (this.player.ai.in_vehicle()) {
                 const role = this.player.ai.memory["task_vehicle_crew"]["vehicle_role"];
                 const vehicle = role.vehicle;
                 const turret = role.turret;
 
-                if (py_bool(role.is_driver)) {
-                    if (py_bool(vehicle.is_airplane)) {
+                if (role.is_driver) {
+                    if (vehicle.is_airplane) {
                         // ---- controls for airplanes ------------
                         if (key === "w") {
                             vehicle.ai.handle_elevator_up();
@@ -902,7 +901,7 @@ export class World {
                             vehicle.ai.handle_steer_right();
                         }
                     }
-                } else if (py_bool(role.is_gunner)) {
+                } else if (role.is_gunner) {
                     if (key === "w") {
                         this.player.ai.memory["task_vehicle_crew"]["current_action"] = (
                             VehicleCrewAction.ROTATING_TURRET
@@ -915,7 +914,7 @@ export class World {
                         ] = angle;
                     }
                     if (key === "s") {
-                        if (py_bool(turret.ai.coaxial_weapon)) {
+                        if (turret.ai.coaxial_weapon) {
                             // no calculated range for player
                             turret.ai.coaxial_weapon.ai.calculated_range = (
                                 turret.ai.coaxial_weapon.ai.range
@@ -1018,7 +1017,7 @@ export class World {
             return;
         }
         for (const role of crew) {
-            if (!py_bool(role.role_occupied) || role.human == null) {
+            if (!role.role_occupied || role.human == null) {
                 continue;
             }
             const human = role.human;
@@ -1034,7 +1033,7 @@ export class World {
                 ai.switch_task_exit_vehicle();
                 ai.update_task_exit_vehicle();
             }
-            if (role.human !== null || py_bool(role.role_occupied)) {
+            if (role.human !== null || role.role_occupied) {
                 role.human = null;
                 role.role_occupied = false;
                 human.render = true;
@@ -1060,20 +1059,20 @@ export class World {
 
         for (const b of this.exit_queue) {
             let message = b.name + " has exited the world area";
-            if (py_bool(b.is_human)) {
+            if (b.is_human) {
                 message += "\n  - faction: " + b.ai.squad.faction;
 
                 // exit vehicle
 
             }
 
-            if (py_bool(b.is_vehicle)) {
+            if (b.is_vehicle) {
                 for (const c of b.ai.turrets) {
                     this.remove_queue.push(c);
                 }
 
                 for (const c of this.grid_manager.get_all_objects()) {
-                    if (py_bool(c.is_hit_marker)) {
+                    if (c.is_hit_marker) {
                         if (c.ai.hit_object === b) {
                             this.remove_queue.push(c);
                         }
@@ -1086,9 +1085,9 @@ export class World {
 
             }
 
-            py_print(message);
+            console.log(message);
 
-            py_print("!!!! Process Exit Queue Needs a Rewrite !!!!! ");
+            console.log("!!!! Process Exit Queue Needs a Rewrite !!!!! ");
 
             // remove from the world
             this.remove_queue.push(b);
@@ -1106,7 +1105,7 @@ export class World {
 
         // if this is slow we could create our own wo_ category for hit markers
         for (const b of this.grid_manager.get_all_objects()) {
-            if (py_bool(b.is_hit_marker)) {
+            if (b.is_hit_marker) {
                 this.remove_queue.push(b);
             }
         }
@@ -1188,7 +1187,7 @@ export class World {
         // Spawn hit markers on damaged or wrecked vehicles
 
         for (const b of this.grid_manager.get_all_objects()) {
-            if (py_bool(b.is_vehicle) || py_bool(b.is_vehicle_wreck)) {
+            if (b.is_vehicle || b.is_vehicle_wreck) {
                 for (const hit of b.ai.collision_log) {
                     const marker = world_builder.spawn_object(
                         this, b.world_coords, "hit_marker", true
@@ -1205,13 +1204,13 @@ export class World {
         // ! note - this should be done after squads are created
         const candidates = [];
         for (const squad of this.tactical_ai[this.player_spawn_faction].squads) {
-            py_extend(candidates, squad.members);
+            candidates.push(...squad.members);
         }
 
         if (candidates.length > 0) {
             this.player = random.choice(candidates);
             this.player.is_player = true;
-            if (py_bool(this.player.ai.in_vehicle())) {
+            if (this.player.ai.in_vehicle()) {
                 // pass
             } else {
                 // same memory shape as AIHuman.switch_task_player_control.
@@ -1219,7 +1218,7 @@ export class World {
                 // name that is missing from memory as unknown and thinks.
                 this.player.ai.switch_task_player_control();
             }
-            py_print("You are now " + this.player.name);
+            console.log("You are now " + this.player.name);
             return true;
         } else {
             log.add_data(
@@ -1275,7 +1274,7 @@ export class World {
     // ---------------------------------------------------------------------------
     toggle_hit_markers(): void {
         // enable/disable hit markers
-        if (py_bool(this.hit_markers)) {
+        if (this.hit_markers) {
             this.hit_markers = false;
             this.remove_hit_markers();
             log.add_data("note", "Removed hit markers", true);
@@ -1290,16 +1289,16 @@ export class World {
     toggle_map(): void {
         // enable/disable map features
 
-        if (py_bool(this.map_enabled)) {
+        if (this.map_enabled) {
             this.map_enabled = false;
             for (const b of this.grid_manager.get_all_objects()) {
-                if (py_bool(b.is_map_pointer)) {
+                if (b.is_map_pointer) {
                     this.remove_queue.push(b);
                 }
             }
         } else {
             this.map_enabled = true;
-            py_print("map enabled :", "green= world area");
+            console.log("map enabled :", "green= world area");
 
             for (const b of this.world_areas) {
                 world_builder.spawn_map_pointer(this, b.world_coords, "normal");
@@ -1332,7 +1331,7 @@ export class World {
             if (this.time_since_last_text_clear > this.text_queue_clear_rate) {
                 this.time_since_last_text_clear = 0;
                 if (this.text_queue.length > 0) {
-                    py_list_pop(this.text_queue, 0);
+                    this.text_queue.shift();
                 }
             }
 
@@ -1351,11 +1350,11 @@ export class World {
             // update world menu -
             this.world_menu.update();
 
-            if (py_bool(this.debug_mode)) {
+            if (this.debug_mode) {
                 this.update_debug_info();
             }
 
-            if (py_bool(this.display_vehicle_text)) {
+            if (this.display_vehicle_text) {
                 this.update_vehicle_text();
             }
 
@@ -1381,42 +1380,42 @@ export class World {
         this.debug_text_queue = [];
         this.debug_text_queue.push("World scale: " + py_float_str(this.scale));
         this.debug_text_queue.push(
-            "Grid Square Count: " + py_str(py_len(this.grid_manager.index_map))
+            "Grid Square Count: " + this.grid_manager.index_map.size
         );
         this.debug_text_queue.push(
-            "World Objects: " + py_str(py_len(this.grid_manager.get_all_objects()))
+            "World Objects: " + this.grid_manager.get_all_objects().length
         );
         this.debug_text_queue.push(
-            "World Objects that Update: " + py_str(py_len(this.grid_manager.get_all_wo_update()))
+            "World Objects that Update: " + this.grid_manager.get_all_wo_update().length
         );
         this.debug_text_queue.push(
-            "Exited objects count: " + py_str(this.exited_object_count)
+            "Exited objects count: " + this.exited_object_count
         );
         for (const weapon_name of Object.keys(this.weapon_use)) {
             const count = this.weapon_use[weapon_name];
             this.debug_text_queue.push(
-                weapon_name + " use: " + py_str(count)
+                weapon_name + " use: " + count
             );
         }
-        this.debug_text_queue.push("Helmet bounces: " + py_str(this.helmet_bounces));
-        this.debug_text_queue.push("Body armor bounces: " + py_str(this.body_armor_bounces));
-        this.debug_text_queue.push("Medic Heals: " + py_str(this.medic_heals));
-        this.debug_text_queue.push("Mechanic Fixes: " + py_str(this.mechanic_fixes));
+        this.debug_text_queue.push("Helmet bounces: " + this.helmet_bounces);
+        this.debug_text_queue.push("Body armor bounces: " + this.body_armor_bounces);
+        this.debug_text_queue.push("Medic Heals: " + this.medic_heals);
+        this.debug_text_queue.push("Mechanic Fixes: " + this.mechanic_fixes);
         this.debug_text_queue.push("----- Player Stats -----");
         this.debug_text_queue.push("Player Name: " + this.player.name);
         this.debug_text_queue.push(
             "Player memory current task: " + this.player.ai.memory["current_task"]
         );
         this.debug_text_queue.push(
-            "Player Scale Modifier: " + py_str(this.player.scale_modifier)
+            "Player Scale Modifier: " + this.player.scale_modifier
         );
         this.debug_text_queue.push(
             "Player World Coords: " + py_str(math_2d.get_round_vector_2(this.player.world_coords))
         );
         this.debug_text_queue.push(
-            "Player Screen Coords: " + py_float_list_str(this.player.screen_coords)
+            "Player Screen Coords: " + format_float_list(this.player.screen_coords)
         );
-        this.debug_text_queue.push("Player altitude: " + py_str(this.player.altitude));
+        this.debug_text_queue.push("Player altitude: " + this.player.altitude);
         this.debug_text_queue.push(
             "Player Fatigue: " + py_str_round(this.player.ai.fatigue, 1, py_is_float_field(this.player.ai, "fatigue"))
         );
@@ -1424,17 +1423,17 @@ export class World {
             "Player Speed: " + py_float_str(this.player.ai.get_calculated_speed())
         );
         this.debug_text_queue.push(
-            "Player building overlap count: " + py_str(py_len(this.player.ai.building_list))
+            "Player building overlap count: " + this.player.ai.building_list.length
         );
         this.debug_text_queue.push(
-            "Terrain at player coords: " + py_str(this.player.grid_square.get_terrain_type(this.player.world_coords))
+            "Terrain at player coords: " + this.player.grid_square.get_terrain_type(this.player.world_coords)
         );
 
         this.debug_text_queue.push("----- Faction Stats ------");
         for (const b of Object.values(this.tactical_ai) as any[]) {
-            this.debug_text_queue.push(b.faction + " humans: " + py_str(py_len(b.allied_humans)));
+            this.debug_text_queue.push(b.faction + " humans: " + b.allied_humans.length);
             this.debug_text_queue.push(
-                b.faction + " vehicles: " + py_str(py_len(b.allied_crewed_vehicles))
+                b.faction + " vehicles: " + b.allied_crewed_vehicles.length
             );
         }
 
@@ -1458,21 +1457,21 @@ export class World {
 
         this.vehicle_text_queue = [];
 
-        if (py_bool(this.player.ai.in_vehicle())) {
+        if (this.player.ai.in_vehicle()) {
             const vehicle_role = this.player.ai.memory["task_vehicle_crew"]["vehicle_role"];
             const vehicle = vehicle_role.vehicle;
             this.vehicle_text_queue.push("Vehicle: " + vehicle.name);
 
-            if (py_bool(vehicle_role.is_driver)) {
+            if (vehicle_role.is_driver) {
                 // gauges
-                this.vehicle_text_queue.push("Engines on: " + py_str(vehicle.ai.engines_on));
+                this.vehicle_text_queue.push("Engines on: " + (vehicle.ai.engines_on ? "True" : "False"));
                 this.vehicle_text_queue.push(
-                    "Electrical system on: " + py_str(vehicle.ai.electrical_system_functioning)
+                    "Electrical system on: " + (vehicle.ai.electrical_system_functioning ? "True" : "False")
                 );
                 const fuel = vehicle.ai.read_fuel_gauge();
                 const current_fuel = fuel[0];
                 const max_fuel = fuel[1];
-                this.vehicle_text_queue.push("Fuel Gauge: " + py_str(current_fuel) + "/" + py_str(max_fuel));
+                this.vehicle_text_queue.push("Fuel Gauge: " + current_fuel + "/" + max_fuel);
                 this.vehicle_text_queue.push(
                     "Speed: " + py_float_str(py_round(vehicle.ai.current_speed, 1))
                 );
@@ -1483,14 +1482,14 @@ export class World {
                 this.vehicle_text_queue.push(
                     "acceleration: " + py_float_str(vehicle.ai.acceleration)
                 );
-                this.vehicle_text_queue.push("throttle: " + py_str(vehicle.ai.throttle));
-                this.vehicle_text_queue.push("brake: " + py_str(vehicle.ai.brake_power));
+                this.vehicle_text_queue.push("throttle: " + vehicle.ai.throttle);
+                this.vehicle_text_queue.push("brake: " + vehicle.ai.brake_power);
                 this.vehicle_text_queue.push(
-                    "wheel steering: " + py_str(vehicle.ai.wheel_steering)
+                    "wheel steering: " + vehicle.ai.wheel_steering
                 );
 
                 // airplane specific
-                if (py_bool(vehicle.is_airplane)) {
+                if (vehicle.is_airplane) {
                     this.vehicle_text_queue.push(
                         "altitude: " + py_str_round(vehicle.altitude, 1)
                     );
@@ -1512,75 +1511,75 @@ export class World {
                 }
             }
 
-            if (py_bool(vehicle_role.is_driver)) {
+            if (vehicle_role.is_driver) {
                 for (const role of vehicle.ai.vehicle_crew) {
-                    if (py_bool(role.role_occupied)) {
-                        if (py_bool(role.is_gunner)) {
+                    if (role.role_occupied) {
+                        if (role.is_gunner) {
                             this.vehicle_text_queue.push(
-                                "Gunner " + role.human.name + " Vehicle Targets: " + py_str(py_len(role.human.ai.vehicle_targets)) + " Action: " + py_str(role.human.ai.memory["task_vehicle_crew"]["current_action"])
+                                "Gunner " + role.human.name + " Vehicle Targets: " + role.human.ai.vehicle_targets.length + " Action: " + role.human.ai.memory["task_vehicle_crew"]["current_action"]
                             );
                         }
                     }
                 }
             }
 
-            if (py_bool(vehicle_role.is_commander)) {
+            if (vehicle_role.is_commander) {
                 for (const role of vehicle.ai.vehicle_crew) {
-                    if (py_bool(role.role_occupied)) {
-                        if (py_bool(role.is_gunner)) {
+                    if (role.role_occupied) {
+                        if (role.is_gunner) {
                             this.vehicle_text_queue.push(
-                                "Gunner " + role.human.name + " Vehicle Targets: " + py_str(py_len(role.human.ai.vehicle_targets)) + " Action: " + py_str(role.human.ai.memory["task_vehicle_crew"]["current_action"])
+                                "Gunner " + role.human.name + " Vehicle Targets: " + role.human.ai.vehicle_targets.length + " Action: " + role.human.ai.memory["task_vehicle_crew"]["current_action"]
                             );
                         }
-                        if (py_bool(role.is_driver)) {
+                        if (role.is_driver) {
                             this.vehicle_text_queue.push(
-                                "Driver " + role.human.name + ": " + py_str(role.human.ai.memory["task_vehicle_crew"]["current_action"])
+                                "Driver " + role.human.name + ": " + role.human.ai.memory["task_vehicle_crew"]["current_action"]
                             );
                         }
                     }
                 }
             }
 
-            if (py_bool(vehicle_role.is_gunner)) {
+            if (vehicle_role.is_gunner) {
                 const turret = vehicle_role.turret;
                 this.vehicle_text_queue.push(
                     "Vehicle angle: " + py_float_str(vehicle.rotation_angle)
                 );
                 this.vehicle_text_queue.push("Turret angle: " + py_float_str(turret.rotation_angle));
 
-                if (py_bool(turret.ai.primary_weapon)) {
+                if (turret.ai.primary_weapon) {
                     this.vehicle_text_queue.push("");
                     const weapon = turret.ai.primary_weapon;
                     this.vehicle_text_queue.push("Weapon: " + weapon.name);
-                    if (py_bool(weapon.ai.action_jammed)) {
+                    if (weapon.ai.action_jammed) {
                         this.vehicle_text_queue.push(" - action jammed");
                     }
-                    if (py_bool(weapon.ai.damaged)) {
+                    if (weapon.ai.damaged) {
                         this.vehicle_text_queue.push(" - damaged");
                     }
                     const ammo = this.player.ai.check_ammo(weapon, vehicle);
                     const ammo_gun = ammo[0];
                     const ammo_inventory = ammo[1];
                     this.vehicle_text_queue.push(
-                        " - ammo " + py_str(ammo_gun) + "/" + py_str(ammo_inventory)
+                        " - ammo " + ammo_gun + "/" + ammo_inventory
                     );
                 }
 
-                if (py_bool(turret.ai.coaxial_weapon)) {
+                if (turret.ai.coaxial_weapon) {
                     this.vehicle_text_queue.push("");
                     const weapon = turret.ai.coaxial_weapon;
                     this.vehicle_text_queue.push("Weapon: " + weapon.name);
-                    if (py_bool(weapon.ai.action_jammed)) {
+                    if (weapon.ai.action_jammed) {
                         this.vehicle_text_queue.push(" - action jammed");
                     }
-                    if (py_bool(weapon.ai.damaged)) {
+                    if (weapon.ai.damaged) {
                         this.vehicle_text_queue.push(" - damaged");
                     }
                     const ammo = this.player.ai.check_ammo(weapon, vehicle);
                     const ammo_gun = ammo[0];
                     const ammo_inventory = ammo[1];
                     this.vehicle_text_queue.push(
-                        " - ammo " + py_str(ammo_gun) + "/" + py_str(ammo_inventory)
+                        " - ammo " + ammo_gun + "/" + ammo_inventory
                     );
                 }
             }
