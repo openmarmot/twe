@@ -7,8 +7,7 @@
  * any AI would be handled by ai_human
  */
 
-import { py_bool, py_eq, py_get, py_in, py_iter, py_len, py_list_remove, py_mark_float, py_print, py_set, py_str } from "../ts_compat/py_runtime.js";
-import { py_floordiv, py_int, py_mod, py_range } from "../ts_compat/python_semantics.js";
+import { py_mark_float } from "../ts_compat/py_runtime.js";
 import { copy, deepcopy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
 import * as math from "../ts_compat/math.js";
@@ -117,20 +116,20 @@ export class AIVehicle {
         // armor grade steel thickness in mm. standard soft aluminum/steel is a 0-1
         // this is the main vehicle
         this.vehicle_armor = {};
-        py_set(this.vehicle_armor, "top", [0, 0, 0]);
-        py_set(this.vehicle_armor, "bottom", [0, 0, 0]);
-        py_set(this.vehicle_armor, "left", [0, 0, 0]);
-        py_set(this.vehicle_armor, "right", [0, 0, 0]);
-        py_set(this.vehicle_armor, "front", [0, 0, 0]);
-        py_set(this.vehicle_armor, "rear", [0, 0, 0]);
+        this.vehicle_armor.top = [0, 0, 0];
+        this.vehicle_armor.bottom = [0, 0, 0];
+        this.vehicle_armor.left = [0, 0, 0];
+        this.vehicle_armor.right = [0, 0, 0];
+        this.vehicle_armor.front = [0, 0, 0];
+        this.vehicle_armor.rear = [0, 0, 0];
         // specific armor for the passenger compartment
         this.passenger_compartment_armor = {};
-        py_set(this.passenger_compartment_armor, "top", [0, 0, 0]);
-        py_set(this.passenger_compartment_armor, "bottom", [0, 0, 0]);
-        py_set(this.passenger_compartment_armor, "left", [0, 0, 0]);
-        py_set(this.passenger_compartment_armor, "right", [0, 0, 0]);
-        py_set(this.passenger_compartment_armor, "front", [0, 0, 0]);
-        py_set(this.passenger_compartment_armor, "rear", [0, 0, 0]);
+        this.passenger_compartment_armor.top = [0, 0, 0];
+        this.passenger_compartment_armor.bottom = [0, 0, 0];
+        this.passenger_compartment_armor.left = [0, 0, 0];
+        this.passenger_compartment_armor.right = [0, 0, 0];
+        this.passenger_compartment_armor.front = [0, 0, 0];
+        this.passenger_compartment_armor.rear = [0, 0, 0];
         // results in a chance for high damage from a passenger compartment hit
         // this is meant to be large caliber ammo - like tank shells
         this.passenger_compartment_ammo_racks = false;
@@ -141,9 +140,9 @@ export class AIVehicle {
         // gears
         this.transmission = {};
         this.current_gear = "drive";
-        py_set(this.transmission, "drive", [1]);
-        py_set(this.transmission, "neutral", [0]);
-        py_set(this.transmission, "reverse", [(-(1))]);
+        this.transmission.drive = [1];
+        this.transmission.neutral = [0];
+        this.transmission.reverse = [(-(1))];
         // --- components ---
         // turrets - these are spawned and are in world
         // !! Note these should be added in order of importance due to know the driver handles requests
@@ -284,13 +283,13 @@ export class AIVehicle {
 
         hit = new HitData(this.owner, projectile, penetration, side, distance, compartment_hit, result, pen_value, armor_value);
         this.collision_log.push(hit);
-        if (py_bool(this.owner.world.hit_markers)) {
+        if (this.owner.world.hit_markers) {
             marker = world_builder.spawn_object(this.owner.world, this.owner.world_coords, "hit_marker", true);
             marker.ai.setup(this.owner, hit);
         }
         // allow human to respond to hit
-        for (b of py_iter(this.vehicle_crew)) {
-            if (py_bool(b.role_occupied)) {
+        for (b of this.vehicle_crew) {
+            if (b.role_occupied) {
                 b.human.ai.handle_event("vehicle_hit", hit);
             }
         }
@@ -298,11 +297,11 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     attach_tow_object(tow_object: any) {
         // attach an object for towing
-        if (py_bool((this.towed_object !== null))) {
+        if (this.towed_object !== null) {
             this.detach_tow_object();
         }
         this.towed_object = tow_object;
-        if (py_bool(this.towed_object.is_vehicle)) {
+        if (this.towed_object.is_vehicle) {
             this.towed_object.ai.in_tow = true;
         }
     }
@@ -311,9 +310,9 @@ export class AIVehicle {
         // returns a bool as to whether a specific human is in the vehicle
         let role: any;
 
-        for (role of py_iter(this.vehicle_crew)) {
-            if (py_bool(role.role_occupied)) {
-                if (py_bool(py_eq(role.human, human))) {
+        for (role of this.vehicle_crew) {
+            if (role.role_occupied) {
+                if (role.human === human) {
                     return true;
                 }
             }
@@ -325,8 +324,8 @@ export class AIVehicle {
         // returns a bool as to whether the vehicle is full
         let role: any;
 
-        for (role of py_iter(this.vehicle_crew)) {
-            if (py_bool((role.role_occupied === false))) {
+        for (role of this.vehicle_crew) {
+            if (role.role_occupied === false) {
                 return false;
             }
         }
@@ -337,8 +336,8 @@ export class AIVehicle {
         // returns bool as to whether any humans are crewing the vehicle
         let role: any;
 
-        for (role of py_iter(this.vehicle_crew)) {
-            if (py_bool(role.role_occupied)) {
+        for (role of this.vehicle_crew) {
+            if (role.role_occupied) {
                 return true;
             }
         }
@@ -363,40 +362,41 @@ export class AIVehicle {
         let penetration: any;
 
         primary_turret = null;
-        for (turret of py_iter(this.turrets)) {
-            if (py_bool(turret.ai.primary_turret)) {
+        for (turret of this.turrets) {
+            if (turret.ai.primary_turret) {
                 primary_turret = turret;
                 break;
             }
         }
-        if (py_bool((primary_turret === null))) {
+        if (primary_turret === null) {
             return 0;
         }
         primary_weapon = primary_turret.ai.primary_weapon;
-        if (py_bool((primary_weapon === null))) {
+        if (primary_weapon === null) {
             return 0;
         }
         magazine = primary_weapon.ai.magazine;
-        if (py_bool((magazine === null))) {
+        if (magazine === null) {
             return 0;
         }
         // note - if magazine is empty we return 0, but the vehicle may still be
         // a threat if it reloads. threat scoring handles this by also considering armor
-        if (py_bool(py_eq(py_len(magazine.ai.projectiles), 0))) {
+        if (magazine.ai.projectiles.length === 0) {
             return 0;
         }
-        projectile = py_get(magazine.ai.projectiles, (-(1)));
+        projectile = magazine.ai.projectiles[magazine.ai.projectiles.length - 1];
         projectile_type = projectile.ai.projectile_type;
-        if (py_bool((!(py_in(penetration_calculator.projectile_data, projectile_type))))) {
+        if (!Object.prototype.hasOwnProperty.call(penetration_calculator.projectile_data, projectile_type)) {
             return 0;
         }
-        if (py_bool((distance >= penetration_calculator.max_distance))) {
-            return py_get(py_get(penetration_calculator.projectile_data, projectile_type), py_str(penetration_calculator.max_distance));
+        if (distance >= penetration_calculator.max_distance) {
+            return penetration_calculator.projectile_data[projectile_type][penetration_calculator.max_distance];
         }
-        lower_distance = py_int((py_floordiv(distance, 500) * 500));
-        upper_distance = py_int((lower_distance + 500));
-        lower_pen = py_get(py_get(penetration_calculator.projectile_data, projectile_type), py_str(lower_distance));
-        upper_pen = py_get(py_get(penetration_calculator.projectile_data, projectile_type), py_str(upper_distance));
+        // 500 m steps, floored toward -infinity the way Python // does.
+        lower_distance = Math.floor(distance / 500) * 500;
+        upper_distance = lower_distance + 500;
+        lower_pen = penetration_calculator.projectile_data[projectile_type][lower_distance];
+        upper_pen = penetration_calculator.projectile_data[projectile_type][upper_distance];
         t = ((distance - lower_distance) / 500);
         penetration = (lower_pen + (t * (upper_pen - lower_pen)));
         return penetration;
@@ -408,46 +408,46 @@ export class AIVehicle {
         let b: any;
 
         // front left
-        wheel_count = py_len(this.front_left_wheels);
-        for (b of py_iter(this.front_left_wheels)) {
-            if (py_bool(b.ai.destroyed)) {
+        wheel_count = this.front_left_wheels.length;
+        for (b of this.front_left_wheels) {
+            if (b.ai.destroyed) {
                 wheel_count -= 1;
             }
         }
-        if (py_bool((wheel_count < this.min_wheels_per_side_front))) {
+        if (wheel_count < this.min_wheels_per_side_front) {
             this.vehicle_disabled = true;
             return;
         }
         // front right
-        wheel_count = py_len(this.front_right_wheels);
-        for (b of py_iter(this.front_right_wheels)) {
-            if (py_bool(b.ai.destroyed)) {
+        wheel_count = this.front_right_wheels.length;
+        for (b of this.front_right_wheels) {
+            if (b.ai.destroyed) {
                 wheel_count -= 1;
             }
         }
-        if (py_bool((wheel_count < this.min_wheels_per_side_front))) {
+        if (wheel_count < this.min_wheels_per_side_front) {
             this.vehicle_disabled = true;
             return;
         }
         // rear left
-        wheel_count = py_len(this.rear_left_wheels);
-        for (b of py_iter(this.rear_left_wheels)) {
-            if (py_bool(b.ai.destroyed)) {
+        wheel_count = this.rear_left_wheels.length;
+        for (b of this.rear_left_wheels) {
+            if (b.ai.destroyed) {
                 wheel_count -= 1;
             }
         }
-        if (py_bool((wheel_count < this.min_wheels_per_side_rear))) {
+        if (wheel_count < this.min_wheels_per_side_rear) {
             this.vehicle_disabled = true;
             return;
         }
         // rear right
-        wheel_count = py_len(this.rear_right_wheels);
-        for (b of py_iter(this.rear_right_wheels)) {
-            if (py_bool(b.ai.destroyed)) {
+        wheel_count = this.rear_right_wheels.length;
+        for (b of this.rear_right_wheels) {
+            if (b.ai.destroyed) {
                 wheel_count -= 1;
             }
         }
-        if (py_bool((wheel_count < this.min_wheels_per_side_rear))) {
+        if (wheel_count < this.min_wheels_per_side_rear) {
             this.vehicle_disabled = true;
             return;
         }
@@ -455,8 +455,8 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     detach_tow_object() {
         // detach an object that we are towing
-        if (py_bool((!(py_eq(this.towed_object, null))))) {
-            if (py_bool(this.towed_object.is_vehicle)) {
+        if (this.towed_object !== null) {
+            if (this.towed_object.is_vehicle) {
                 this.towed_object.ai.in_tow = false;
             }
             this.towed_object = null;
@@ -465,10 +465,10 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     event_collision(event_data: any) {
         // handle a collision event
-        if (py_bool(event_data.is_projectile)) {
+        if (event_data.is_projectile) {
             this.projectile_collision(event_data);
-        } else if (py_bool(event_data.is_grenade)) {
-            py_print("bonk");
+        } else if (event_data.is_grenade) {
+            console.log("bonk");
         } else {
             log.add_data("error", ("ai_vehicle event_collision - unhandled collision type" + event_data.name), true);
         }
@@ -476,9 +476,9 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     event_add_inventory(event_data: any) {
         // add an object to the inventory
-        if (py_bool(event_data.is_human)) {
+        if (event_data.is_human) {
             // we don't want humans in here
-            py_print("! Error - human added to vehicle inventory");
+            console.log("! Error - human added to vehicle inventory");
         // put whatever it is in the inventory
         } else {
             this.inventory.push(event_data);
@@ -487,10 +487,11 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     event_remove_inventory(event_data: any) {
         // remove an object from the inventory
-        if (py_bool(py_in(this.inventory, event_data))) {
-            py_list_remove(this.inventory, event_data);
-            if (py_bool(event_data.is_radio)) {
-                if (py_bool(py_eq(this.radio, event_data))) {
+        const removed_index = this.inventory.indexOf(event_data);
+        if (removed_index !== -1) {
+            this.inventory.splice(removed_index, 1);
+            if (event_data.is_radio) {
+                if (this.radio === event_data) {
                     this.radio = null;
                 }
             }
@@ -508,7 +509,7 @@ export class AIVehicle {
         // the blast already reached this vehicle. open crew are handled there.
         // what remains is splinters into the roof, which a thin can does not pierce.
         compartment = random.choice(["vehicle_body", "passenger_compartment"]);
-        for (b of py_range(throwable.ai.shrapnel_count).toArray()) {
+        for (b = 0; b < throwable.ai.shrapnel_count; b++) {
             // special code to make sure the shrapnel hits the top armor
             shrapnel = world_builder.spawn_object(this.owner.world, this.owner.world_coords, "projectile", false);
             shrapnel.ai.projectile_type = "shrapnel";
@@ -516,7 +517,7 @@ export class AIVehicle {
             shrapnel.ai.starting_coords = copy(this.owner.world_coords);
             shrapnel.ai.shooter = throwable.ai.equipper;
             shrapnel.ai.weapon = throwable;
-            if (py_bool(py_eq(compartment, "vehicle_body"))) {
+            if (compartment === "vehicle_body") {
                 this.projectile_hit_vehicle_body(shrapnel, "top", 0);
             } else {
                 this.projectile_hit_passenger_compartment(shrapnel, "top", 0);
@@ -534,20 +535,20 @@ export class AIVehicle {
         let tank: any;
         let offset: any;
 
-        if (py_bool(py_eq(damaged_component, "driver_projectile"))) {
-            for (role of py_iter(this.vehicle_crew)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? (role.role_occupied) : _t)(py_eq(role.role_name, "driver"))))) {
+        if (damaged_component === "driver_projectile") {
+            for (role of this.vehicle_crew) {
+                if (role.role_name === "driver" && role.role_occupied) {
                     role.human.ai.handle_event("collision", projectile);
                     return;
                 }
             }
-            if (py_bool(py_eq(random.randint(0, 1), 0))) {
+            if (random.randint(0, 1) === 0) {
                 this.on_fire = true;
             }
-        } else if (py_bool(py_eq(damaged_component, "engine"))) {
-            for (b of py_iter(this.engines)) {
+        } else if (damaged_component === "engine") {
+            for (b of this.engines) {
                 b.ai.damaged = true;
-                if (py_bool(b.ai.internal_combustion)) {
+                if (b.ai.internal_combustion) {
                     // smoke!
                     heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
                     smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, b.ai.exhaust_position_offset);
@@ -556,59 +557,59 @@ export class AIVehicle {
                 }
             }
             this.vehicle_disabled = true;
-        } else if (py_bool(py_eq(damaged_component, "all_crew"))) {
-            for (role of py_iter(this.vehicle_crew)) {
-                if (py_bool(role.role_occupied)) {
+        } else if (damaged_component === "all_crew") {
+            for (role of this.vehicle_crew) {
+                if (role.role_occupied) {
                     role.human.ai.handle_event("collision", projectile);
                 }
             }
-        } else if (py_bool(py_eq(damaged_component, "random_crew_projectile"))) {
-            for (role of py_iter(this.vehicle_crew)) {
-                if (py_bool(role.role_occupied)) {
-                    if (py_bool(py_eq(random.randint(0, 1), 1))) {
+        } else if (damaged_component === "random_crew_projectile") {
+            for (role of this.vehicle_crew) {
+                if (role.role_occupied) {
+                    if (random.randint(0, 1) === 1) {
                         role.human.ai.handle_event("collision", projectile);
                     }
                 }
             }
-        } else if (py_bool(py_eq(damaged_component, "random_crew_explosion"))) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((this.on_fire === false)) : _t)(this.fuel_leak)))) {
-                if (py_bool(py_eq(random.randint(0, 1), 0))) {
+        } else if (damaged_component === "random_crew_explosion") {
+            if (this.fuel_leak && (this.on_fire === false)) {
+                if (random.randint(0, 1) === 0) {
                     this.on_fire = true;
                 }
             }
-            for (role of py_iter(this.vehicle_crew)) {
-                if (py_bool(role.role_occupied)) {
-                    if (py_bool(py_eq(random.randint(0, 1), 1))) {
+            for (role of this.vehicle_crew) {
+                if (role.role_occupied) {
+                    if (random.randint(0, 1) === 1) {
                         role.human.ai.handle_event("explosion", 100);
                     }
                 }
             }
-        } else if (py_bool(py_eq(damaged_component, "random_crew_fire"))) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((this.on_fire === false)) : _t)(this.fuel_leak)))) {
-                if (py_bool(py_eq(random.randint(0, 1), 0))) {
+        } else if (damaged_component === "random_crew_fire") {
+            if (this.fuel_leak && (this.on_fire === false)) {
+                if (random.randint(0, 1) === 0) {
                     this.on_fire = true;
                 }
             }
-            for (role of py_iter(this.vehicle_crew)) {
-                if (py_bool(role.role_occupied)) {
-                    if (py_bool(py_eq(random.randint(0, 1), 1))) {
+            for (role of this.vehicle_crew) {
+                if (role.role_occupied) {
+                    if (random.randint(0, 1) === 1) {
                         role.human.ai.handle_hit_with_flame();
                     }
                 }
             }
-        } else if (py_bool(py_eq(damaged_component, "ammo_rack"))) {
+        } else if (damaged_component === "ammo_rack") {
             temp = random.randint(0, this.ammo_rack_capacity);
-            if (py_bool((temp < py_len(this.ammo_rack)))) {
+            if (temp < this.ammo_rack.length) {
                 this.handle_component_damage("random_crew_explosion", projectile);
                 this.handle_component_damage("random_crew_explosion", projectile);
                 this.handle_component_damage("engine", projectile);
                 this.vehicle_disabled = true;
-                for (b of py_iter(this.turrets)) {
+                for (b of this.turrets) {
                     b.ai.turret_jammed = true;
-                    if (py_bool(b.ai.primary_weapon)) {
+                    if (b.ai.primary_weapon) {
                         b.ai.primary_weapon.ai.damaged = true;
                     }
-                    if (py_bool(b.ai.coaxial_weapon)) {
+                    if (b.ai.coaxial_weapon) {
                         b.ai.coaxial_weapon.ai.damaged = true;
                     }
                 }
@@ -616,8 +617,8 @@ export class AIVehicle {
                 return true;
             }
             return false;
-        } else if (py_bool(py_eq(damaged_component, "miraculously unharmed"))) {
-        } else if (py_bool(py_eq(damaged_component, "fuel_tank"))) {
+        } else if (damaged_component === "miraculously unharmed") {
+        } else if (damaged_component === "fuel_tank") {
             tank = random.choice(this.fuel_tanks);
             this.fuel_leak = true;
             // fuel tank should be a ai_container
@@ -626,18 +627,18 @@ export class AIVehicle {
             tank.ai.container_integrity -= random.uniform(0.1, 0.3);
             // spawn heavy smoke from fuel leak - multiple positions for volume
             heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
-            for (offset of py_iter([[50, 0], [40, 15], [40, (-(15))]])) {
+            for (offset of [[50, 0], [40, 15], [40, (-(15))]]) {
                 smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, offset);
                 world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 30);
             }
-            if (py_bool(py_eq(random.randint(0, 1), 0))) {
+            if (random.randint(0, 1) === 0) {
                 this.on_fire = true;
             }
-            if (py_bool(py_eq(random.randint(0, 1), 0))) {
+            if (random.randint(0, 1) === 0) {
                 this.handle_component_damage("random_crew_fire", projectile);
             }
         } else {
-            log.add_data("error", `ai_vehicle.handle_component_damage unrecognized damage:${py_str(damaged_component)}`, true);
+            log.add_data("error", `ai_vehicle.handle_component_damage unrecognized damage:${damaged_component}`, true);
         }
     }
     // ---------------------------------------------------------------------------
@@ -665,18 +666,18 @@ export class AIVehicle {
         // overrides base handle_event
         // EVENT - text describing event
         // event_data - most likely a world_object but could be anything
-        if (py_bool(py_eq(event, "add_inventory"))) {
+        if (event === "add_inventory") {
             this.event_add_inventory(event_data);
-        } else if (py_bool(py_eq(event, "collision"))) {
+        } else if (event === "collision") {
             this.event_collision(event_data);
-        } else if (py_bool(py_eq(event, "explosion"))) {
+        } else if (event === "explosion") {
             this.handle_explosion(event_data);
-        } else if (py_bool(py_eq(event, "remove_inventory"))) {
+        } else if (event === "remove_inventory") {
             this.event_remove_inventory(event_data);
-        } else if (py_bool(py_eq(event, "throwable_explosion_on_top_of_vehicle"))) {
+        } else if (event === "throwable_explosion_on_top_of_vehicle") {
             this.event_throwable_explosion_on_top_of_vehicle(event_data);
         } else {
-            py_print(((("Error: " + this.owner.name) + " cannot handle event ") + event));
+            console.log("Error: " + this.owner.name + " cannot handle event " + event);
         }
     }
     // ---------------------------------------------------------------------------
@@ -700,8 +701,8 @@ export class AIVehicle {
         let relative_angle: any;
         let armor_thickness: any;
 
-        power = py_get(event_data, "power");
-        explosion_coords = py_get(event_data, "coords");
+        power = event_data.power;
+        explosion_coords = event_data.coords;
         // Calculate which side of the vehicle was hit
         const _u1 = math_2d.get_collision_half_extents(this.owner);
         half_length = _u1[0];
@@ -710,21 +711,21 @@ export class AIVehicle {
         hit_side = _u2[0];
         relative_angle = _u2[1];
         // Get armor thickness for the hit side (including spaced armor)
-        armor_thickness = (py_get(py_get(this.vehicle_armor, hit_side), 0) + py_get(py_get(this.vehicle_armor, hit_side), 2));
+        armor_thickness = (this.vehicle_armor[hit_side][0] + this.vehicle_armor[hit_side][2]);
         // plate stops the blast. an open compartment, or a skin under 5 mm, does not.
         // power under 40 is the fringe of a burst and does not reach open crew.
         // a thick plate still needs the shell body to defeat it. tracks are not modeled.
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : ((((_t: any) => py_bool(_t) ? ((power >= 40)) : _t)(this.open_top))))((armor_thickness < 5))))) {
+        if (armor_thickness < 5 || (this.open_top && power >= 40)) {
             this.handle_component_damage("random_crew_explosion", null);
         }
     }
     // ---------------------------------------------------------------------------
     handle_hit_with_flame() {
         // handle the vehicle being hit with flame
-        if (py_bool(this.open_top)) {
+        if (this.open_top) {
             this.handle_component_damage("random_crew_fire", null);
             this.on_fire = true;
-        } else if (py_bool(py_eq(random.randint(0, 3), 3))) {
+        } else if (random.randint(0, 3) === 3) {
             this.handle_component_damage("random_crew_fire", null);
         }
     }
@@ -748,16 +749,16 @@ export class AIVehicle {
         //         
         let chance: any;
 
-        if (py_bool((has_racks === false))) {
+        if (has_racks === false) {
             return false;
         }
         // 1 in 2 after a burst, 1 in 3 for intact shot
-        if (py_bool(internal_burst)) {
+        if (internal_burst) {
             chance = 2;
         } else {
             chance = 3;
         }
-        if (py_bool((!(py_eq(random.randint(1, chance), 1))))) {
+        if (random.randint(1, chance) !== 1) {
             return false;
         }
         return (this.handle_component_damage("ammo_rack", projectile) === true);
@@ -774,28 +775,28 @@ export class AIVehicle {
         let choice: any;
 
         engine_this_end = false;
-        if (py_bool((((_t: any) => py_bool(_t) ? (this.engine_at_front) : _t)(py_eq(side, "front"))))) {
+        if (side === "front" && this.engine_at_front) {
             engine_this_end = true;
-        } else if (py_bool((((_t: any) => py_bool(_t) ? ((this.engine_at_front === false)) : _t)(py_eq(side, "rear"))))) {
+        } else if (side === "rear" && (this.engine_at_front === false)) {
             engine_this_end = true;
         }
         candidates = [];
-        if (py_bool((((_t: any) => py_bool(_t) ? ((py_len(this.engines) > 0)) : _t)(engine_this_end)))) {
+        if (engine_this_end && (this.engines.length > 0)) {
             candidates.push("engine");
         }
-        if (py_bool((((_t: any) => py_bool(_t) ? ((py_len(this.fuel_tanks) > 0)) : _t)(py_in(["left", "right", "rear"], side))))) {
+        if (["left", "right", "rear"].includes(side) && (this.fuel_tanks.length > 0)) {
             candidates.push("fuel_tank");
         }
-        if (py_bool(py_eq(py_len(candidates), 0))) {
+        if (candidates.length === 0) {
             return "";
         }
         // the component fills part of that face, not the whole plate
-        if (py_bool(py_eq(random.randint(0, 1), 0))) {
+        if (random.randint(0, 1) === 0) {
             return "";
         }
         choice = random.choice(candidates);
         this.handle_component_damage(choice, projectile);
-        if (py_bool(py_eq(choice, "engine"))) {
+        if (choice === "engine") {
             return "engine";
         }
         return "fuel tank";
@@ -812,20 +813,20 @@ export class AIVehicle {
         let _: any;
         let shrapnel: any;
 
-        if (py_bool((attempts === null))) {
+        if (attempts === null) {
             attempts = random.randint(1, 3);
             keep_all = false;
         }
         spawned = 0;
-        for (_ of py_range(attempts).toArray()) {
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : (py_eq(random.randint(0, 2), 0)))(keep_all)))) {
+        for (_ = 0; _ < attempts; _++) {
+            if (keep_all || random.randint(0, 2) === 0) {
                 shrapnel = world_builder.spawn_object(this.owner.world, this.owner.world_coords, "projectile", false);
                 shrapnel.ai.projectile_type = "shrapnel";
                 shrapnel.name = "shrapnel";
                 shrapnel.ai.starting_coords = copy(this.owner.world_coords);
                 shrapnel.ai.shooter = projectile.ai.shooter;
                 shrapnel.ai.weapon = projectile.ai.weapon;
-                if (py_bool(py_eq(compartment, "passenger_compartment"))) {
+                if (compartment === "passenger_compartment") {
                     this.handle_component_damage("random_crew_projectile", shrapnel);
                 // vehicle_body
                 } else {
@@ -852,20 +853,20 @@ export class AIVehicle {
         let b: any;
 
         // nothing to start. engines[0] below is only valid when the list is non-empty.
-        if (py_bool(py_eq(py_len(this.engines), 0))) {
+        if (this.engines.length === 0) {
             return;
         }
         // check batteries
         // for now we are just checking if any of the batteries have any juice
         // note - once the engines use magnetos or compression and dont need
         // a functioning battery to keep going once started.
-        if (py_bool((((_t: any) => py_bool(_t) ? (py_get(this.engines, 0).ai.internal_combustion) : _t)((this.electrical_system_functioning === false))))) {
+        if ((this.electrical_system_functioning === false) && this.engines[0].ai.internal_combustion) {
             return;
         }
         // turn engines on
-        for (b of py_iter(this.engines)) {
-            if (py_bool(py_eq(b.ai.engine_on, false))) {
-                if (py_bool((b.ai.damaged === false))) {
+        for (b of this.engines) {
+            if (b.ai.engine_on === false) {
+                if (b.ai.damaged === false) {
                     b.ai.engine_on = true;
                 }
             }
@@ -877,8 +878,8 @@ export class AIVehicle {
         // handle stopping the engines
         let b: any;
 
-        for (b of py_iter(this.engines)) {
-            if (py_bool(py_eq(b.ai.engine_on, true))) {
+        for (b of this.engines) {
+            if (b.ai.engine_on === true) {
                 b.ai.engine_on = false;
             }
         }
@@ -888,14 +889,14 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     handle_steer_left() {
         // recieve left steering input
-        if (py_bool((this.owner.altitude < 1))) {
+        if (this.owner.altitude < 1) {
             this.wheel_steering = 1;
         }
     }
     // ---------------------------------------------------------------------------
     handle_steer_right() {
         // recieve left steering input
-        if (py_bool((this.owner.altitude < 1))) {
+        if (this.owner.altitude < 1) {
             this.wheel_steering = (-(1));
         }
     }
@@ -908,12 +909,12 @@ export class AIVehicle {
     handle_throttle_up() {
         // adjust the throttle a bit over time
         // ! note - nothing actually uses this apparently..
-        if (py_bool(py_eq(this.current_speed, 0))) {
+        if (this.current_speed === 0) {
             this.tracks_enabled = true;
             this.spawn_engine_exhaust();
         }
         this.throttle += (1 * this.owner.world.time_passed_seconds);
-        if (py_bool((this.throttle > 1))) {
+        if (this.throttle > 1) {
             this.throttle = 1;
         }
         // throttle_zero stays as set. true is the ground-vehicle default and
@@ -924,7 +925,7 @@ export class AIVehicle {
         // adjust the throttle a bit over time
         // note nothing actuall uses this apparently
         this.throttle -= (1 * this.owner.world.time_passed_seconds);
-        if (py_bool((this.throttle < 0))) {
+        if (this.throttle < 0) {
             this.throttle = 0;
         }
     }
@@ -940,10 +941,10 @@ export class AIVehicle {
         // return throttle to neutral
         // we want this to happen no matter what if the vehicle is disabled
         // otherwise there can be a continious smoke output from throttle>0 with no movement
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (this.vehicle_disabled))(this.throttle_zero)))) {
+        if (this.throttle_zero || this.vehicle_disabled) {
             this.throttle = math_2d.regress_to_zero(this.throttle, time_passed);
         }
-        if (py_bool(this.brake_zero)) {
+        if (this.brake_zero) {
             this.brake_power = math_2d.regress_to_zero(this.brake_power, time_passed);
         }
         // aierlons
@@ -956,9 +957,10 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     projectile_bounce(projectile: any) {
         // bounce/deflect a projectile
-        if (py_bool(py_eq(random.randint(0, 3), 3))) {
+        if (random.randint(0, 3) === 3) {
             projectile.ai.flightTime = (projectile.ai.maxTime - random.uniform(0.2, 0.5));
-            projectile.rotation_angle = py_mod((projectile.rotation_angle + 180), 360);
+            // Python % keeps the sign of the divisor, so a negative angle stays in [0, 360).
+            projectile.rotation_angle = ((projectile.rotation_angle + 180) % 360 + 360) % 360;
             projectile.rotation_angle += random.randint((-(30)), 30);
             projectile.heading = math_2d.get_heading_from_rotation(projectile.rotation_angle);
             projectile.ai.ignore_list = [this.owner];
@@ -991,49 +993,49 @@ export class AIVehicle {
         hit_height = random.choice(["high", "low"]);
         area_hit_options = [];
         possible_turrets = [];
-        if (py_bool(py_eq(hit_height, "high"))) {
-            for (b of py_iter(this.turrets)) {
-                if (py_bool(py_eq(b.ai.vehicle_mount_side, "top"))) {
+        if (hit_height === "high") {
+            for (b of this.turrets) {
+                if (b.ai.vehicle_mount_side === "top") {
                     possible_turrets.push(b);
                 }
             }
             area_hit_options.push("passenger_compartment");
         }
-        if (py_bool(py_eq(hit_height, "low"))) {
-            for (b of py_iter(this.turrets)) {
-                if (py_bool(py_eq(b.ai.vehicle_mount_side, hit_side))) {
+        if (hit_height === "low") {
+            for (b of this.turrets) {
+                if (b.ai.vehicle_mount_side === hit_side) {
                     possible_turrets.push(b);
                 }
             }
             area_hit_options.push("vehicle_body");
-            if (py_bool(py_in(["left", "right"], hit_side))) {
+            if (["left", "right"].includes(hit_side)) {
                 area_hit_options.push("wheels");
             }
         }
-        if (py_bool((py_len(possible_turrets) > 0))) {
+        if (possible_turrets.length > 0) {
             area_hit_options.push("turret");
         }
         area_hit = random.choice(area_hit_options);
         // ! Note : it is important that these subfunctions remove projectile from world if it doesn't bounce
-        if (py_bool(py_eq(area_hit, "vehicle_body"))) {
+        if (area_hit === "vehicle_body") {
             this.projectile_hit_vehicle_body(projectile, hit_side, relative_angle);
-        } else if (py_bool(py_eq(area_hit, "passenger_compartment"))) {
+        } else if (area_hit === "passenger_compartment") {
             this.projectile_hit_passenger_compartment(projectile, hit_side, relative_angle);
-        } else if (py_bool(py_eq(area_hit, "wheels"))) {
+        } else if (area_hit === "wheels") {
             this.projectile_hit_wheel(projectile, hit_side, relative_angle);
-        } else if (py_bool(py_eq(area_hit, "turret"))) {
+        } else if (area_hit === "turret") {
             turret = random.choice(possible_turrets);
             // small gives a 50% chance to miss the mount and strike the plate it sits on.
             // a top mount sits on the passenger compartment, on the side the shot came from.
             // a side mount sits on the vehicle body of its vehicle_mount_side.
-            if (py_bool(turret.ai.small)) {
-                if (py_bool(py_eq(random.randint(0, 1), 1))) {
+            if (turret.ai.small) {
+                if (random.randint(0, 1) === 1) {
                     turret.ai.handle_event("collision", projectile);
                 } else {
                     mount_side = turret.ai.vehicle_mount_side;
-                    if (py_bool(py_eq(mount_side, "top"))) {
+                    if (mount_side === "top") {
                         this.projectile_hit_passenger_compartment(projectile, hit_side, relative_angle);
-                    } else if (py_bool(py_in(["front", "rear", "left", "right", "bottom"], mount_side))) {
+                    } else if (["front", "rear", "left", "right", "bottom"].includes(mount_side)) {
                         this.projectile_hit_vehicle_body(projectile, mount_side, relative_angle);
                     } else {
                         this.projectile_hit_vehicle_body(projectile, hit_side, relative_angle);
@@ -1043,7 +1045,7 @@ export class AIVehicle {
                 turret.ai.handle_event("collision", projectile);
             }
         } else {
-            log.add_data("error", `ai_vehicle.projectile_collision unknown area_hit:${py_str(area_hit)}`, true);
+            log.add_data("error", `ai_vehicle.projectile_collision unknown area_hit:${area_hit}`, true);
         }
         world_builder.spawn_sparks(this.owner.world, projectile.world_coords, random.randint(1, 2));
     }
@@ -1069,31 +1071,31 @@ export class AIVehicle {
         let continued: any;
 
         distance = math_2d.get_distance(this.owner.world_coords, projectile.ai.starting_coords);
-        plate = py_get(this.passenger_compartment_armor, side);
+        plate = this.passenger_compartment_armor[side];
         const _u5 = penetration_calculator.calculate_penetration(projectile, distance, "steel", plate, side, relative_angle);
         penetration = _u5[0];
         pen_value = _u5[1];
         armor_value = _u5[2];
         spaced_effect = _u5[3];
         result = "";
-        if (py_bool(py_eq(spaced_effect, "destabilized"))) {
+        if (spaced_effect === "destabilized") {
             result = "destabilized by spaced armor";
         }
-        thickness = py_get(plate, 0);
+        thickness = plate[0];
         diameter = penetration_calculator.projectile_diameter(projectile);
         overmatch = penetration_calculator.overmatch_ratio(pen_value, armor_value);
         explosive = penetration_calculator.is_explosive(projectile);
-        internal = (((_t: any) => py_bool(_t) ? (penetration_calculator.is_internal_burst(projectile)) : _t)((thickness >= 1)));
+        internal = thickness >= 1 && penetration_calculator.is_internal_burst(projectile);
         // an impact fuze bursts in an open compartment. a base fuze does not.
-        if (py_bool((((_t: any) => py_bool(_t) ? (penetration) : _t)(explosive)))) {
+        if (explosive && penetration) {
             internal = true;
         }
         join = penetration_calculator.join_hit_result;
-        if (py_bool(penetration)) {
+        if (penetration) {
             // no plate: the shot may pass through empty volume, and a base
             // fuze is not started by canvas
-            if (py_bool((((_t: any) => py_bool(_t) ? ((internal === false)) : _t)((thickness < 1))))) {
-                if (py_bool(py_eq(random.randint(0, 1), 0))) {
+            if ((thickness < 1) && (internal === false)) {
+                if (random.randint(0, 1) === 0) {
                     this.handle_component_damage("random_crew_projectile", projectile);
                     result = join(result, "crew");
                 } else {
@@ -1101,27 +1103,27 @@ export class AIVehicle {
                 }
             } else {
                 attempts = penetration_calculator.perforation_fragment_attempts(thickness, diameter, pen_value, armor_value);
-                if (py_bool((attempts > 0))) {
+                if (attempts > 0) {
                     count = this.handle_spalling_damage("passenger_compartment", projectile, attempts, true);
-                    result = join(result, `spall x${py_str(count)}`);
+                    result = join(result, `spall x${count}`);
                 }
-                if (py_bool(internal)) {
+                if (internal) {
                     this.handle_internal_burst(projectile);
                     result = join(result, "internal burst");
                 } else {
                     this.handle_component_damage("random_crew_projectile", projectile);
                     result = join(result, "crew");
                 }
-                if (py_bool(this.cramped_crew_compartment)) {
+                if (this.cramped_crew_compartment) {
                     this.handle_component_damage("random_crew_projectile", projectile);
                     result = join(result, "cramped compartment");
                 }
-                if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(random.randint(0, 1), 0)) : _t)(this.fuel_leak)))) {
+                if (this.fuel_leak && random.randint(0, 1) === 0) {
                     this.handle_component_damage("random_crew_fire", projectile);
                     result = join(result, "crew fire");
                 }
-                has_racks = (((_t: any) => py_bool(_t) ? ((py_len(this.ammo_rack) > 0)) : _t)(this.passenger_compartment_ammo_racks));
-                if (py_bool(this.roll_ammo_detonation(projectile, has_racks, internal))) {
+                has_racks = this.passenger_compartment_ammo_racks && this.ammo_rack.length > 0;
+                if (this.roll_ammo_detonation(projectile, has_racks, internal)) {
                     result = join(result, "ammo rack");
                 }
             }
@@ -1129,29 +1131,29 @@ export class AIVehicle {
             // a shell that already burst does not burst again; the residual is inert.
             // HE bursts in this compartment and does not continue as an intact shell.
             // log this plate first so the follow-on hull line reads after it.
-            continued = (((_t: any) => py_bool(_t) ? (py_eq(random.randint(0, 1), 0)) : _t)((((_t: any) => py_bool(_t) ? ((overmatch >= 2)) : _t)((explosive === false)))));
-            if (py_bool(continued)) {
+            continued = explosive === false && overmatch >= 2 && random.randint(0, 1) === 0;
+            if (continued) {
                 result = join(result, "continued into hull");
-            } else if (py_bool((explosive === false))) {
+            } else if (explosive === false) {
                 projectile.wo_stop();
             }
             this.add_hit_data(projectile, penetration, side, distance, "Passenger Compartment", result, pen_value, armor_value);
-            if (py_bool(continued)) {
+            if (continued) {
                 this.projectile_hit_vehicle_body(projectile, side, relative_angle, null, internal);
-            } else if (py_bool(explosive)) {
+            } else if (explosive) {
                 projectile.ai.contact_effect();
             }
         // near the ballistic limit, thick plate can scab with the shot still outside
         } else {
-            if (py_bool((((_t: any) => py_bool(_t) ? (penetration_calculator.plate_throws_fragments(thickness, diameter)) : _t)((((_t: any) => py_bool(_t) ? ((!(py_eq(spaced_effect, "destabilized")))) : _t)((pen_value >= (armor_value * 0.9)))))))) {
+            if (pen_value >= (armor_value * 0.9) && spaced_effect !== "destabilized" && penetration_calculator.plate_throws_fragments(thickness, diameter)) {
                 count = this.handle_spalling_damage("passenger_compartment", projectile);
-                result = join(result, `spalling x${py_str(count)}`);
+                result = join(result, `spalling x${count}`);
             }
-            if (py_bool(explosive)) {
+            if (explosive) {
                 result = join(result, "surface burst");
             }
             this.add_hit_data(projectile, penetration, side, distance, "Passenger Compartment", result, pen_value, armor_value);
-            if (py_bool(explosive)) {
+            if (explosive) {
                 projectile.ai.contact_effect();
             } else {
                 this.projectile_bounce(projectile);
@@ -1181,65 +1183,65 @@ export class AIVehicle {
         let count: any;
 
         distance = math_2d.get_distance(this.owner.world_coords, projectile.ai.starting_coords);
-        armor_to_use = (py_bool((armor_override !== null)) ? (armor_override) : (py_get(this.vehicle_armor, side)));
+        armor_to_use = armor_override !== null ? armor_override : this.vehicle_armor[side];
         const _u6 = penetration_calculator.calculate_penetration(projectile, distance, "steel", armor_to_use, side, relative_angle);
         penetration = _u6[0];
         pen_value = _u6[1];
         armor_value = _u6[2];
         spaced_effect = _u6[3];
         result = "";
-        if (py_bool(py_eq(spaced_effect, "destabilized"))) {
+        if (spaced_effect === "destabilized") {
             result = "destabilized by spaced armor";
         }
         // the plate that can flake is the hull plate, not a wheel stacked on it
-        thickness = py_get(py_get(this.vehicle_armor, side), 0);
+        thickness = this.vehicle_armor[side][0];
         diameter = penetration_calculator.projectile_diameter(projectile);
         explosive = penetration_calculator.is_explosive(projectile);
-        internal = (((_t: any) => py_bool(_t) ? (penetration_calculator.is_internal_burst(projectile)) : _t)((((_t: any) => py_bool(_t) ? ((burst_already === false)) : _t)((thickness >= 1)))));
+        internal = thickness >= 1 && burst_already === false && penetration_calculator.is_internal_burst(projectile);
         // HE that has already burst is a residual. a first HE plate bursts inside,
         // including a hit into an open mount with no plate.
-        if (py_bool((((_t: any) => py_bool(_t) ? ((burst_already === false)) : _t)((((_t: any) => py_bool(_t) ? (penetration) : _t)(explosive)))))) {
+        if (explosive && penetration && burst_already === false) {
             internal = true;
         }
         join = penetration_calculator.join_hit_result;
-        if (py_bool(penetration)) {
+        if (penetration) {
             // HE is removed by the burst after the log. a residual does not burst again.
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : (burst_already))((explosive === false))))) {
+            if ((explosive === false) || burst_already) {
                 projectile.wo_stop();
             }
             attempts = penetration_calculator.perforation_fragment_attempts(thickness, diameter, pen_value, armor_value);
-            if (py_bool((attempts > 0))) {
+            if (attempts > 0) {
                 count = this.handle_spalling_damage("vehicle_body", projectile, attempts, true);
-                result = join(result, `spall x${py_str(count)}`);
+                result = join(result, `spall x${count}`);
             }
-            if (py_bool(internal)) {
+            if (internal) {
                 this.handle_internal_burst(projectile);
                 result = join(result, "internal burst");
             } else {
                 this.handle_component_damage("driver_projectile", projectile);
                 result = join(result, "driver");
             }
-            if (py_bool(this.roll_ammo_detonation(projectile, (py_len(this.ammo_rack) > 0), internal))) {
+            if (this.roll_ammo_detonation(projectile, (this.ammo_rack.length > 0), internal)) {
                 result = join(result, "ammo rack");
             }
             result = join(result, this.hull_machinery_hit(side, projectile));
             this.add_hit_data(projectile, penetration, side, distance, "Vehicle Body", result, pen_value, armor_value);
-            if (py_bool((((_t: any) => py_bool(_t) ? ((burst_already === false)) : _t)(explosive)))) {
+            if (explosive && (burst_already === false)) {
                 projectile.ai.contact_effect();
             }
         // near the ballistic limit, thick plate can scab with the shot still outside
         } else {
-            if (py_bool((((_t: any) => py_bool(_t) ? (penetration_calculator.plate_throws_fragments(thickness, diameter)) : _t)((((_t: any) => py_bool(_t) ? ((!(py_eq(spaced_effect, "destabilized")))) : _t)((pen_value >= (armor_value * 0.9)))))))) {
+            if (pen_value >= (armor_value * 0.9) && spaced_effect !== "destabilized" && penetration_calculator.plate_throws_fragments(thickness, diameter)) {
                 count = this.handle_spalling_damage("vehicle_body", projectile);
-                result = join(result, `spalling x${py_str(count)}`);
+                result = join(result, `spalling x${count}`);
             }
-            if (py_bool(explosive)) {
+            if (explosive) {
                 result = join(result, "surface burst");
             }
             this.add_hit_data(projectile, penetration, side, distance, "Vehicle Body", result, pen_value, armor_value);
-            if (py_bool(explosive)) {
+            if (explosive) {
                 projectile.ai.contact_effect();
-            } else if (py_bool((armor_override !== null))) {
+            } else if (armor_override !== null) {
                 projectile.wo_stop();
             } else {
                 this.projectile_bounce(projectile);
@@ -1263,24 +1265,24 @@ export class AIVehicle {
         // note - vehicles that only have wheels in some of the groups will fair
         // better here. the flow should probably be updated to fix this.
         wheel = null;
-        if (py_bool(py_eq(side, "left"))) {
-            if (py_bool(py_eq(random.randint(0, 1), 0))) {
-                if (py_bool(this.front_left_wheels)) {
+        if (side === "left") {
+            if (random.randint(0, 1) === 0) {
+                if (this.front_left_wheels.length > 0) {
                     wheel = random.choice(this.front_left_wheels);
                 }
-            } else if (py_bool(this.rear_left_wheels)) {
+            } else if (this.rear_left_wheels.length > 0) {
                 wheel = random.choice(this.rear_left_wheels);
             }
-        } else if (py_bool(py_eq(side, "right"))) {
-            if (py_bool(py_eq(random.randint(0, 1), 0))) {
-                if (py_bool(this.front_right_wheels)) {
+        } else if (side === "right") {
+            if (random.randint(0, 1) === 0) {
+                if (this.front_right_wheels.length > 0) {
                     wheel = random.choice(this.front_right_wheels);
                 }
-            } else if (py_bool(this.rear_right_wheels)) {
+            } else if (this.rear_right_wheels.length > 0) {
                 wheel = random.choice(this.rear_right_wheels);
             }
         }
-        if (py_bool(wheel)) {
+        if (wheel) {
             distance = math_2d.get_distance(this.owner.world_coords, projectile.ai.starting_coords);
             const _u7 = penetration_calculator.calculate_penetration(projectile, distance, "steel", wheel.ai.armor, side, relative_angle);
             penetration = _u7[0];
@@ -1288,18 +1290,18 @@ export class AIVehicle {
             armor_value = _u7[2];
             spaced_effect = _u7[3];
             result = "";
-            if (py_bool(py_eq(spaced_effect, "destabilized"))) {
+            if (spaced_effect === "destabilized") {
                 result = "destabilized by spaced armor";
             }
             explosive = penetration_calculator.is_explosive(projectile);
             join = penetration_calculator.join_hit_result;
-            if (py_bool(penetration)) {
-                if (py_bool(wheel.ai.destroyed)) {
+            if (penetration) {
+                if (wheel.ai.destroyed) {
                     // pass hit through to vehicle body (destroyed wheel adds no protection)
                     this.projectile_hit_vehicle_body(projectile, side, relative_angle);
                     result = "projectile passes through destroyed wheel";
                 } else {
-                    if (py_bool(wheel.ai.damaged)) {
+                    if (wheel.ai.damaged) {
                         wheel.ai.destroyed = true;
                         result = "wheel destroyed";
                     } else {
@@ -1308,13 +1310,13 @@ export class AIVehicle {
                     }
                     // wheel penetrated - test against vehicle body with the wheel's
                     // armor thickness added as additional protection
-                    augmented_armor = [(py_get(py_get(this.vehicle_armor, side), 0) + py_get(wheel.ai.armor, 0)), py_get(py_get(this.vehicle_armor, side), 1), (py_get(py_get(this.vehicle_armor, side), 2) + py_get(wheel.ai.armor, 2))];
+                    augmented_armor = [(this.vehicle_armor[side][0] + wheel.ai.armor[0]), this.vehicle_armor[side][1], (this.vehicle_armor[side][2] + wheel.ai.armor[2])];
                     this.projectile_hit_vehicle_body(projectile, side, relative_angle, augmented_armor);
                 }
                 // body handler records its own hit data and stops or bursts the shell
                 // check if that was enough damage to disable the vehicle
                 this.check_wheel_health();
-            } else if (py_bool(explosive)) {
+            } else if (explosive) {
                 result = join(result, "surface burst");
             } else {
                 this.projectile_bounce(projectile);
@@ -1322,7 +1324,7 @@ export class AIVehicle {
             this.add_hit_data(projectile, penetration, side, distance, "Wheel", result, pen_value, armor_value);
             // a holed wheel is judged by the hull behind it, and that call bursts.
             // a wheel that stops HE bursts here.
-            if (py_bool((((_t: any) => py_bool(_t) ? (explosive) : _t)((penetration === false))))) {
+            if ((penetration === false) && explosive) {
                 projectile.ai.contact_effect();
             }
         // no wheels hit
@@ -1340,11 +1342,11 @@ export class AIVehicle {
 
         max_volume = 0;
         current_volume = 0;
-        for (tank of py_iter(this.fuel_tanks)) {
+        for (tank of this.fuel_tanks) {
             max_volume += tank.volume;
-            if (py_bool((py_len(tank.ai.inventory) > 0))) {
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : (py_in(py_get(tank.ai.inventory, 0).name, "diesel")))(py_in(py_get(tank.ai.inventory, 0).name, "gas"))))) {
-                    current_volume += py_get(tank.ai.inventory, 0).volume;
+            if (tank.ai.inventory.length > 0) {
+                if (tank.ai.inventory[0].name.includes("gas") || tank.ai.inventory[0].name.includes("diesel")) {
+                    current_volume += tank.ai.inventory[0].volume;
                 }
             }
         }
@@ -1357,9 +1359,9 @@ export class AIVehicle {
         let heading: any;
         let smoke_coords: any;
 
-        for (b of py_iter(this.engines)) {
-            if (py_bool(b.ai.engine_on)) {
-                if (py_bool(b.ai.internal_combustion)) {
+        for (b of this.engines) {
+            if (b.ai.engine_on) {
+                if (b.ai.internal_combustion) {
                     // smoke!
                     heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
                     smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, b.ai.exhaust_position_offset);
@@ -1373,21 +1375,21 @@ export class AIVehicle {
         // overrides base update
         let b: any;
 
-        if (py_bool(this.on_fire)) {
+        if (this.on_fire) {
             this.update_vehicle_fire();
         }
-        if (py_bool(this.tracks_enabled)) {
+        if (this.tracks_enabled) {
             this.update_tracks();
         }
         // update engines. recompute engines_on from the engines that are
         // actually running so a stopped engine does not leave the alternator charging.
         this.engines_on = false;
-        for (b of py_iter(this.engines)) {
+        for (b of this.engines) {
             // fuel burn and tractive force read engine.ai.throttle_control
             b.ai.throttle_control = this.throttle;
             b.update();
             // simple check for now
-            if (py_bool(b.ai.engine_on)) {
+            if (b.ai.engine_on) {
                 this.engines_on = true;
             }
         }
@@ -1396,18 +1398,18 @@ export class AIVehicle {
         // update batteries and electrical distribution
         this.update_electrical_system();
         // update radio
-        if (py_bool((!(py_eq(this.radio, null))))) {
+        if (this.radio !== null) {
             this.radio.world_coords = copy(this.owner.world_coords);
             this.radio.update();
         }
-        if (py_bool((this.owner.world.world_seconds > (this.last_dynamic_speed_update + this.dynamic_speed_update_interval)))) {
+        if (this.owner.world.world_seconds > (this.last_dynamic_speed_update + this.dynamic_speed_update_interval)) {
             this.last_dynamic_speed_update = this.owner.world.world_seconds;
             this.update_max_dynamic_speed();
         }
-        if (py_bool((this.throttle > 0))) {
-            if (py_bool(py_eq(this.current_speed, 0))) {
-                if (py_bool((this.owner.weight > 500))) {
-                    if (py_bool((this.max_wheels > 0))) {
+        if (this.throttle > 0) {
+            if (this.current_speed === 0) {
+                if (this.owner.weight > 500) {
+                    if (this.max_wheels > 0) {
                         this.tracks_enabled = true;
                     }
                     this.tracks_count = 0;
@@ -1422,8 +1424,8 @@ export class AIVehicle {
         this.update_physics();
         // bring controls back to neutral slowly over time
         this.neutral_controls();
-        if (py_bool(this.recent_noise_or_move)) {
-            if (py_bool(((this.owner.world.world_seconds - this.last_noise_or_move_time) > this.recent_noise_or_move_reset_seconds))) {
+        if (this.recent_noise_or_move) {
+            if ((this.owner.world.world_seconds - this.last_noise_or_move_time) > this.recent_noise_or_move_reset_seconds) {
                 this.recent_noise_or_move = false;
             }
         }
@@ -1440,17 +1442,17 @@ export class AIVehicle {
         // it is also called by human_ai when it enters the vehicle
         // for roles with seat_rotates_with_turret, position/rot is relative to role.turret
         // turrets first - crew seats may be relative to a turret
-        for (turret of py_iter(this.turrets)) {
+        for (turret of this.turrets) {
             turret.ai.sync_to_vehicle();
         }
         // update passenger rotation and position
-        for (role of py_iter(this.vehicle_crew)) {
+        for (role of this.vehicle_crew) {
             // if position is occupied
-            if (py_bool(role.role_occupied)) {
+            if (role.role_occupied) {
                 // stuff to change no matter what
                 role.human.altitude = this.owner.altitude;
                 // determine base for this role (vehicle or turret)
-                if (py_bool((((_t: any) => py_bool(_t) ? ((role.turret !== null)) : _t)(role.seat_rotates_with_turret)))) {
+                if (role.seat_rotates_with_turret && (role.turret !== null)) {
                     base_coords = role.turret.world_coords;
                     base_rot = role.turret.rotation_angle;
                 } else {
@@ -1458,7 +1460,7 @@ export class AIVehicle {
                     base_rot = this.owner.rotation_angle;
                 }
                 // if position is visible and grid square we are in is visible
-                if (py_bool((((_t: any) => py_bool(_t) ? (this.owner.grid_square.visible) : _t)(role.seat_visible)))) {
+                if (role.seat_visible && this.owner.grid_square.visible) {
                     // set the world coords with the offset
                     role.human.world_coords = math_2d.calculate_relative_position(base_coords, base_rot, role.seat_offset);
                     role.human.rotation_angle = (base_rot + role.seat_rotation);
@@ -1470,13 +1472,13 @@ export class AIVehicle {
             }
         }
         // update towed object
-        if (py_bool((!(py_eq(this.towed_object, null))))) {
+        if (this.towed_object !== null) {
             this.towed_object.world_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, this.tow_offset);
-            if (py_bool((!(py_eq(this.towed_object.rotation_angle, this.owner.rotation_angle))))) {
+            if (this.towed_object.rotation_angle !== this.owner.rotation_angle) {
                 this.towed_object.rotation_angle = this.owner.rotation_angle;
                 this.towed_object.reset_image = true;
             }
-            if (py_bool(this.towed_object.is_vehicle)) {
+            if (this.towed_object.is_vehicle) {
                 // need to specifically call this as it will not trigger on the towed object itself as its engine is not used
                 this.towed_object.ai.update_child_position_rotation();
             }
@@ -1491,10 +1493,10 @@ export class AIVehicle {
 
         // update batteries
         this.electrical_system_functioning = false;
-        for (b of py_iter(this.batteries)) {
+        for (b of this.batteries) {
             b.update();
             // quick and dirty check that at least one battery is functioning
-            if (py_bool((b.ai.state_of_charge > 0))) {
+            if (b.ai.state_of_charge > 0) {
                 this.electrical_system_functioning = true;
             }
         }
@@ -1504,8 +1506,8 @@ export class AIVehicle {
         // charge batteries with the alternator
         // theoretically the charge should be divided up amongst all the batteries?
         // but then we should be modelling multiple alternators
-        if (py_bool(this.engines_on)) {
-            for (b of py_iter(this.batteries)) {
+        if (this.engines_on) {
+            for (b of this.batteries) {
                 b.ai.recharge(charge, true);
             }
         }
@@ -1518,28 +1520,28 @@ export class AIVehicle {
         let c: any;
 
         // update fuel tanks
-        for (b of py_iter(this.fuel_tanks)) {
+        for (b of this.fuel_tanks) {
             b.update();
         }
         // well this is not great
-        for (b of py_iter(this.engines)) {
-            if (py_bool((b.ai.fuel_consumed > 0))) {
+        for (b of this.engines) {
+            if (b.ai.fuel_consumed > 0) {
                 fuel = 0;
-                for (c of py_iter(this.fuel_tanks)) {
-                    if (py_bool((fuel < b.ai.fuel_consumed))) {
-                        if (py_bool(py_eq(py_len(c.ai.inventory), 1))) {
+                for (c of this.fuel_tanks) {
+                    if (fuel < b.ai.fuel_consumed) {
+                        if (c.ai.inventory.length === 1) {
                             // fuel tank should have one object - the fuel liquid
-                            if (py_bool(py_get(c.ai.inventory, 0).is_liquid)) {
-                                if (py_bool(py_in(b.ai.fuel_type, py_get(c.ai.inventory, 0).name))) {
-                                    const _u8 = math_2d.get_transfer_results(py_get(c.ai.inventory, 0).volume, fuel, b.ai.fuel_consumed);
-                                    py_get(c.ai.inventory, 0).volume = _u8[0];
+                            if (c.ai.inventory[0].is_liquid) {
+                                if (b.ai.fuel_type.includes(c.ai.inventory[0].name)) {
+                                    const _u8 = math_2d.get_transfer_results(c.ai.inventory[0].volume, fuel, b.ai.fuel_consumed);
+                                    c.ai.inventory[0].volume = _u8[0];
                                     fuel = _u8[1];
                                 } else {
-                                    py_print("warn - fuel type mismatch");
+                                    console.log("warn - fuel type mismatch");
                                 }
                             // note - this should hard kill the engine
                             } else {
-                                py_print("Error: object in fuel tank is not liquid");
+                                console.log("Error: object in fuel tank is not liquid");
                             }
                         } else {
                         }
@@ -1568,19 +1570,19 @@ export class AIVehicle {
 
         terrain = this.owner.grid_square.get_terrain_type(this.owner.world_coords);
         // Tune coeffs to achieve desired max speeds via physics
-        if (py_bool(py_eq(terrain, 3))) {
+        if (terrain === 3) {
             // road - low resistance
             this.rolling_resistance_coeff = 0.015;
             terrain_max = this.max_speed;
-        } else if (py_bool(py_eq(terrain, 0))) {
+        } else if (terrain === 0) {
             // open ground
             this.rolling_resistance_coeff = 0.05;
             terrain_max = this.max_offroad_speed;
-        } else if (py_bool(py_eq(terrain, 1))) {
+        } else if (terrain === 1) {
             // vegetation
             this.rolling_resistance_coeff = 0.1;
             terrain_max = (this.max_offroad_speed * 0.5);
-        } else if (py_bool(py_eq(terrain, 2))) {
+        } else if (terrain === 2) {
             // tree
             this.rolling_resistance_coeff = 0.3;
             terrain_max = (this.max_offroad_speed * 0.1);
@@ -1611,21 +1613,21 @@ export class AIVehicle {
 
         time_passed = this.owner.world.time_passed_seconds;
         heading_changed = false;
-        if (py_bool(this.first_update)) {
+        if (this.first_update) {
             this.first_update = false;
             heading_changed = true;
         }
         // --------------------------------------------------------------
         // 1. ROTATION (ground + air)
         // --------------------------------------------------------------
-        if (py_bool((this.owner.altitude < 1))) {
+        if (this.owner.altitude < 1) {
             // Ground steering (wheels)
             rotation_change = ((this.rotation_speed * this.wheel_steering) * time_passed);
         // Air roll (ailerons)
         } else {
             rotation_change = ((this.rotation_speed * this.ailerons) * time_passed);
         }
-        if (py_bool((((_t: any) => py_bool(_t) ? ((((_t: any) => py_bool(_t) ? _t : ((((_t: any) => py_bool(_t) ? ((((_t: any) => py_bool(_t) ? _t : ((this.brake_power > 0.3)))((this.throttle > 0.05)))) : _t)((Math.abs(this.wheel_steering) > 0.25)))))((Math.abs(this.current_speed) > 0.05)))) : _t)((!(py_eq(rotation_change, 0))))))) {
+        if (rotation_change !== 0 && (Math.abs(this.current_speed) > 0.05 || (Math.abs(this.wheel_steering) > 0.25 && (this.throttle > 0.05 || this.brake_power > 0.3)))) {
             // relaxed gate for realistic pivot/skid-steer at low speed.
             // Requires either forward speed OR active control input (throttle or brake)
             // so that dead/engine-off vehicles cannot rotate in place.
@@ -1638,8 +1640,8 @@ export class AIVehicle {
         // 2. CALCULATE TOTAL ENGINE FORCE
         // --------------------------------------------------------------
         total_engine_force = 0.0;
-        for (e of py_iter(this.engines)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((!(py_bool(e.ai.damaged)))) : _t)(e.ai.engine_on)))) {
+        for (e of this.engines) {
+            if (e.ai.engine_on && !e.ai.damaged) {
                 total_engine_force += (e.ai.max_engine_force * e.ai.throttle_control);
             }
         }
@@ -1651,11 +1653,11 @@ export class AIVehicle {
         const _u9 = 0;
         destroyed = _u9;
         damaged = _u9;
-        for (wheel_list of py_iter([this.front_left_wheels, this.front_right_wheels, this.rear_left_wheels, this.rear_right_wheels])) {
-            for (w of py_iter(wheel_list)) {
-                if (py_bool(w.ai.destroyed)) {
+        for (wheel_list of [this.front_left_wheels, this.front_right_wheels, this.rear_left_wheels, this.rear_right_wheels]) {
+            for (w of wheel_list) {
+                if (w.ai.destroyed) {
                     destroyed += 1;
-                } else if (py_bool(w.ai.damaged)) {
+                } else if (w.ai.damaged) {
                     damaged += 1;
                 }
             }
@@ -1669,7 +1671,7 @@ export class AIVehicle {
         // 4. ACCELERATION / DECELERATION LOGIC
         // --------------------------------------------------------------
         speed_magnitude = Math.abs(this.current_speed);
-        if (py_bool((((_t: any) => py_bool(_t) ? ((total_engine_force > 0)) : _t)((this.throttle > 0))))) {
+        if ((this.throttle > 0) && (total_engine_force > 0)) {
             // ---- POWERED ACCELERATION ----
             effective_force = (total_engine_force * this.throttle);
             this.acceleration = math_2d.calculate_acceleration(effective_force, effective_rolling_coeff, this.owner.drag_coefficient, this.owner.world.air_density, this.owner.frontal_area, this.owner.weight, speed_magnitude);
@@ -1677,7 +1679,7 @@ export class AIVehicle {
         // ---- COASTING / STOPPED ----
         // Only apply natural drag/rolling resistance if we're actually moving
         } else {
-            if (py_bool((speed_magnitude > 0.3))) {
+            if (speed_magnitude > 0.3) {
                 // hysteresis to prevent jitter at stop
                 this.acceleration = math_2d.calculate_acceleration(0, effective_rolling_coeff, this.owner.drag_coefficient, this.owner.world.air_density, this.owner.frontal_area, this.owner.weight, speed_magnitude);
                 this.current_speed += (this.acceleration * time_passed);
@@ -1687,10 +1689,10 @@ export class AIVehicle {
                 this.current_speed = 0.0;
             }
             // Brakes work even with dead engine
-            if (py_bool((this.brake_power > 0))) {
-                if (py_bool((Math.abs(this.current_speed) > 0.01))) {
+            if (this.brake_power > 0) {
+                if (Math.abs(this.current_speed) > 0.01) {
                     // Apply braking force opposite to current velocity
-                    direction = (py_bool((this.current_speed > 0)) ? (1) : ((-(1))));
+                    direction = this.current_speed > 0 ? 1 : -1;
                     brake_decel = (((-(direction)) * this.brake_power) * this.brake_strength);
                     this.current_speed += (brake_decel * time_passed);
                 // Stopped + brake → make absolutely sure we stay at 0
@@ -1702,13 +1704,13 @@ export class AIVehicle {
         // --------------------------------------------------------------
         // 5. SPEED CLAMPING & DEAD-ZONE CLEANUP
         // --------------------------------------------------------------
-        if (py_bool((this.current_speed > this.max_dynamic_speed))) {
+        if (this.current_speed > this.max_dynamic_speed) {
             this.current_speed = this.max_dynamic_speed;
-        } else if (py_bool((this.current_speed < (-(this.max_dynamic_speed))))) {
+        } else if (this.current_speed < (-(this.max_dynamic_speed))) {
             this.current_speed = (-(this.max_dynamic_speed));
         }
         // Kill tiny residual speeds (prevents eternal 0.0001 creep)
-        if (py_bool((Math.abs(this.current_speed) < 0.05))) {
+        if (Math.abs(this.current_speed) < 0.05) {
             this.current_speed = 0.0;
             this.acceleration = 0.0;
         }
@@ -1719,23 +1721,23 @@ export class AIVehicle {
         // --------------------------------------------------------------
         // 7. HEADING UPDATE
         // --------------------------------------------------------------
-        if (py_bool(heading_changed)) {
+        if (heading_changed) {
             this.update_heading();
         }
         // --------------------------------------------------------------
         // 8. MOVEMENT
         // --------------------------------------------------------------
-        if (py_bool((Math.abs(this.current_speed) > 0.01))) {
+        if (Math.abs(this.current_speed) > 0.01) {
             this.recent_noise_or_move = true;
             this.last_noise_or_move_time = this.owner.world.world_seconds;
             // Apply gearbox (reverse = negative multiplier)
-            gear_velocity = (this.current_speed * py_get(py_get(this.transmission, this.current_gear), 0));
+            gear_velocity = (this.current_speed * this.transmission[this.current_gear][0]);
             this.owner.world_coords = math_2d.moveAlongVector(gear_velocity, this.owner.world_coords, this.owner.heading, time_passed);
         }
         // --------------------------------------------------------------
         // 9. UPDATE CHILDREN (crew, towed objects, etc.)
         // --------------------------------------------------------------
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (heading_changed))((Math.abs(this.current_speed) > 0.01))))) {
+        if ((Math.abs(this.current_speed) > 0.01) || heading_changed) {
             this.update_child_position_rotation();
         }
     }
@@ -1744,14 +1746,15 @@ export class AIVehicle {
         // update the rate of climb calculation
         let lift: any;
 
-        if (py_bool((!(py_eq(this.max_rate_of_climb, 0))))) {
+        if (this.max_rate_of_climb !== 0) {
             // need some sort of actual algo here
             lift = 9.8; // counter act gravity for now
-            if (py_bool((this.current_speed > this.stall_speed))) {
+            if (this.current_speed > this.stall_speed) {
                 // if elevator is zero then rate of climb will be zero
                 // if elevator is up (-1) then rate of climb will be negative
                 this.rate_of_climb = (((this.max_rate_of_climb * this.throttle) * this.elevator) + lift);
-                // lift is 9.8, so this sum is a float even when it lands on a whole number
+                // lift is 9.8, so this sum is a float even when it lands on a whole number.
+                // world.ts reads py_is_float_field(vehicle.ai, "rate_of_climb") for the HUD.
                 py_mark_float(this, "rate_of_climb");
             }
         }
@@ -1761,8 +1764,8 @@ export class AIVehicle {
         let coords: any;
         let track: any;
 
-        if (py_bool((this.current_speed > 0))) {
-            if (py_bool(((this.tracks_last_time + this.tracks_interval) < this.owner.world.world_seconds))) {
+        if (this.current_speed > 0) {
+            if ((this.tracks_last_time + this.tracks_interval) < this.owner.world.world_seconds) {
                 // reset time
                 this.tracks_last_time = this.owner.world.world_seconds;
                 this.tracks_count += 1;
@@ -1772,7 +1775,7 @@ export class AIVehicle {
                 coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, this.tracks_right_offset);
                 track = world_builder.spawn_object(this.owner.world, coords, "tank_tracks", true);
                 track.rotation_angle = this.owner.rotation_angle;
-                if (py_bool((this.tracks_count > this.tracks_max))) {
+                if (this.tracks_count > this.tracks_max) {
                     this.tracks_count = 0;
                     this.tracks_enabled = false;
                 }
@@ -1789,20 +1792,20 @@ export class AIVehicle {
         let flame_amount: any;
         let coords: any;
 
-        if (py_bool(((this.last_fire_check + this.fire_check_interval) < this.owner.world.world_seconds))) {
+        if ((this.last_fire_check + this.fire_check_interval) < this.owner.world.world_seconds) {
             // reset time
             this.last_fire_check = this.owner.world.world_seconds;
             // spawn heavy smoke when vehicle is on fire - multiple positions for volume
             heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
-            for (offset of py_iter([[0, 0], [30, 20], [(-(30)), (-(20))], [20, 30], [(-(20)), (-(30))]])) {
+            for (offset of [[0, 0], [30, 20], [(-(30)), (-(20))], [20, 30], [(-(20)), (-(30))]]) {
                 smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, offset);
                 world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 25);
             }
             chance = 0;
-            if (py_bool(this.fuel_leak)) {
+            if (this.fuel_leak) {
                 chance += 1;
             }
-            if (py_bool((random.randint(0, 2) <= chance))) {
+            if (random.randint(0, 2) <= chance) {
                 // new fire!
                 flame_radius = 20;
                 flame_amount = 5;
