@@ -19,6 +19,15 @@ void copy;
 void math_2d;
 void MapObject;
 
+function positive_squad_cost(raw: any): number {
+    // non-positive and non-numeric costs are not something we can buy.
+    const cost = typeof raw === "number" ? raw : Number(raw);
+    if (!Number.isFinite(cost) || cost <= 0) {
+        return 0;
+    }
+    return cost;
+}
+
 
 export class AIFactionStrategic {
     faction: any;
@@ -92,12 +101,26 @@ export class AIFactionStrategic {
         const squad_names = Object.keys(squad_options);
 
         if (squad_names.length > 0) {
-            // just randomly grab some squads for now
+            // just randomly grab some squads for now.
+            // a squad is bought only when its cost is positive and still fits.
+            // a zero or negative cost never ends the loop, and adding first
+            // then checking lets the last squad overshoot the budget.
             let cost = 0;
             const squads = [];
             while (cost < funds) {
-                const squad = random.choice(squad_names);
-                cost += squad_options[squad]["cost"];
+                const affordable = [];
+                for (let n = 0; n < squad_names.length; n++) {
+                    const name = squad_names[n];
+                    const squad_cost = positive_squad_cost(squad_options[name]["cost"]);
+                    if (squad_cost > 0 && cost + squad_cost <= funds) {
+                        affordable.push(name);
+                    }
+                }
+                if (affordable.length === 0) {
+                    break;
+                }
+                const squad = random.choice(affordable);
+                cost += positive_squad_cost(squad_options[squad]["cost"]);
                 squads.push(squad);
             }
 
@@ -180,7 +203,7 @@ export class AIFactionStrategic {
 
         // Avoid moving to squares where we would be outnumbered
         if (total_our_troops_after_moving < enemy_troop_count) {
-            priority_score -= -1;
+            priority_score -= 1;
         }
 
         // Add bonus for preferred direction
@@ -250,13 +273,13 @@ export class AIFactionStrategic {
             const to_square = order["to"];
             const troops_needed = order["troops"];
 
-            // get the troops. make sure we are only selecting humans and vehicles
+            // get the troops. humans and vehicles only. a faction prefix also
+            // matches equipment such as german_fuel_can, which stays put.
             const troops_to_move = [];
             for (let b = 0; b < from_square.map_objects.length; b++) {
                 const obj = from_square.map_objects[b];
                 if (troops_to_move.length < troops_needed) {
-                    if (obj.world_builder_identity.startsWith(this.faction)) {
-                        //! note this will also grab things like 'german_fuel_can'
+                    if (this.is_faction_troop(obj)) {
                         troops_to_move.push(obj);
                     }
                 }
@@ -282,6 +305,12 @@ export class AIFactionStrategic {
 
         // initial deployment can be deployed on any owned grid ssuare
         // after that reinforcements show up at rail yards
+
+        // no owned squares: nothing to place, and both loops below would
+        // spin (the first never pops, the second choice()s an empty list).
+        if (this.squares_owned.length === 0) {
+            return;
+        }
 
         // just evenly spread everything for now
         while (squads.length > this.squares_owned.length) {
@@ -332,5 +361,19 @@ export class AIFactionStrategic {
                 // check if it borders a enemy square
             }
         }
+    }
+
+    //---------------------------------------------------------------------------
+    is_faction_troop(obj: any): boolean {
+        // this faction's humans and vehicles. equipment with the same prefix
+        // (german_fuel_can, german_field_rations) is not a troop.
+        if (obj == null) {
+            return false;
+        }
+        const identity = obj.world_builder_identity;
+        if (typeof identity !== "string" || !identity.startsWith(this.faction)) {
+            return false;
+        }
+        return world_builder.is_troop_object(obj);
     }
 }

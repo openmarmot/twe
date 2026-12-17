@@ -8,9 +8,6 @@
 
 //import custom packages
 import * as global_finance from "../engine/global_finance.js";
-import { PyError } from "../ts_compat/python_semantics.js";
-
-void global_finance;
 
 export class AIBank {
     name: string;
@@ -21,8 +18,8 @@ export class AIBank {
     bank_internal_account: number;
     account_increment: number;
     accounts: Record<string, any>;
-    // never assigned. deposit/withdrawl read it and throw, same as Python.
-    currencies: any;
+    // currency name -> amount the bank itself is holding
+    currencies: Record<string, number>;
 
     constructor() {
 
@@ -51,6 +48,15 @@ export class AIBank {
         this.account_increment = 0;
         // {account number : {'currency':amount}}
         this.accounts = {};
+
+        // holdings, not exchange rates. global_finance.currencies is the rate
+        // table (reichsmark, ruble, usd, and the rest). each starts at 0 so a
+        // deposit can add to it and a withdrawl can see an empty till.
+        this.currencies = {};
+        const currency_names = Object.keys(global_finance.currencies);
+        for (let i = 0; i < currency_names.length; i++) {
+            this.currencies[currency_names[i]] = 0;
+        }
     }
 
     //---------------------------------------------------------------------------
@@ -79,24 +85,17 @@ export class AIBank {
 
         // got this far so it is accepted
 
-        // add amount to the account
+        // add amount to this currency only. other currencies on the account stay.
         if (!(currency_name in this.accounts[account_number])) {
-            // replaces the whole account dict. other currencies already stored are dropped.
-            this.accounts[account_number] = { [currency_name]: amount };
-        } else {
-            this.accounts[account_number][currency_name] += amount;
+            this.accounts[account_number][currency_name] = 0;
         }
+        this.accounts[account_number][currency_name] += amount;
 
         // add amount to the banks real holdings
-        // currencies is never set in __init__. Python raises AttributeError here.
-        if (this.currencies == null) {
-            throw new PyError("AttributeError", "'AIBank' object has no attribute 'currencies'");
-        }
         if (!(currency_name in this.currencies)) {
-            this.currencies[currency_name] = amount;
-        } else {
-            this.currencies[currency_name] += amount;
+            this.currencies[currency_name] = 0;
         }
+        this.currencies[currency_name] += amount;
 
         return [true, "Deposit Accepted"];
     }
@@ -129,12 +128,10 @@ export class AIBank {
             return [false, "The account has insufficient funds"];
         }
 
-        // check that the bank itself has the funds
-        // if it was deposited the bank will have it in at least 0 amount
-        if (this.currencies == null) {
-            throw new PyError("AttributeError", "'AIBank' object has no attribute 'currencies'");
-        }
-        if (this.currencies[currency_name] < amount) {
+        // check that the bank itself has the funds.
+        // a currency that was deposited is present, at least at 0.
+        const on_hand = (currency_name in this.currencies) ? this.currencies[currency_name] : 0;
+        if (on_hand < amount) {
             return [false, "The bank is low on funds at the moment, and is limiting withdrawls."];
         }
 

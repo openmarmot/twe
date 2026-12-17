@@ -9,6 +9,7 @@
 //import custom packages
 import { MapObject } from "./map_object.js";
 import * as log from "./log.js";
+import * as world_builder from "./world_builder.js";
 
 void MapObject;
 
@@ -114,13 +115,22 @@ export class MapSquare {
 
         if (this.map_objects.length > 0) {
             for (const b of this.map_objects) {
-                if (b.world_builder_identity.startsWith("german")) {
+                // equipment that shares a faction prefix (german_fuel_can) is
+                // not a unit. unknown identities still count, same as before.
+                if (!world_builder.is_map_unit(b)) {
+                    continue;
+                }
+                const identity = b.world_builder_identity;
+                if (typeof identity !== "string") {
+                    continue;
+                }
+                if (identity.startsWith("german")) {
                     this.german_count += 1;
-                } else if (b.world_builder_identity.startsWith("soviet")) {
+                } else if (identity.startsWith("soviet")) {
                     this.soviet_count += 1;
-                } else if (b.world_builder_identity.startsWith("american")) {
+                } else if (identity.startsWith("american")) {
                     this.american_count += 1;
-                } else if (b.world_builder_identity.startsWith("civilian")) {
+                } else if (identity.startsWith("civilian")) {
                     this.civilian_count += 1;
                 }
             }
