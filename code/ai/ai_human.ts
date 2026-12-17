@@ -1304,7 +1304,7 @@ export class AIHuman {
                 if (py_bool(event_data.is_gun)) {
                     if (py_bool((this.primary_weapon !== null))) {
                         if (py_bool(py_eq(this.primary_weapon, event_data))) {
-                            ((..._a: any[]) => { throw new TypeError("add_data() missing 1 required positional argument: 'print_message'"); })("error", `error in event_add_inventory ${py_str(event_data.name)} is already primary_weapon`);
+                            log.add_data("error", `error in event_add_inventory ${py_str(event_data.name)} is already primary_weapon`, true);
                         }
                         // drop the current obj and pick up the new one
                         this.drop_object(this.primary_weapon);

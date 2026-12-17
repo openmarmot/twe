@@ -240,7 +240,7 @@ export class AITurret {
         } else {
             log.add_data(
                 "error",
-                "ai_vehicle event_collision - unhandled collision type"
+                "ai_turret event_collision - unhandled collision type"
                 + event_data.name,
                 true,
             );
@@ -418,8 +418,7 @@ export class AITurret {
                 result = join(result, "crew missed");
             }
         } else if (internal) {
-            let struck = this.strike_turret_crew(projectile);
-            struck = this.strike_turret_crew(projectile) || struck;
+            const struck = this.strike_turret_crew(projectile);
             result = join(result, "internal burst");
             if (struck === false) {
                 result = join(result, "crew missed");

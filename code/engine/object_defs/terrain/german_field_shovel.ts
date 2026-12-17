@@ -16,7 +16,7 @@ export const create = register_object("german_field_shovel")(function create(wor
     z.is_throwable = true;
     z.ai.speed = 112;
     z.ai.max_speed = 112;
-    z.ai.maxTime = 2;
+    z.ai.max_flight_time = 2;
     z.ai.range = 310;
     z.rotation_angle = Number(random.randint(0, 359));
     return z;
