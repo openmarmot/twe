@@ -4,19 +4,40 @@
  * notes : vehicle driver code
  */
 
-import { py_bool, py_eq, py_get, py_getattr, py_hasattr, py_id, py_in, py_iter, py_len, py_list, py_mapping_get, py_mapping_pop, py_set, py_slice, py_str } from "../ts_compat/py_runtime.js";
-import { py_mod, py_int } from "../ts_compat/python_semantics.js";
+import { py_id } from "../ts_compat/py_runtime.js";
 
 import * as random from "../ts_compat/random.js";
-import { copy, deepcopy } from "../ts_compat/copy.js";
+import { copy } from "../ts_compat/copy.js";
 import { VehicleCrewAction } from "./ai_human_vehicle_crew_action.js";
 import * as math_2d from "../engine/math_2d.js";
 import * as log from "../engine/log.js";
 import { VehicleOrder } from "../engine/vehicle_order.js";
 
-// import built in modules
+// JS % keeps the dividend's sign. Angle wrap uses a positive divisor, and a
+// negative remainder would steer the long way around.
+function positive_remainder(a: number, b: number): number {
+    const r = a % b;
+    if (r !== 0 && r < 0) {
+        return r + b;
+    }
+    return r;
+}
 
-// import custom packages
+// dict.get: a stored 0, false, "", or null is a value, not a missing key.
+function has_own(obj: any, key: string): boolean {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function mapping_get(obj: any, key: string, default_value: any = null): any {
+    if (has_own(obj, key)) {
+        return obj[key];
+    }
+    return default_value;
+}
+
+function signed_angle_delta(desired_angle: number, current_angle: number): number {
+    return positive_remainder((desired_angle - current_angle) + 180, 360) - 180;
+}
 
 export class AIHumanVehicleDriver {
     owner: any;
@@ -35,31 +56,21 @@ export class AIHumanVehicleDriver {
     }
 
     action() {
-        let vehicle: any;
-        let current_action: any;
-        let calculated_distance: any;
-        let calculated_vehicle_angle: any;
-        let current_angle: any;
-        let desired_angle: any;
-        let diff: any;
-        let mem: any;
-        let elapsed: any;
-
         // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
+        const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
         vehicle.ai.throttle = 0;
         vehicle.ai.brake_power = 1;
 
-        current_action = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action");
-        if (py_bool(py_eq(current_action, VehicleCrewAction.DRIVING))) {
-            calculated_distance = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_distance_to_target");
-            calculated_vehicle_angle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_vehicle_angle");
+        const current_action = this.owner.ai.memory.task_vehicle_crew.current_action;
+        if (current_action === VehicleCrewAction.DRIVING) {
+            const calculated_distance = this.owner.ai.memory.task_vehicle_crew.calculated_distance_to_target;
+            const calculated_vehicle_angle = this.owner.ai.memory.task_vehicle_crew.calculated_vehicle_angle;
 
             // initial throttle settings
-            if (py_bool((calculated_distance < 150))) {
+            if (calculated_distance < 150) {
                 vehicle.ai.throttle = 0;
                 vehicle.ai.brake_power = 1;
-            } else if (py_bool((calculated_distance < 300))) {
+            } else if (calculated_distance < 300) {
                 vehicle.ai.throttle = 0.5;
                 vehicle.ai.brake_power = 0;
             } else {
@@ -68,27 +79,27 @@ export class AIHumanVehicleDriver {
             }
 
             // Normalize both angles to [0, 360)
-            current_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
-            desired_angle = math_2d.get_normalized_angle(calculated_vehicle_angle);
+            const current_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+            const desired_angle = math_2d.get_normalized_angle(calculated_vehicle_angle);
 
             // Compute shortest signed difference (-180 to +180)
-            diff = (py_mod(((desired_angle - current_angle) + 180), 360) - 180);
+            const diff = signed_angle_delta(desired_angle, current_angle);
 
             // If close enough, snap to exact angle and neutral steering
-            if (py_bool((Math.abs(diff) <= 4))) {
+            if (Math.abs(diff) <= 4) {
                 vehicle.ai.handle_steer_neutral();
                 vehicle.rotation_angle = desired_angle;
                 vehicle.ai.update_heading();
-            } else if (py_bool((diff > 0))) {
+            } else if (diff > 0) {
                 vehicle.ai.handle_steer_left();
                 // helps turn faster
-                if (py_bool((vehicle.ai.throttle > 0.5))) {
+                if (vehicle.ai.throttle > 0.5) {
                     vehicle.ai.throttle = 0.5;
                 }
             } else {
                 vehicle.ai.handle_steer_right();
                 // helps turn faster
-                if (py_bool((vehicle.ai.throttle > 0.5))) {
+                if (vehicle.ai.throttle > 0.5) {
                     vehicle.ai.throttle = 0.5;
                 }
             }
@@ -96,18 +107,18 @@ export class AIHumanVehicleDriver {
             return;
         }
 
-        if (py_bool(py_eq(current_action, VehicleCrewAction.ROTATING))) {
-            calculated_vehicle_angle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_vehicle_angle");
+        if (current_action === VehicleCrewAction.ROTATING) {
+            const calculated_vehicle_angle = this.owner.ai.memory.task_vehicle_crew.calculated_vehicle_angle;
 
-            mem = py_get(this.owner.ai.memory, "task_vehicle_crew");
-            if (py_bool(!(py_in(mem, "rotate_start_time")))) {
-                py_set(mem, "rotate_start_time", this.owner.world.world_seconds);
+            const mem = this.owner.ai.memory.task_vehicle_crew;
+            if (!has_own(mem, "rotate_start_time")) {
+                mem.rotate_start_time = this.owner.world.world_seconds;
             }
 
-            if (py_bool(py_eq(vehicle.ai.current_speed, 0))) {
+            if (vehicle.ai.current_speed === 0) {
                 vehicle.ai.throttle = 0.6;
                 vehicle.ai.brake_power = 0.8;
-            } else if (py_bool((vehicle.ai.current_speed > 12))) {
+            } else if (vehicle.ai.current_speed > 12) {
                 vehicle.ai.throttle = 0;
                 vehicle.ai.brake_power = 0.9;
             } else {
@@ -116,41 +127,41 @@ export class AIHumanVehicleDriver {
             }
 
             // Normalize both angles to [0, 360)
-            current_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
-            desired_angle = math_2d.get_normalized_angle(calculated_vehicle_angle);
+            const current_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+            const desired_angle = math_2d.get_normalized_angle(calculated_vehicle_angle);
 
             // Compute shortest signed difference (-180 to +180)
-            diff = (py_mod(((desired_angle - current_angle) + 180), 360) - 180);
+            const diff = signed_angle_delta(desired_angle, current_angle);
 
             // If close enough, snap to exact angle and stop
-            if (py_bool((Math.abs(diff) <= 6))) {
+            if (Math.abs(diff) <= 6) {
                 vehicle.ai.handle_steer_neutral();
                 vehicle.rotation_angle = desired_angle;
                 vehicle.ai.update_heading();
                 vehicle.ai.throttle = 0;
                 vehicle.ai.brake_power = 1;
-                py_mapping_pop(mem, "rotate_start_time", null, true);
+                delete mem.rotate_start_time;
                 // this action is now done
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.IDLE);
+                this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.IDLE;
             } else {
-                if (py_bool((diff > 0))) {
+                if (diff > 0) {
                     vehicle.ai.handle_steer_left();
                 } else {
                     vehicle.ai.handle_steer_right();
                 }
 
                 // stuck escape hatch for heavy / high-resistance cases
-                elapsed = (this.owner.world.world_seconds - py_mapping_get(mem, "rotate_start_time", 0));
-                if (py_bool((elapsed > 5.0))) {
+                const elapsed = this.owner.world.world_seconds - mapping_get(mem, "rotate_start_time", 0);
+                if (elapsed > 5.0) {
                     vehicle.ai.throttle = Math.max(vehicle.ai.throttle, 0.65);
                     vehicle.ai.brake_power = Math.min(vehicle.ai.brake_power, 0.3);
                 }
-                if (py_bool((((_t: any) => py_bool(_t) ? ((Math.abs(diff) > 8)) : _t)((elapsed > 10.0))))) {
+                if (elapsed > 10.0 && Math.abs(diff) > 8) {
                     vehicle.ai.handle_steer_neutral();
                     vehicle.ai.throttle = 0;
                     vehicle.ai.brake_power = 1;
-                    py_mapping_pop(mem, "rotate_start_time", null, true);
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.IDLE);
+                    delete mem.rotate_start_time;
+                    this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.IDLE;
                 }
             }
         }
@@ -158,27 +169,21 @@ export class AIHumanVehicleDriver {
 
     think_vehicle_order() {
         // think about the drivers current vehicle order
-        let order: any;
-        let vehicle: any;
-        let distance: any;
-        let mem: any;
-        let role: any;
-
         // ---------------------------------------------------------------------------
-        order = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order");
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (order.order_close_with_enemy))(order.order_drive_to_coords)))) {
-            distance = math_2d.get_distance(vehicle.world_coords, order.world_coords);
-            if (py_bool((((_t: any) => py_bool(_t) ? ((vehicle.ai.current_speed < 10)) : _t)((distance < this.vehicle_arrival_distance))))) {
-                mem = py_get(this.owner.ai.memory, "task_vehicle_crew");
-                py_set(mem, "current_action", VehicleCrewAction.WAITING);
+        const order = this.owner.ai.memory.task_vehicle_crew.vehicle_order;
+        const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
+        if (order.order_drive_to_coords || order.order_close_with_enemy) {
+            const distance = math_2d.get_distance(vehicle.world_coords, order.world_coords);
+            if (distance < this.vehicle_arrival_distance && vehicle.ai.current_speed < 10) {
+                const mem = this.owner.ai.memory.task_vehicle_crew;
+                mem.current_action = VehicleCrewAction.WAITING;
                 vehicle.ai.brake_power = 1;
                 vehicle.ai.throttle = 0;
 
-                if (py_bool(order.exit_vehicle_when_finished)) {
-                    if (py_bool(vehicle.ai.is_transport)) {
-                        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-                            if (py_bool(role.role_occupied)) {
+                if (order.exit_vehicle_when_finished) {
+                    if (vehicle.ai.is_transport) {
+                        for (const role of vehicle.ai.vehicle_crew) {
+                            if (role.role_occupied) {
                                 role.human.ai.switch_task_exit_vehicle();
                             }
                         }
@@ -188,12 +193,12 @@ export class AIHumanVehicleDriver {
 
                 // next better-angle request should escalate flank (same geometry
                 // would no-op and leave gunner stuck advertising the wait)
-                if (py_bool(order.order_close_with_enemy)) {
-                    py_set(mem, "flank_attempt", (py_mapping_get(mem, "flank_attempt", 0) + 1));
+                if (order.order_close_with_enemy) {
+                    mem.flank_attempt = mapping_get(mem, "flank_attempt", 0) + 1;
                 }
 
                 // delete the order
-                py_set(mem, "vehicle_order", null);
+                mem.vehicle_order = null;
 
                 return;
             }
@@ -201,45 +206,38 @@ export class AIHumanVehicleDriver {
             this.think_drive_to_destination(order.world_coords, distance);
             return;
         }
-        if (py_bool(order.order_tow_object)) {
+        if (order.order_tow_object) {
             return;
         }
     }
 
     think_drive_to_destination(destination: any, distance: any) {
         // perform actions necessary to start driving somewhere
-        let vehicle: any;
-        let rotation: any;
-        let need_start: any;
-        let b: any;
-        let current_fuel: any;
-        let max_fuel: any;
-
         // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
+        const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
 
-        rotation = math_2d.get_rotation(vehicle.world_coords, destination);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.DRIVING);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_distance_to_target", distance);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_vehicle_angle", rotation);
+        const rotation = math_2d.get_rotation(vehicle.world_coords, destination);
+        this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.DRIVING;
+        this.owner.ai.memory.task_vehicle_crew.calculated_distance_to_target = distance;
+        this.owner.ai.memory.task_vehicle_crew.calculated_vehicle_angle = rotation;
         // turn engines on
         // could do smarter checks here once engines have more stats
-        need_start = false;
-        for (b of py_iter(vehicle.ai.engines)) {
-            if (py_bool((b.ai.engine_on === false))) {
+        let need_start = false;
+        for (const b of vehicle.ai.engines) {
+            if (b.ai.engine_on === false) {
                 need_start = true;
                 break;
             }
         }
-        if (py_bool(need_start)) {
-            const _unpack = vehicle.ai.read_fuel_gauge();
-            current_fuel = _unpack[0];
-            max_fuel = _unpack[1];
-            if (py_bool((current_fuel > 0))) {
+        if (need_start) {
+            const fuel = vehicle.ai.read_fuel_gauge();
+            const current_fuel = fuel[0];
+            const max_fuel = fuel[1];
+            if (current_fuel > 0) {
                 vehicle.ai.handle_start_engines();
             } else {
-                if (py_bool(py_eq(max_fuel, 0))) {
-                    log.add_data("warn", `ai_human_vehicle think_drive_to_destination max_fuel==0 for vehicle ${py_str(vehicle.name)}`, true);
+                if (max_fuel === 0) {
+                    log.add_data("warn", `ai_human_vehicle think_drive_to_destination max_fuel==0 for vehicle ${vehicle.name}`, true);
                 }
 
                 // out of fuel.
@@ -251,62 +249,52 @@ export class AIHumanVehicleDriver {
 
     check_rotation_required(rotation_required: any) {
         // handle common rotation logic
-        let vehicle: any;
-        let current_fuel: any;
-        let max_fuel: any;
-        let v: any;
-        let current_angle: any;
-        let desired_angle: any;
-        let diff: any;
-        let mem: any;
-        let was_rotating: any;
-
         // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-        const _unpack = vehicle.ai.read_fuel_gauge();
-        current_fuel = _unpack[0];
-        max_fuel = _unpack[1];
-        if (py_bool((((_t: any) => py_bool(_t) ? ((max_fuel > 0)) : _t)(py_eq(current_fuel, 0))))) {
-            log.add_data("warn", `ai_human_vehicle.think_vehicle_role_driver waiting for driver ${py_str(this.owner.name)}  to rotate ${py_str(vehicle.name)} and out of fuel, marking vehicle disabled`, true);
+        const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
+        const fuel = vehicle.ai.read_fuel_gauge();
+        const current_fuel = fuel[0];
+        const max_fuel = fuel[1];
+        if (current_fuel === 0 && max_fuel > 0) {
+            log.add_data("warn", `ai_human_vehicle.think_vehicle_role_driver waiting for driver ${this.owner.name}  to rotate ${vehicle.name} and out of fuel, marking vehicle disabled`, true);
             vehicle.ai.vehicle_disabled = true;
             return;
         }
 
-        v = vehicle.rotation_angle;
-        current_angle = math_2d.get_normalized_angle(v);
-        desired_angle = math_2d.get_normalized_angle(rotation_required);
-        diff = (py_mod(((desired_angle - current_angle) + 180), 360) - 180);
-        if (py_bool((Math.abs(diff) <= 6))) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING);
+        const current_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+        const desired_angle = math_2d.get_normalized_angle(rotation_required);
+        const diff = signed_angle_delta(desired_angle, current_angle);
+        if (Math.abs(diff) <= 6) {
+            this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.WAITING;
             vehicle.ai.brake_power = 1;
             vehicle.ai.throttle = 0;
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(0.5, 2.0));
+            this.owner.ai.memory.task_vehicle_crew.think_interval = random.uniform(0.5, 2.0);
             return;
         }
         // default
-        mem = py_get(this.owner.ai.memory, "task_vehicle_crew");
-        was_rotating = py_eq(py_get(mem, "current_action"), VehicleCrewAction.ROTATING);
-        py_set(mem, "calculated_vehicle_angle", rotation_required);
-        py_set(mem, "current_action", VehicleCrewAction.ROTATING);
+        const mem = this.owner.ai.memory.task_vehicle_crew;
+        const was_rotating = mem.current_action === VehicleCrewAction.ROTATING;
+        mem.calculated_vehicle_angle = rotation_required;
+        mem.current_action = VehicleCrewAction.ROTATING;
         // start the rotation stopwatch when (re)entering ROTATING, but keep it
         // running while already rotating so the action() stuck-escape (elapsed
         // > 10s) can fire instead of being reset on every think.
-        if (py_bool(!(py_bool(was_rotating)))) {
-            py_set(mem, "rotate_start_time", this.owner.world.world_seconds);
+        if (!was_rotating) {
+            mem.rotate_start_time = this.owner.world.world_seconds;
         }
         return;
     }
 
     flank_sign_for_pair(vehicle: any, target_coords: any) {
-        // stable left/right split so multiple friendlies do not all arc the same way
-        let key: any;
-
+        // stable left/right split so multiple friendlies do not all arc the same way.
+        // py_id stays: the parity bit needs the process-wide id, not a fresh
+        // counter, or a vehicle's flank side flips once anything else has
+        // taken an id.
         // ---------------------------------------------------------------------------
-        key = ((py_id(vehicle) + py_int(py_get(target_coords, 0))) + py_int(py_get(target_coords, 1)));
-        if (py_bool(py_eq(py_mod(key, 2), 0))) {
+        const key = py_id(vehicle) + Math.trunc(target_coords[0]) + Math.trunc(target_coords[1]);
+        if (key % 2 === 0) {
             return 1;
         }
-        return (-(1));
+        return -1;
     }
 
     calculate_engagement_position(vehicle_coords: any, target_coords: any, desired_range: any, angle_offset_deg: any = 0) {
@@ -315,32 +303,26 @@ export class AIHumanVehicleDriver {
         //         angle_offset_deg: degrees to rotate the vehicle->target bearing around the
         //         target. Non-zero values create an arc approach (flank) instead of driving
         //         straight down the gun line.
-        //         
-        let dist: any;
-        let offset: any;
-        let length: any;
-        let scale: any;
-        let dest: any;
-
+        //
         // ---------------------------------------------------------------------------
-        dist = math_2d.get_distance(vehicle_coords, target_coords);
-        if (py_bool((dist < 1.0))) {
-            return math_2d.randomize_coordinates(py_list(target_coords), desired_range);
+        const dist = math_2d.get_distance(vehicle_coords, target_coords);
+        if (dist < 1.0) {
+            return math_2d.randomize_coordinates(target_coords.slice(), desired_range);
         }
 
         // vector from target toward our current position
-        offset = [(py_get(vehicle_coords, 0) - py_get(target_coords, 0)), (py_get(vehicle_coords, 1) - py_get(target_coords, 1))];
-        if (py_bool(!(py_eq(angle_offset_deg, 0)))) {
+        let offset = [vehicle_coords[0] - target_coords[0], vehicle_coords[1] - target_coords[1]];
+        if (angle_offset_deg !== 0) {
             offset = math_2d.get_vector_rotation(offset, angle_offset_deg);
         }
 
-        length = math_2d.get_vector_length(offset);
-        if (py_bool((length < 0.001))) {
-            return math_2d.randomize_coordinates(py_list(target_coords), desired_range);
+        const length = math_2d.get_vector_length(offset);
+        if (length < 0.001) {
+            return math_2d.randomize_coordinates(target_coords.slice(), desired_range);
         }
 
-        scale = (desired_range / length);
-        dest = [(py_get(target_coords, 0) + (py_get(offset, 0) * scale)), (py_get(target_coords, 1) + (py_get(offset, 1) * scale))];
+        const scale = desired_range / length;
+        const dest = [target_coords[0] + (offset[0] * scale), target_coords[1] + (offset[1] * scale)];
         // light scatter so multiple vehicles don't stack on the same point
         return math_2d.randomize_coordinates(dest, 50);
     }
@@ -351,42 +333,28 @@ export class AIHumanVehicleDriver {
         //         Escalates arc (80->120->160->180) then flips side so repeated better-angle
         //         requests do not no-op on the same geometry.
         //         Returns (dest, attempt_index_used).
-        //         
-        let angles: any;
-        let candidates: any;
-        let s: any;
-        let ang: any;
-        let start: any;
-        let i: any;
-        let dest: any;
-
+        //
         // ---------------------------------------------------------------------------
-        angles = [80, 120, 160, 180];
-        candidates = [];
-        for (s of py_iter([sign, (-(sign))])) {
-            for (ang of py_iter(angles)) {
-                candidates.push((ang * s));
+        const angles = [80, 120, 160, 180];
+        const candidates = [];
+        for (const s of [sign, -sign]) {
+            for (const ang of angles) {
+                candidates.push(ang * s);
             }
         }
 
-        start = Math.max(0, Math.min(attempt, (py_len(candidates) - 1)));
-        {
-            const _start = start;
-            const _stop = py_len(candidates);
-            const _step = 1;
-            for (let _i = _start; (_step > 0) ? _i < _stop : _i > _stop; _i += _step) {
-                i = _i;
-                dest = this.calculate_engagement_position(vehicle_coords, target_coords, desired_range, py_get(candidates, i));
-                if (py_bool((math_2d.get_distance(vehicle_coords, dest) >= this.min_reposition_move))) {
-                    return [dest, i];
-                }
+        const start = Math.max(0, Math.min(attempt, candidates.length - 1));
+        for (let i = start; i < candidates.length; i++) {
+            const dest = this.calculate_engagement_position(vehicle_coords, target_coords, desired_range, candidates[i]);
+            if (math_2d.get_distance(vehicle_coords, dest) >= this.min_reposition_move) {
+                return [dest, i];
             }
         }
 
         // last resort: ring point opposite our current bearing
-        dest = this.calculate_engagement_position(vehicle_coords, target_coords, desired_range, (180 * sign));
-        if (py_bool((math_2d.get_distance(vehicle_coords, dest) < this.min_reposition_move))) {
-            dest = math_2d.randomize_coordinates(py_list(target_coords), desired_range);
+        let dest = this.calculate_engagement_position(vehicle_coords, target_coords, desired_range, 180 * sign);
+        if (math_2d.get_distance(vehicle_coords, dest) < this.min_reposition_move) {
+            dest = math_2d.randomize_coordinates(target_coords.slice(), desired_range);
         }
         return [dest, start];
     }
@@ -404,165 +372,144 @@ export class AIHumanVehicleDriver {
         //
         //         Returns True if a close-with order is ready to execute (new or existing).
         //         Returns False if blocked (e.g. retreat) so other driver handlers can run.
-        //         
-        let vehicle: any;
-        let mem: any;
-        let target_obj: any;
-        let target_coords: any;
-        let existing: any;
-        let d_exist: any;
-        let dest: any;
-        let closer: any;
-        let vehicle_order: any;
-
+        //
         // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-        mem = py_get(this.owner.ai.memory, "task_vehicle_crew");
-        target_obj = null;
-        if (py_bool(py_hasattr(target_or_coords, "world_coords"))) {
+        const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
+        const mem = this.owner.ai.memory.task_vehicle_crew;
+        let target_obj = null;
+        let target_coords: any;
+        if (target_or_coords != null && typeof target_or_coords === "object" && "world_coords" in target_or_coords) {
             target_obj = target_or_coords;
             target_coords = target_or_coords.world_coords;
         } else {
             target_coords = target_or_coords;
         }
-        existing = py_get(mem, "vehicle_order");
-        if (py_bool((existing !== null))) {
-            if (py_bool(existing.is_retreat)) {
+        const existing = mem.vehicle_order;
+        if (existing !== null) {
+            if (existing.is_retreat) {
                 return false;
             }
-            if (py_bool(existing.order_close_with_enemy)) {
-                if (py_bool((existing.target_object !== target_obj))) {
-                    py_set(mem, "vehicle_order", null);
-                } else if (py_bool((existing.world_coords !== null))) {
-                    d_exist = math_2d.get_distance(vehicle.world_coords, existing.world_coords);
-                    if (py_bool((d_exist >= this.vehicle_arrival_distance))) {
+            if (existing.order_close_with_enemy) {
+                if (existing.target_object !== target_obj) {
+                    mem.vehicle_order = null;
+                } else if (existing.world_coords !== null) {
+                    const d_exist = math_2d.get_distance(vehicle.world_coords, existing.world_coords);
+                    if (d_exist >= this.vehicle_arrival_distance) {
                         return true;
                     }
-                    py_set(mem, "vehicle_order", null);
+                    mem.vehicle_order = null;
                 } else {
-                    py_set(mem, "vehicle_order", null);
+                    mem.vehicle_order = null;
                 }
             }
         }
 
-        if (py_bool((desired_range === null))) {
+        if (desired_range === null) {
             desired_range = 2000;
         }
 
-        if (py_bool((dest_coords !== null))) {
+        let dest: any;
+        if (dest_coords !== null) {
             dest = dest_coords;
         } else {
             dest = this.calculate_engagement_position(vehicle.world_coords, target_coords, desired_range, angle_offset_deg);
             // single-offset path (close-distance etc): if no-op, pull closer
-            if (py_bool((math_2d.get_distance(vehicle.world_coords, dest) < this.min_reposition_move))) {
-                closer = Math.max(800, (desired_range * 0.65));
+            if (math_2d.get_distance(vehicle.world_coords, dest) < this.min_reposition_move) {
+                const closer = Math.max(800, desired_range * 0.65);
                 dest = this.calculate_engagement_position(vehicle.world_coords, target_coords, closer, angle_offset_deg);
-                if (py_bool((math_2d.get_distance(vehicle.world_coords, dest) < this.min_reposition_move))) {
-                    dest = math_2d.randomize_coordinates(py_list(target_coords), closer);
+                if (math_2d.get_distance(vehicle.world_coords, dest) < this.min_reposition_move) {
+                    dest = math_2d.randomize_coordinates(target_coords.slice(), closer);
                 }
             }
         }
 
-        vehicle_order = new VehicleOrder();
+        const vehicle_order = new VehicleOrder();
         vehicle_order.order_close_with_enemy = true;
         vehicle_order.world_coords = dest;
         vehicle_order.target_object = target_obj;
-        if (py_bool(vehicle.ai.is_transport)) {
+        if (vehicle.ai.is_transport) {
             vehicle_order.exit_vehicle_when_finished = true;
         }
-        py_set(mem, "vehicle_order", vehicle_order);
+        mem.vehicle_order = vehicle_order;
         return true;
     }
 
     react_to_hit() {
-        let vcrew: any;
-        let role: any;
-        let vehicle: any;
-        let gunner_engaging: any;
-        let r: any;
-        let g_action: any;
-        let forward: any;
-        let vehicle_order: any;
-
-        // ---------------------------------------------------------------------------
-        vcrew = py_get(this.owner.ai.memory, "task_vehicle_crew");
-        role = py_get(vcrew, "vehicle_role");
-        vehicle = role.vehicle;
-        if (py_bool((py_mapping_get(vcrew, "vehicle_order") === null))) {
-            if (py_bool(py_in([VehicleCrewAction.IDLE, VehicleCrewAction.WAITING, VehicleCrewAction.WAITING_AT_DESTINATION, VehicleCrewAction.NONE], py_mapping_get(vcrew, "current_action")))) {
-                gunner_engaging = false;
-                for (r of py_iter(vehicle.ai.vehicle_crew)) {
-                    if (py_bool((((_t: any) => py_bool(_t) ? (r.is_gunner) : _t)(r.role_occupied)))) {
-                        g_action = py_mapping_get(py_mapping_get(r.human.ai.memory, "task_vehicle_crew", {}), "current_action");
-                        if (py_bool(py_eq(g_action, VehicleCrewAction.ENGAGING))) {
+        const vcrew = this.owner.ai.memory.task_vehicle_crew;
+        const role = vcrew.vehicle_role;
+        const vehicle = role.vehicle;
+        if (mapping_get(vcrew, "vehicle_order") === null) {
+            const current_action = mapping_get(vcrew, "current_action");
+            if ([VehicleCrewAction.IDLE, VehicleCrewAction.WAITING, VehicleCrewAction.WAITING_AT_DESTINATION, VehicleCrewAction.NONE].includes(current_action)) {
+                let gunner_engaging = false;
+                for (const r of vehicle.ai.vehicle_crew) {
+                    if (r.role_occupied && r.is_gunner) {
+                        const crew_mem = mapping_get(r.human.ai.memory, "task_vehicle_crew", {});
+                        const g_action = mapping_get(crew_mem, "current_action");
+                        if (g_action === VehicleCrewAction.ENGAGING) {
                             gunner_engaging = true;
                         }
                         break;
                     }
                 }
-                if (py_bool(!(py_bool(gunner_engaging)))) {
-                    forward = math_2d.calculate_relative_position(vehicle.world_coords, vehicle.rotation_angle, [100, 0]);
+                if (!gunner_engaging) {
+                    let forward = math_2d.calculate_relative_position(vehicle.world_coords, vehicle.rotation_angle, [100, 0]);
                     forward = math_2d.randomize_coordinates(forward, 25);
-                    vehicle_order = new VehicleOrder();
+                    const vehicle_order = new VehicleOrder();
                     vehicle_order.order_drive_to_coords = true;
                     vehicle_order.world_coords = forward;
-                    py_set(vcrew, "vehicle_order", vehicle_order);
+                    vcrew.vehicle_order = vehicle_order;
                 }
             }
         }
     }
 
     think() {
-        let vehicle: any;
-        let commander_role: any;
-        let gunner_role: any;
+        const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
 
-        // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
+        const roles = this.identify_crew_roles(vehicle);
+        const commander_role = roles[0];
+        const gunner_role = roles[1];
 
-        const _unpack = this.identify_crew_roles(vehicle);
-        commander_role = _unpack[0];
-        gunner_role = _unpack[1];
-
-        if (py_bool(this.handle_commander_actions(vehicle, commander_role, gunner_role))) {
+        if (this.handle_commander_actions(vehicle, commander_role, gunner_role)) {
             return;
         }
 
         // adopt commander retreat before gunner can issue close-with positioning
-        if (py_bool(this.adopt_retreat_order(vehicle))) {
+        if (this.adopt_retreat_order(vehicle)) {
             return;
         }
 
         // no-commander driver self-preservation - get out of danger
-        if (py_bool(this.handle_flee_combat(vehicle, commander_role, gunner_role))) {
+        if (this.handle_flee_combat(vehicle, commander_role, gunner_role)) {
             return;
         }
 
-        if (py_bool(this.handle_gunner_actions(vehicle, gunner_role))) {
+        if (this.handle_gunner_actions(vehicle, gunner_role)) {
             return;
         }
 
-        if (py_bool(py_eq(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action"), VehicleCrewAction.ROTATING))) {
+        if (this.owner.ai.memory.task_vehicle_crew.current_action === VehicleCrewAction.ROTATING) {
             return;
         }
 
-        if (py_bool(this.handle_driver_decisions(vehicle, commander_role, gunner_role))) {
+        if (this.handle_driver_decisions(vehicle, commander_role, gunner_role)) {
             return;
         }
 
-        if (py_bool(this.handle_passenger_loading(vehicle))) {
+        if (this.handle_passenger_loading(vehicle)) {
             return;
         }
 
-        if (py_bool(this.handle_vehicle_orders(vehicle))) {
+        if (this.handle_vehicle_orders(vehicle)) {
             return;
         }
 
-        if (py_bool(this.handle_out_of_ammo(vehicle))) {
+        if (this.handle_out_of_ammo(vehicle)) {
             return;
         }
 
-        if (py_bool(this.handle_squad_leader_distance(vehicle))) {
+        if (this.handle_squad_leader_distance(vehicle)) {
             return;
         }
 
@@ -570,22 +517,16 @@ export class AIHumanVehicleDriver {
     }
 
     identify_crew_roles(vehicle: any) {
-        let commander_role: any;
-        let gunner_role: any;
-        let role: any;
+        let commander_role = null;
+        let gunner_role = null;
 
-        commander_role = null;
-        gunner_role = null;
-
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool(role.role_occupied)) {
-                if (py_bool(role.is_commander)) {
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (role.role_occupied) {
+                if (role.is_commander) {
                     commander_role = role;
                 }
-                if (py_bool(role.is_gunner)) {
-                    if (py_bool((((_t: any) => py_bool(_t) ? (py_getattr(role.turret.ai, "primary_turret", false, true)) : _t)((((_t: any) => py_bool(_t) ? (role.turret.ai) : _t)(role.turret)))))) {
-                        gunner_role = role;
-                    }
+                if (role.is_gunner && role.turret && role.turret.ai && role.turret.ai.primary_turret) {
+                    gunner_role = role;
                 }
             }
         }
@@ -594,55 +535,43 @@ export class AIHumanVehicleDriver {
     }
 
     handle_commander_actions(vehicle: any, commander_role: any, gunner_role: any = null) {
-        let commander_mem: any;
-        let current_action: any;
-        let gunner_action: any;
-        let rotation_required: any;
-        let v: any;
-        let current_angle: any;
-        let desired_angle: any;
-        let diff: any;
-        let mem: any;
-        let was_rotating: any;
-
-        if (py_bool(!(py_bool(commander_role)))) {
+        if (!commander_role) {
             return false;
         }
 
-        commander_mem = py_get(commander_role.human.ai.memory, "task_vehicle_crew");
-        current_action = py_get(commander_mem, "current_action");
+        const commander_mem = commander_role.human.ai.memory.task_vehicle_crew;
+        const current_action = commander_mem.current_action;
 
-        if (py_bool(py_eq(current_action, VehicleCrewAction.WAITING_FOR_ROTATE))) {
-            if (py_bool(gunner_role)) {
-                gunner_action = py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "current_action");
-                if (py_bool(py_in([VehicleCrewAction.WAITING_FOR_BETTER_ANGLE, VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE, VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION], gunner_action))) {
+        if (current_action === VehicleCrewAction.WAITING_FOR_ROTATE) {
+            if (gunner_role) {
+                const gunner_action = gunner_role.human.ai.memory.task_vehicle_crew.current_action;
+                if ([VehicleCrewAction.WAITING_FOR_BETTER_ANGLE, VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE, VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION].includes(gunner_action)) {
                     return false;
                 }
             }
             // dual-role commander/gunner: WAITING_FOR_ROTATE may be from gunner
             // (needs target) rather than commander hull-face (needs calculated_vehicle_angle).
             // only handle the commander form here; gunner form falls through to handle_gunner_actions.
-            rotation_required = py_mapping_get(commander_mem, "calculated_vehicle_angle");
-            if (py_bool((rotation_required === null))) {
+            const rotation_required = mapping_get(commander_mem, "calculated_vehicle_angle");
+            if (rotation_required === null) {
                 return false;
             }
-            v = vehicle.rotation_angle;
-            current_angle = math_2d.get_normalized_angle(v);
-            desired_angle = math_2d.get_normalized_angle(rotation_required);
-            diff = (py_mod(((desired_angle - current_angle) + 180), 360) - 180);
-            if (py_bool((Math.abs(diff) <= 6))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING);
+            const current_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+            const desired_angle = math_2d.get_normalized_angle(rotation_required);
+            const diff = signed_angle_delta(desired_angle, current_angle);
+            if (Math.abs(diff) <= 6) {
+                this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.WAITING;
                 vehicle.ai.brake_power = 1;
                 vehicle.ai.throttle = 0;
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(0.5, 2.0));
+                this.owner.ai.memory.task_vehicle_crew.think_interval = random.uniform(0.5, 2.0);
                 return true;
             }
-            mem = py_get(this.owner.ai.memory, "task_vehicle_crew");
-            was_rotating = py_eq(py_get(mem, "current_action"), VehicleCrewAction.ROTATING);
-            py_set(mem, "calculated_vehicle_angle", rotation_required);
-            py_set(mem, "current_action", VehicleCrewAction.ROTATING);
-            if (py_bool(!(py_bool(was_rotating)))) {
-                py_set(mem, "rotate_start_time", this.owner.world.world_seconds);
+            const mem = this.owner.ai.memory.task_vehicle_crew;
+            const was_rotating = mem.current_action === VehicleCrewAction.ROTATING;
+            mem.calculated_vehicle_angle = rotation_required;
+            mem.current_action = VehicleCrewAction.ROTATING;
+            if (!was_rotating) {
+                mem.rotate_start_time = this.owner.world.world_seconds;
             }
             return true;
         }
@@ -651,77 +580,63 @@ export class AIHumanVehicleDriver {
     }
 
     handle_gunner_actions(vehicle: any, gunner_role: any) {
-        let current_action: any;
-        let target: any;
-        let rotation_required: any;
-        let fire_mission: any;
-        let weapon: any;
-        let max_range: any;
-        let min_range: any;
-        let desired_range: any;
-        let dist: any;
-        let angle_offset: any;
-        let mem: any;
-        let sign: any;
-        let attempt: any;
-        let dest: any;
-        let used: any;
-
-        if (py_bool(!(py_bool(gunner_role)))) {
+        if (!gunner_role) {
             return false;
         }
 
-        current_action = py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "current_action");
+        const current_action = gunner_role.human.ai.memory.task_vehicle_crew.current_action;
 
         // clear flank escalation once gunner is no longer asking for angle
-        if (py_bool(!(py_eq(current_action, VehicleCrewAction.WAITING_FOR_BETTER_ANGLE)))) {
-            py_mapping_pop(py_get(this.owner.ai.memory, "task_vehicle_crew"), "flank_attempt", null, true);
+        if (current_action !== VehicleCrewAction.WAITING_FOR_BETTER_ANGLE) {
+            delete this.owner.ai.memory.task_vehicle_crew.flank_attempt;
         }
 
-        if (py_bool(gunner_role.turret.ai.primary_weapon)) {
-            if (py_bool(py_in([VehicleCrewAction.RELOADING_PRIMARY, VehicleCrewAction.RELOADING_COAX, VehicleCrewAction.ENGAGING, VehicleCrewAction.CLEARING_JAM], current_action))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING);
+        if (gunner_role.turret.ai.primary_weapon) {
+            if ([VehicleCrewAction.RELOADING_PRIMARY, VehicleCrewAction.RELOADING_COAX, VehicleCrewAction.ENGAGING, VehicleCrewAction.CLEARING_JAM].includes(current_action)) {
+                this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.WAITING;
                 vehicle.ai.brake_power = 1;
                 vehicle.ai.throttle = 0;
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(1, 5.0));
+                this.owner.ai.memory.task_vehicle_crew.think_interval = random.uniform(1, 5.0);
                 return true;
             }
         } else {
-            log.add_data("error", `turret ${py_str(gunner_role.turret.name)} does not have a primary weapon`, true);
+            log.add_data("error", `turret ${gunner_role.turret.name} does not have a primary weapon`, true);
             return true;
         }
 
-        if (py_bool(py_eq(current_action, VehicleCrewAction.WAITING_FOR_ROTATE))) {
-            target = py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "target");
-            if (py_bool((target !== null))) {
-                rotation_required = math_2d.get_rotation(vehicle.world_coords, target.world_coords);
+        if (current_action === VehicleCrewAction.WAITING_FOR_ROTATE) {
+            const target = gunner_role.human.ai.memory.task_vehicle_crew.target;
+            if (target !== null) {
+                const rotation_required = math_2d.get_rotation(vehicle.world_coords, target.world_coords);
                 this.check_rotation_required(rotation_required);
                 return true;
             }
         }
 
-        if (py_bool(py_eq(current_action, VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION))) {
-            if (py_bool(py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "fire_missions"))) {
-                fire_mission = py_get(py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "fire_missions"), 0);
-                rotation_required = math_2d.get_rotation(vehicle.world_coords, fire_mission.world_coords);
+        if (current_action === VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION) {
+            const fire_missions = gunner_role.human.ai.memory.task_vehicle_crew.fire_missions;
+            if (fire_missions != null && fire_missions.length > 0) {
+                const fire_mission = fire_missions[0];
+                const rotation_required = math_2d.get_rotation(vehicle.world_coords, fire_mission.world_coords);
                 this.check_rotation_required(rotation_required);
                 return true;
             }
         }
 
-        if (py_bool(py_eq(current_action, VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION))) {
-            if (py_bool(py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "fire_missions"))) {
-                fire_mission = py_get(py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "fire_missions"), 0);
-                weapon = gunner_role.turret.ai.primary_weapon;
-                max_range = (((_t: any) => py_bool(_t) ? _t : (2000))((((_t: any) => py_bool(_t) ? _t : (weapon.ai.range))(weapon.ai.indirect_range))));
-                min_range = (((_t: any) => py_bool(_t) ? _t : (0))(weapon.ai.minimum_range));
+        if (current_action === VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION) {
+            const fire_missions = gunner_role.human.ai.memory.task_vehicle_crew.fire_missions;
+            if (fire_missions != null && fire_missions.length > 0) {
+                const fire_mission = fire_missions[0];
+                const weapon = gunner_role.turret.ai.primary_weapon;
+                const max_range = weapon.ai.indirect_range || weapon.ai.range || 2000;
+                const min_range = weapon.ai.minimum_range || 0;
                 // sit well inside max range so small movement / scatter still works
-                desired_range = (max_range * 0.7);
-                if (py_bool((min_range > 0))) {
-                    desired_range = Math.max(desired_range, (min_range * 1.2));
-                    desired_range = Math.min(desired_range, (max_range * 0.9));
+                let desired_range = max_range * 0.7;
+                if (min_range > 0) {
+                    desired_range = Math.max(desired_range, min_range * 1.2);
+                    desired_range = Math.min(desired_range, max_range * 0.9);
                 }
-                if (py_bool(this.create_vehicle_order_for_target(fire_mission.world_coords, desired_range))) {
+                if (this.create_vehicle_order_for_target(fire_mission.world_coords, desired_range)) {
                     this.think_vehicle_order();
                     return true;
                 }
@@ -730,13 +645,13 @@ export class AIHumanVehicleDriver {
             }
         }
 
-        if (py_bool(py_eq(current_action, VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE))) {
-            target = py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "target");
-            if (py_bool((target !== null))) {
-                dist = math_2d.get_distance(vehicle.world_coords, target.world_coords);
-                desired_range = Math.min(2000, Math.max(1200, (dist * 0.55)));
-                angle_offset = (55 * this.flank_sign_for_pair(vehicle, target.world_coords));
-                if (py_bool(this.create_vehicle_order_for_target(target, desired_range, angle_offset))) {
+        if (current_action === VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE) {
+            const target = gunner_role.human.ai.memory.task_vehicle_crew.target;
+            if (target !== null) {
+                const dist = math_2d.get_distance(vehicle.world_coords, target.world_coords);
+                const desired_range = Math.min(2000, Math.max(1200, dist * 0.55));
+                const angle_offset = 55 * this.flank_sign_for_pair(vehicle, target.world_coords);
+                if (this.create_vehicle_order_for_target(target, desired_range, angle_offset)) {
                     this.think_vehicle_order();
                     return true;
                 }
@@ -746,29 +661,30 @@ export class AIHumanVehicleDriver {
             }
         }
 
-        if (py_bool(py_eq(current_action, VehicleCrewAction.WAITING_FOR_BETTER_ANGLE))) {
-            if (py_bool(vehicle.ai.is_towed_gun)) {
+        if (current_action === VehicleCrewAction.WAITING_FOR_BETTER_ANGLE) {
+            if (vehicle.ai.is_towed_gun) {
                 vehicle.ai.brake_power = 1;
                 vehicle.ai.throttle = 0;
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING);
+                this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.WAITING;
                 return true;
             }
-            target = py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "target");
-            if (py_bool((target !== null))) {
-                dist = math_2d.get_distance(vehicle.world_coords, target.world_coords);
-                if (py_bool((dist > 3500))) {
+            const target = gunner_role.human.ai.memory.task_vehicle_crew.target;
+            if (target !== null) {
+                const dist = math_2d.get_distance(vehicle.world_coords, target.world_coords);
+                let desired_range: any;
+                if (dist > 3500) {
                     desired_range = 2800;
                 } else {
                     desired_range = Math.max(1500, Math.min(dist, 3500));
                 }
-                mem = py_get(this.owner.ai.memory, "task_vehicle_crew");
-                sign = this.flank_sign_for_pair(vehicle, target.world_coords);
-                attempt = py_mapping_get(mem, "flank_attempt", 0);
-                const _unpack = this.pick_reposition_destination(vehicle.world_coords, target.world_coords, desired_range, sign, attempt);
-                dest = _unpack[0];
-                used = _unpack[1];
-                py_set(mem, "flank_attempt", used);
-                if (py_bool(this.create_vehicle_order_for_target(target, desired_range, 0, dest))) {
+                const mem = this.owner.ai.memory.task_vehicle_crew;
+                const sign = this.flank_sign_for_pair(vehicle, target.world_coords);
+                const attempt = mapping_get(mem, "flank_attempt", 0);
+                const picked = this.pick_reposition_destination(vehicle.world_coords, target.world_coords, desired_range, sign, attempt);
+                const dest = picked[0];
+                const used = picked[1];
+                mem.flank_attempt = used;
+                if (this.create_vehicle_order_for_target(target, desired_range, 0, dest)) {
                     this.think_vehicle_order();
                     return true;
                 }
@@ -782,65 +698,58 @@ export class AIHumanVehicleDriver {
     }
 
     handle_driver_decisions(vehicle: any, commander_role: any, gunner_role: any) {
-        let has_targets: any;
-        let role: any;
-        let target: any;
-        let distance_to_target: any;
-        let spawn_coords: any;
-        let vehicle_order: any;
-
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (gunner_role))(commander_role)))) {
+        if (commander_role || gunner_role) {
             return false;
         }
 
-        has_targets = (((_t: any) => py_bool(_t) ? _t : ((py_len(this.owner.ai.vehicle_targets) > 0)))((py_len(this.owner.ai.human_targets) > 0)));
+        const has_targets = this.owner.ai.human_targets.length > 0 || this.owner.ai.vehicle_targets.length > 0;
 
-        if (py_bool(!(py_bool(has_targets)))) {
+        if (!has_targets) {
             return false;
         }
 
-        if (py_bool((this.owner.ai.morale_check() === false))) {
+        if (this.owner.ai.morale_check() === false) {
             this.owner.ai.speak("I'm out! This vehicle is useless without a gunner!");
             this.owner.ai.switch_task_exit_vehicle();
             return true;
         }
 
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool((role.role_occupied === false))) {
-                if (py_bool((((_t: any) => py_bool(_t) ? (role.turret) : _t)(role.is_gunner)))) {
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (role.role_occupied === false) {
+                if (role.is_gunner && role.turret) {
                     this.owner.ai.switch_task_vehicle_crew(vehicle, null);
                     return true;
                 }
             }
         }
 
-        target = null;
-        if (py_bool(this.owner.ai.human_targets)) {
-            target = py_get(this.owner.ai.human_targets, 0);
-        } else if (py_bool(this.owner.ai.vehicle_targets)) {
-            target = py_get(this.owner.ai.vehicle_targets, 0);
+        let target = null;
+        if (this.owner.ai.human_targets != null && this.owner.ai.human_targets.length > 0) {
+            target = this.owner.ai.human_targets[0];
+        } else if (this.owner.ai.vehicle_targets != null && this.owner.ai.vehicle_targets.length > 0) {
+            target = this.owner.ai.vehicle_targets[0];
         }
 
-        if (py_bool(target)) {
-            distance_to_target = math_2d.get_distance(vehicle.world_coords, target.world_coords);
-            if (py_bool((distance_to_target < 1500))) {
+        if (target) {
+            const distance_to_target = math_2d.get_distance(vehicle.world_coords, target.world_coords);
+            if (distance_to_target < 1500) {
                 this.owner.ai.speak("Too close! Jumping out!");
                 this.owner.ai.switch_task_exit_vehicle();
                 return true;
             }
         }
 
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (vehicle.ai.vehicle_out_of_ammo))(vehicle.ai.is_transport)))) {
+        if (vehicle.ai.is_transport || vehicle.ai.vehicle_out_of_ammo) {
             this.owner.ai.switch_task_exit_vehicle();
             return true;
         }
 
-        spawn_coords = this.owner.ai.squad.faction_tactical.spawn_location;
-        vehicle_order = new VehicleOrder();
+        const spawn_coords = this.owner.ai.squad.faction_tactical.spawn_location;
+        const vehicle_order = new VehicleOrder();
         vehicle_order.order_drive_to_coords = true;
         vehicle_order.world_coords = math_2d.randomize_coordinates(spawn_coords, 100);
         vehicle_order.exit_vehicle_when_finished = true;
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order", vehicle_order);
+        this.owner.ai.memory.task_vehicle_crew.vehicle_order = vehicle_order;
         return true;
     }
 
@@ -852,60 +761,47 @@ export class AIHumanVehicleDriver {
         //         fight) and while an empty gunner seat is available (the driver would
         //         rather take the gun than flee). Otherwise, if morale fails or a close
         //         threat is pressing, drive away to friendly spawn and keep the crew.
-        //         
-        let role: any;
-        let has_targets: any;
-        let should_flee: any;
-        let target: any;
-        let d: any;
-        let spawn_coords: any;
-        let distance_to_spawn: any;
-        let fallback_fraction: any;
-        let fallback_distance: any;
-        let flee_direction: any;
-        let flee_destination: any;
-        let vehicle_order: any;
-
-        if (py_bool(commander_role)) {
+        //
+        if (commander_role) {
             return false;
         }
 
         // let an engaging gunner keep fighting instead of pulling it out
-        if (py_bool(gunner_role)) {
-            if (py_bool(py_in([VehicleCrewAction.ENGAGING], py_get(py_get(gunner_role.human.ai.memory, "task_vehicle_crew"), "current_action")))) {
+        if (gunner_role) {
+            if ([VehicleCrewAction.ENGAGING].includes(gunner_role.human.ai.memory.task_vehicle_crew.current_action)) {
                 return false;
             }
         }
 
         // prefer to take an open gunner seat and fight over fleeing
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? (role.is_gunner) : _t)((role.role_occupied === false))))) {
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (role.role_occupied === false && role.is_gunner) {
                 return false;
             }
         }
 
-        has_targets = (((_t: any) => py_bool(_t) ? _t : ((py_len(this.owner.ai.vehicle_targets) > 0)))((py_len(this.owner.ai.human_targets) > 0)));
-        if (py_bool(!(py_bool(has_targets)))) {
+        const has_targets = this.owner.ai.human_targets.length > 0 || this.owner.ai.vehicle_targets.length > 0;
+        if (!has_targets) {
             return false;
         }
 
         // a driver alone can't fight back, so clear out on morale failure or
         // when a threat closes too far in.
-        should_flee = false;
-        if (py_bool((this.owner.ai.morale_check() === false))) {
+        let should_flee = false;
+        if (this.owner.ai.morale_check() === false) {
             should_flee = true;
         } else {
-            for (target of py_iter(py_slice(this.owner.ai.human_targets, null, 3))) {
-                d = math_2d.get_distance(vehicle.world_coords, target.world_coords);
-                if (py_bool((d < 700))) {
+            for (const target of this.owner.ai.human_targets.slice(0, 3)) {
+                const d = math_2d.get_distance(vehicle.world_coords, target.world_coords);
+                if (d < 700) {
                     should_flee = true;
                     break;
                 }
             }
-            if (py_bool(!(py_bool(should_flee)))) {
-                for (target of py_iter(py_slice(this.owner.ai.vehicle_targets, null, 3))) {
-                    d = math_2d.get_distance(vehicle.world_coords, target.world_coords);
-                    if (py_bool((d < 1200))) {
+            if (!should_flee) {
+                for (const target of this.owner.ai.vehicle_targets.slice(0, 3)) {
+                    const d = math_2d.get_distance(vehicle.world_coords, target.world_coords);
+                    if (d < 1200) {
                         should_flee = true;
                         break;
                     }
@@ -913,60 +809,61 @@ export class AIHumanVehicleDriver {
             }
         }
 
-        if (py_bool(!(py_bool(should_flee)))) {
+        if (!should_flee) {
             return false;
         }
 
         // don't fight an existing order - keep driving it rather than re-issuing
-        if (py_bool((py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order") !== null))) {
+        if (this.owner.ai.memory.task_vehicle_crew.vehicle_order !== null) {
             return false;
         }
 
-        spawn_coords = this.owner.ai.squad.faction_tactical.spawn_location;
-        if (py_bool((spawn_coords === null))) {
+        const spawn_coords = this.owner.ai.squad.faction_tactical.spawn_location;
+        if (spawn_coords === null) {
             return false;
         }
 
         // don't run all the way home - just pull back a random 1/3 to 1/2 of
         // the way toward spawn (roughly the direction we came from)
-        distance_to_spawn = math_2d.get_distance(vehicle.world_coords, spawn_coords);
-        if (py_bool((distance_to_spawn < 1))) {
+        const distance_to_spawn = math_2d.get_distance(vehicle.world_coords, spawn_coords);
+        if (distance_to_spawn < 1) {
             return false;
         }
 
-        fallback_fraction = random.uniform((1.0 / 3.0), (1.0 / 2.0));
-        fallback_distance = (distance_to_spawn * fallback_fraction);
-        flee_direction = math_2d.get_normalized([(py_get(spawn_coords, 0) - py_get(vehicle.world_coords, 0)), (py_get(spawn_coords, 1) - py_get(vehicle.world_coords, 1))]);
-        flee_destination = math_2d.moveAlongVector(fallback_distance, vehicle.world_coords, flee_direction, 1);
+        const fallback_fraction = random.uniform(1.0 / 3.0, 1.0 / 2.0);
+        const fallback_distance = distance_to_spawn * fallback_fraction;
+        const flee_direction = math_2d.get_normalized([
+            spawn_coords[0] - vehicle.world_coords[0],
+            spawn_coords[1] - vehicle.world_coords[1],
+        ]);
+        const flee_destination = math_2d.moveAlongVector(fallback_distance, vehicle.world_coords, flee_direction, 1);
 
-        vehicle_order = new VehicleOrder();
+        const vehicle_order = new VehicleOrder();
         vehicle_order.order_drive_to_coords = true;
         vehicle_order.world_coords = flee_destination;
         vehicle_order.exit_vehicle_when_finished = false;
         // mark as retreat so the gunner won't re-issue a close-with order
         // and adopt_retreat_order will keep driving it
         vehicle_order.is_retreat = true;
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order", vehicle_order);
+        this.owner.ai.memory.task_vehicle_crew.vehicle_order = vehicle_order;
 
         this.owner.ai.speak("No commander - getting us out of here!");
-        this.owner.ai.add_journal_entry(`Fleeing ${py_str(vehicle.name)} due to threat`);
+        this.owner.ai.add_journal_entry(`Fleeing ${vehicle.name} due to threat`);
         return true;
     }
 
     handle_passenger_loading(vehicle: any) {
-        let b: any;
-
-        if (py_bool(vehicle.ai.check_if_vehicle_is_full())) {
+        if (vehicle.ai.check_if_vehicle_is_full()) {
             return false;
         }
 
-        for (b of py_iter(this.owner.ai.squad.faction_tactical.allied_humans)) {
-            if (py_bool(py_in(b.ai.memory, "task_enter_vehicle"))) {
-                if (py_bool((vehicle === py_get(py_get(b.ai.memory, "task_enter_vehicle"), "vehicle")))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(0.8, 1));
+        for (const b of this.owner.ai.squad.faction_tactical.allied_humans) {
+            if (has_own(b.ai.memory, "task_enter_vehicle")) {
+                if (vehicle === b.ai.memory.task_enter_vehicle.vehicle) {
+                    this.owner.ai.memory.task_vehicle_crew.think_interval = random.uniform(0.8, 1);
                     vehicle.ai.brake_power = 1;
                     vehicle.ai.throttle = 0;
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_FOR_PASSENGERS);
+                    this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.WAITING_FOR_PASSENGERS;
                     return true;
                 }
             }
@@ -979,25 +876,21 @@ export class AIHumanVehicleDriver {
         // pull a commander/crew retreat order onto the driver and execute it.
         //
         //         Must run before gunner close-with so retreat is never skipped for a frame.
-        //         
-        let driver_order: any;
-        let role: any;
-        let crew_order: any;
-
-        driver_order = py_mapping_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order");
-        if (py_bool((((_t: any) => py_bool(_t) ? (driver_order.is_retreat) : _t)((driver_order !== null))))) {
+        //
+        const driver_order = mapping_get(this.owner.ai.memory.task_vehicle_crew, "vehicle_order");
+        if (driver_order !== null && driver_order.is_retreat) {
             this.think_vehicle_order();
             return true;
         }
 
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool(!(py_bool(role.role_occupied)))) {
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (!role.role_occupied) {
                 continue;
             }
-            crew_order = py_mapping_get(py_get(role.human.ai.memory, "task_vehicle_crew"), "vehicle_order");
-            if (py_bool((((_t: any) => py_bool(_t) ? (crew_order.is_retreat) : _t)((crew_order !== null))))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order", crew_order);
-                py_set(py_get(role.human.ai.memory, "task_vehicle_crew"), "vehicle_order", null);
+            const crew_order = mapping_get(role.human.ai.memory.task_vehicle_crew, "vehicle_order");
+            if (crew_order !== null && crew_order.is_retreat) {
+                this.owner.ai.memory.task_vehicle_crew.vehicle_order = crew_order;
+                role.human.ai.memory.task_vehicle_crew.vehicle_order = null;
                 this.think_vehicle_order();
                 return true;
             }
@@ -1007,18 +900,16 @@ export class AIHumanVehicleDriver {
     }
 
     handle_vehicle_orders(vehicle: any) {
-        let role: any;
-
-        if (py_bool((py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order") !== null))) {
+        if (this.owner.ai.memory.task_vehicle_crew.vehicle_order !== null) {
             this.think_vehicle_order();
             return true;
         }
 
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool(role.role_occupied)) {
-                if (py_bool((py_get(py_get(role.human.ai.memory, "task_vehicle_crew"), "vehicle_order") !== null))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order", py_get(py_get(role.human.ai.memory, "task_vehicle_crew"), "vehicle_order"));
-                    py_set(py_get(role.human.ai.memory, "task_vehicle_crew"), "vehicle_order", null);
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (role.role_occupied) {
+                if (role.human.ai.memory.task_vehicle_crew.vehicle_order !== null) {
+                    this.owner.ai.memory.task_vehicle_crew.vehicle_order = role.human.ai.memory.task_vehicle_crew.vehicle_order;
+                    role.human.ai.memory.task_vehicle_crew.vehicle_order = null;
                     return true;
                 }
             }
@@ -1028,87 +919,76 @@ export class AIHumanVehicleDriver {
     }
 
     handle_out_of_ammo(vehicle: any) {
-        let spawn_coords: any;
-        let distance_to_spawn: any;
-        let role: any;
-        let vehicle_order: any;
-
-        if (py_bool(!(py_bool((((_t: any) => py_bool(_t) ? (py_eq(vehicle.ai.is_transport, false)) : _t)(vehicle.ai.vehicle_out_of_ammo)))))) {
+        if (!(vehicle.ai.vehicle_out_of_ammo && vehicle.ai.is_transport === false)) {
             return false;
         }
 
-        spawn_coords = this.owner.ai.squad.faction_tactical.spawn_location;
-        distance_to_spawn = math_2d.get_distance(vehicle.world_coords, spawn_coords);
+        const spawn_coords = this.owner.ai.squad.faction_tactical.spawn_location;
+        const distance_to_spawn = math_2d.get_distance(vehicle.world_coords, spawn_coords);
 
-        if (py_bool((distance_to_spawn < 300))) {
-            for (role of py_iter(vehicle.ai.vehicle_crew)) {
-                if (py_bool(role.role_occupied)) {
+        if (distance_to_spawn < 300) {
+            for (const role of vehicle.ai.vehicle_crew) {
+                if (role.role_occupied) {
                     role.human.ai.switch_task_exit_vehicle();
                 }
             }
         } else {
-            vehicle_order = new VehicleOrder();
+            const vehicle_order = new VehicleOrder();
             vehicle_order.order_drive_to_coords = true;
             vehicle_order.world_coords = math_2d.randomize_coordinates(spawn_coords, 100);
             vehicle_order.exit_vehicle_when_finished = true;
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order", vehicle_order);
+            this.owner.ai.memory.task_vehicle_crew.vehicle_order = vehicle_order;
         }
 
         return true;
     }
 
     handle_squad_leader_distance(vehicle: any) {
-        let distance_to_squad_lead: any;
-        let vehicle_order: any;
-
-        if (py_bool((this.owner.ai.squad.squad_leader === null))) {
+        if (this.owner.ai.squad.squad_leader === null) {
             return false;
         }
 
-        distance_to_squad_lead = math_2d.get_distance(this.owner.world_coords, this.owner.ai.squad.squad_leader.world_coords);
+        const distance_to_squad_lead = math_2d.get_distance(this.owner.world_coords, this.owner.ai.squad.squad_leader.world_coords);
 
-        if (py_bool((distance_to_squad_lead <= this.owner.ai.squad.max_distance_vehicle))) {
+        if (distance_to_squad_lead <= this.owner.ai.squad.max_distance_vehicle) {
             return false;
         }
 
-        vehicle_order = new VehicleOrder();
+        const vehicle_order = new VehicleOrder();
         vehicle_order.order_drive_to_coords = true;
         vehicle_order.world_coords = copy(this.owner.ai.squad.squad_leader.world_coords);
-        if (py_bool(vehicle.ai.is_transport)) {
+        if (vehicle.ai.is_transport) {
             vehicle_order.exit_vehicle_when_finished = true;
         }
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_order", vehicle_order);
+        this.owner.ai.memory.task_vehicle_crew.vehicle_order = vehicle_order;
         return true;
     }
 
     handle_default_behavior(vehicle: any) {
-        let crew_squad_lead: any;
-        let role: any;
-
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_AT_DESTINATION);
+        this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.WAITING_AT_DESTINATION;
         vehicle.ai.brake_power = 1;
         vehicle.ai.throttle = 0;
 
-        if (py_bool(!(py_bool(vehicle.ai.is_transport)))) {
+        if (!vehicle.ai.is_transport) {
             return;
         }
 
-        crew_squad_lead = false;
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool(role.role_occupied)) {
-                if (py_bool(py_eq(role.human.ai.squad.squad_leader, role.human))) {
+        let crew_squad_lead = false;
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (role.role_occupied) {
+                if (role.human.ai.squad.squad_leader === role.human) {
                     crew_squad_lead = true;
                     break;
                 }
             }
         }
 
-        if (py_bool(crew_squad_lead)) {
+        if (crew_squad_lead) {
             return;
         }
 
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool(role.role_occupied)) {
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (role.role_occupied) {
                 role.human.ai.switch_task_exit_vehicle();
             }
         }
