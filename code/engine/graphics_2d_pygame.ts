@@ -1644,12 +1644,9 @@ export class Graphics_2D_Pygame {
                 this.world.debug_text_queue.splice(1, 0, "Rendered Objects: " + String(this.render_count));
             }
 
-            if (this.world.exit_world) {
-                this.strategic_map.unload_world();
-                this.switch_mode(2);
-            }
-
-            if (this.world.vehicle_diagnostics) {
+            if (this.world.return_to_main_menu || this.world.exit_world) {
+                handle_world_exit(this);
+            } else if (this.world.vehicle_diagnostics) {
                 this.world.vehicle_diagnostics = false;
                 this.saved_scale = this.world.scale;
                 this.vehicle_diagnostics.load(
@@ -1773,6 +1770,21 @@ export class Graphics_2D_Pygame {
         }
 
         this.render_count = render_count;
+    }
+}
+
+// a campaign world goes back to the strategic map. a quick battle
+// (return_to_main_menu) goes back to the main menu and does not exit.
+export function handle_world_exit(engine: any): void {
+    if (engine.world.return_to_main_menu) {
+        engine.world.return_to_main_menu = false;
+        engine.game_menu.change_menu("start");
+        engine.switch_mode(0);
+        return;
+    }
+    if (engine.world.exit_world) {
+        engine.strategic_map.unload_world();
+        engine.switch_mode(2);
     }
 }
 

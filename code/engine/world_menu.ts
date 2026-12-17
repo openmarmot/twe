@@ -20,7 +20,7 @@ import * as world_radio from "./world_radio.js";
 import * as log from "./log.js";
 import * as self_debug_world from "./self_debug_world.js";
 import { VehicleCrewAction } from "../ai/ai_human_vehicle_crew_action.js";
-import { PyError, dict_has, py_bool, py_floordiv, py_int, py_round_int } from "../ts_compat/python_semantics.js";
+import { dict_has, py_bool, py_floordiv, py_int, py_round_int } from "../ts_compat/python_semantics.js";
 import { py_float_str, py_is_float_field, py_mapping_get, py_print, py_str, py_str_num, py_str_round } from "../ts_compat/py_runtime.js";
 
 void world_radio;
@@ -310,8 +310,7 @@ export class World_Menu {
             } else if (key === "3") {
                 // pass
             } else if (key === "4") {
-                // Python passes an extra argument. deactivate_menu takes none.
-                this.deactivate_menu(null);
+                this.deactivate_menu();
             }
         }
     }
@@ -908,10 +907,12 @@ export class World_Menu {
         );
 
         if (this.world.map_square_name === null) {
-            // this means we are playing quick battle.
-            // just quit the game
+            // quick battle has no strategic map. hand control back to the
+            // main menu. graphics_2d_pygame reads return_to_main_menu and
+            // switches to mode 0. do not exit the process.
             log.export_all();
-            throw new PyError("SystemExit", "None");
+            this.deactivate_menu();
+            this.world.return_to_main_menu = true;
         } else {
             this.text_queue.push("Current Map: " + this.world.map_square_name);
 
@@ -1099,8 +1100,7 @@ export class World_Menu {
         if (key === "1") {
             this.world.vehicle_diagnostics = true;
             this.world.vehicle_diagnostics_vehicle = this.selected_object.ai.hit_object;
-            // the Python names the method and does not call it
-            this.deactivate_menu;
+            this.deactivate_menu();
             return;
         }
     }
@@ -1222,7 +1222,7 @@ export class World_Menu {
             }
             if (this.selected_object.ai.wearable_upper_body !== null) {
                 this.text_queue.push(
-                    "Head: " + this.selected_object.ai.wearable_upper_body.name
+                    "Upper Body: " + this.selected_object.ai.wearable_upper_body.name
                 );
             }
             if (this.selected_object.ai.primary_weapon !== null) {
@@ -2063,11 +2063,19 @@ export class World_Menu {
 
         if (this.menu_state === "internal") {
             if (dict_has(this.world.player.ai.memory, "task_vehicle_crew")) {
-                let currentRole = this.world.player.ai.memory["task_vehicle_crew"][
+                const currentRole = this.world.player.ai.memory["task_vehicle_crew"][
                     "vehicle_role"
                 ];
-                if (currentRole === null) {
-                    currentRole = "none";
+                // a missing seat is null, undefined, or the placeholder string
+                // "none". none of those have role_name.
+                let role_name = "none";
+                if (
+                    currentRole !== null
+                    && currentRole !== undefined
+                    && currentRole !== "none"
+                    && typeof currentRole === "object"
+                ) {
+                    role_name = currentRole.role_name;
                 }
 
                 let radio = false;
@@ -2077,7 +2085,7 @@ export class World_Menu {
                 this.text_queue = [];
                 this.text_queue.push("--Internal Vehicle Menu --");
                 this.text_queue.push("Vehicle: " + py_str(this.selected_object.name));
-                this.text_queue.push("Current Vehicle Role: " + py_str(currentRole.role_name));
+                this.text_queue.push("Current Vehicle Role: " + py_str(role_name));
                 this.text_queue.push(
                     "Your BP: " + py_str_num(this.world.player.ai.blood_pressure, py_is_float_field(this.world.player.ai, "blood_pressure"))
                 );

@@ -80,6 +80,38 @@ function py_float_list_str(coords: any): string {
     return "[" + parts.join(", ") + "]";
 }
 
+// planted map pieces. a wood_log is not in this set: it can be carried off
+// the map. projectiles and effects are excluded by their flags instead.
+const MAP_FIXTURE_IDENTITIES = new Set([
+    "pinus_sylvestris",
+    "road_300",
+    "concrete_square",
+    "grid_50_foot",
+]);
+
+function object_can_leave_map(b: any): boolean {
+    // loose world objects can cross the map edge. shots, smoke, buildings,
+    // turrets, and the terrain the map is made of cannot.
+    if (b == null || b.world_coords == null) {
+        return false;
+    }
+    if (
+        py_bool(b.is_projectile)
+        || py_bool(b.is_ground_texture)
+        || py_bool(b.is_building)
+        || py_bool(b.is_particle_effect)
+        || py_bool(b.is_map_pointer)
+        || py_bool(b.is_turret)
+        || py_bool(b.is_hit_marker)
+    ) {
+        return false;
+    }
+    if (MAP_FIXTURE_IDENTITIES.has(b.world_builder_identity)) {
+        return false;
+    }
+    return true;
+}
+
 function zoom_index(levels: number[], scale: number): number {
     // list.index, then the ValueError snap used by zoom_in / zoom_out.
     const rounded = py_round(scale, 3);
@@ -122,6 +154,7 @@ export class World {
 
     map_square_name: any;
     exit_world: boolean;
+    return_to_main_menu: boolean;
     vehicle_diagnostics: boolean;
     vehicle_diagnostics_vehicle: any;
     spawn_center: number[];
@@ -184,6 +217,11 @@ export class World {
 
         // triggers a unload of the world and the transition to strategic_map
         this.exit_world = false;
+
+        // quick battle (map_square_name is null) has nowhere on the strategic
+        // map to return to. world_menu sets this so the graphics engine can
+        // switch back to the main menu without exiting the process.
+        this.return_to_main_menu = false;
 
         // triggers a switch to the vehicle diagnostics mode
         this.vehicle_diagnostics = false;
@@ -405,10 +443,15 @@ export class World {
 
     // ---------------------------------------------------------------------------
     check_map_bounds(): void {
-        // check if anything is out of bounds
-
-        const check_objects = this.grid_manager.get_objects_from_all_grid_squares(true, true);
+        // check if anything is out of bounds.
+        // humans and vehicles, and loose objects such as a wood_log that was
+        // carried past the edge. projectiles, planted terrain, buildings, and
+        // effects stay where they are.
+        const check_objects = this.grid_manager.get_all_objects();
         for (const b of check_objects) {
+            if (!object_can_leave_map(b)) {
+                continue;
+            }
             if (
                 b.world_coords[0] > this.map_size
                 || b.world_coords[0] < -this.map_size
@@ -967,6 +1010,51 @@ export class World {
     }
 
     // ---------------------------------------------------------------------------
+    dismount_vehicle_occupants(vehicle: any): void {
+        // clear every occupied seat. uses the human's own exit-vehicle task
+        // when that memory is present, then makes sure the seat is empty.
+        const crew = vehicle.ai && vehicle.ai.vehicle_crew;
+        if (!crew) {
+            return;
+        }
+        for (const role of crew) {
+            if (!py_bool(role.role_occupied) || role.human == null) {
+                continue;
+            }
+            const human = role.human;
+            const ai = human.ai;
+            const crew_task = ai && ai.memory ? ai.memory["task_vehicle_crew"] : null;
+            if (
+                ai
+                && crew_task
+                && crew_task["vehicle_role"] === role
+                && typeof ai.switch_task_exit_vehicle === "function"
+                && typeof ai.update_task_exit_vehicle === "function"
+            ) {
+                ai.switch_task_exit_vehicle();
+                ai.update_task_exit_vehicle();
+            }
+            if (role.human !== null || py_bool(role.role_occupied)) {
+                role.human = null;
+                role.role_occupied = false;
+                human.render = true;
+                human.reset_image = true;
+                if (ai && ai.memory) {
+                    const still = ai.memory["task_vehicle_crew"];
+                    if (still && still["vehicle_role"] === role) {
+                        delete ai.memory["task_vehicle_crew"];
+                    }
+                    const task = ai.memory["current_task"];
+                    if (task === "task_vehicle_crew" || task === "task_exit_vehicle") {
+                        delete ai.memory["task_exit_vehicle"];
+                        ai.memory["current_task"] = "";
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------
     process_exit_queue(): void {
         // process objects that need to leave the map
 
@@ -992,8 +1080,9 @@ export class World {
                     }
                 }
 
-                // process all the passengers
-                // pass
+                // crew leave their seats before the vehicle is removed, so a
+                // passenger is not left pointing at an object that is gone
+                this.dismount_vehicle_occupants(b);
 
             }
 
@@ -1125,7 +1214,10 @@ export class World {
             if (py_bool(this.player.ai.in_vehicle())) {
                 // pass
             } else {
-                this.player.ai.memory["current_task"] = "task_player_control";
+                // same memory shape as AIHuman.switch_task_player_control.
+                // current_task alone is not enough: update() treats a task
+                // name that is missing from memory as unknown and thinks.
+                this.player.ai.switch_task_player_control();
             }
             py_print("You are now " + this.player.name);
             return true;
