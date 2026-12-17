@@ -212,9 +212,11 @@ export async function run(): Promise<void> {
         const frame = () => {
             if (graphic_engine.quit === false) {
                 graphic_engine.update();
-                graphic_engine.render();
+                if (graphic_engine.quit === false) {
+                    graphic_engine.render();
+                }
 
-                if (ai_test_seconds !== null && ai_test_start_time !== null
+                if (graphic_engine.quit === false && ai_test_seconds !== null && ai_test_start_time !== null
                     && wall_time() - ai_test_start_time >= ai_test_seconds) {
                     graphic_engine.quit = true;
                     pygame.event.post(new pygame.event.Event(pygame.QUIT));

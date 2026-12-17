@@ -17,8 +17,11 @@
  * imports, so the bindings stay live.
  *
  * Loading threads: Python starts a threading.Thread and pumps events until
- * it finishes. The shim runs the target inside start(), so the pump loop
- * sees a finished thread on its first check. The loaded result is the same.
+ * it finishes. The shim runs the target inside start(), so the pump sees a
+ * finished thread on its first check. It must not spin and must not block
+ * waiting for a wakeup that already happened: that wait is the 0% CPU hang
+ * that keeps drawing the menu. event.get() during the pump records QUIT and
+ * the load returns without switching mode, so the main loop can exit.
  */
 
 // import built in modules
@@ -438,10 +441,17 @@ export class Graphics_2D_Pygame {
 
         // usefull for single button presses where you don't
         // need to know if the button is still pressed
-        for (const event of pygame.event.get()) {
+        // QUIT is applied before any key. A load started from a key in the
+        // same batch would run to completion before this loop reached QUIT,
+        // and a QUIT drained inside that load would never set quit.
+        const events = pygame.event.get();
+        for (const event of events) {
             if (event.type === pygame.QUIT) {
                 this.quit = true;
+                return;
             }
+        }
+        for (const event of events) {
             if (event.type === pygame.KEYDOWN) {
                 const translated_key = mapping_get(this.key_down_translations, event.key, "none");
 
@@ -495,6 +505,9 @@ export class Graphics_2D_Pygame {
             }
             if (event.type === pygame.MOUSEMOTION) {
                 // pass
+            }
+            if (this.quit) {
+                return;
             }
         }
 
@@ -565,6 +578,47 @@ export class Graphics_2D_Pygame {
     }
 
     // ------------------------------------------------------------------------------
+    _consume_quit(): boolean {
+        // event.get() empties the queue. A QUIT in that batch has to set
+        // quit before the events are discarded, or the main loop keeps
+        // drawing mode 0 after the player already asked to leave.
+        if (this.quit) {
+            return true;
+        }
+        const events = pygame.event.get();
+        for (const event of events) {
+            if (event.type === pygame.QUIT) {
+                this.quit = true;
+            }
+        }
+        return this.quit === true;
+    }
+
+    // ------------------------------------------------------------------------------
+    _finish_loading_thread(thread: threading.Thread): void {
+        // start() has already run the worker. One pump, then stop.
+        // A tight loop while is_alive() stays true never returns to the
+        // event loop, so a later QUIT cannot arrive. A blocking wait for a
+        // completion signal that already fired sits at 0% CPU forever.
+        let loading = true;
+        let passes = 0;
+        while (loading) {
+            if (this._consume_quit()) {
+                loading = false;
+                break;
+            }
+            if (!thread.is_alive()) {
+                loading = false;
+                break;
+            }
+            passes += 1;
+            if (passes >= 1) {
+                loading = false;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------
     load_battle_from_thread(
         player_spawn_faction: any, target: any, args: any[], loading_text: string
     ): void {
@@ -573,6 +627,10 @@ export class Graphics_2D_Pygame {
         // used by load_quick_battle and load_scenario
         // result_container[0] is a dict:
         //   map_objects, defending_faction, name, year
+
+        if (this._consume_quit()) {
+            return;
+        }
 
         const result_container: any[] = [{}];
         const thread = new threading.Thread({
@@ -584,18 +642,9 @@ export class Graphics_2D_Pygame {
         this.game_menu.text_queue = [loading_text];
         this.render_mode_0();
 
-        let loading = true;
-        while (loading) {
-            for (const event of pygame.event.get()) {
-                if (event.type === pygame.QUIT) {
-                    loading = false;
-                    this.quit = true;
-                }
-            }
-
-            if (!thread.is_alive()) {
-                loading = false;
-            }
+        this._finish_loading_thread(thread);
+        if (this.quit) {
+            return;
         }
 
         const result = result_container[0];
@@ -684,6 +733,10 @@ export class Graphics_2D_Pygame {
         // all the heavy world gen computation is done so the os doesn't think its not
         // responding
 
+        if (this._consume_quit()) {
+            return;
+        }
+
         // create a new world
         this.world = new World();
         this.world.player_spawn_faction = player_spawn_faction;
@@ -700,19 +753,11 @@ export class Graphics_2D_Pygame {
         // render
         this.render_mode_0();
 
-        let loading = true;
-        while (loading) {
-            for (const event of pygame.event.get()) {
-                if (event.type === pygame.QUIT) {
-                    loading = false;
-                    this.quit = true;
-                }
-            }
-
-            // Check if thread is done
-            if (!thread.is_alive()) {
-                loading = false;
-            }
+        this._finish_loading_thread(thread);
+        if (this.quit) {
+            // Stay out of world mode. The frame loop sees quit and exits
+            // instead of drawing the menu forever.
+            return;
         }
 
         // switch to world mode
@@ -1605,6 +1650,9 @@ export class Graphics_2D_Pygame {
     update(): void {
         // any misc updating that needs to be done
         this.handle_input();
+        if (this.quit) {
+            return;
+        }
 
         // update time
         if (this.vsync_enabled) {

@@ -1,6 +1,7 @@
 // Browser stand-in for the node:sqlite import in code/ts_compat/io.ts.
-// Save SQL runs on Node. The browser stores the database bytes; this class
-// is only constructed if something calls sqlite_connect in the page.
+// Campaign saves do not construct this. io.ts runs their SQL in memory and
+// stores the tables in localStorage. This throws if a page reaches for
+// node:sqlite directly.
 
 export class DatabaseSync {
     constructor() {
