@@ -81,7 +81,7 @@ Use the helpers. The operators are not interchangeable.
 - `dict.get` returns a stored `null`. It does not fall through to the default. `dict_has` is `key in mapping`. It treats `null` as missing.
 - Dict order is insertion order. String keys keep that order in JS. Integer keys on a plain object are enumerated in numeric order.
 - `in` on a list of world objects is identity. Use `indexOf` / `===`, not a deep compare.
-- Division by zero on a float is `Infinity` in JS. `get_normalized([0, 0])` catches that and returns `[0, 0]`. `AIOptic.get_dispersion_multiplier` throws when magnification and quality are still 0 at 500 m or more (issue #244).
+- Division by zero on a float is `Infinity` in JS. `get_normalized([0, 0])` catches that and returns `[0, 0]`. `AIOptic.get_dispersion_multiplier` returns `1.0` when effective power is not positive, so an unset optic at 500 m or more stays finite.
 
 ## Import cycle
 
@@ -129,10 +129,9 @@ These are preserved, not "fixed".
 - `calculate_acceleration` builds a `results` dict and returns only the number. `GRAVITY` is `-9.8`. The `g` argument of `calculate_acceleration` defaults to `+9.81` because rolling resistance uses the magnitude.
 - `get_vector_rotation` swaps the axes of a normal rotation matrix so it matches in-game coordinates. `get_rotation` calls `atan2(delta_x, delta_y)`, not `atan2(delta_y, delta_x)`.
 - `get_normalized_angle` quantizes to 0.01 degrees via `round(degrees % 360, 2)`.
-- `regress_to_zero` uses `if / elif`. A positive value that steps past zero is clamped to 0. A negative value with a large `time_passed` is increased by the whole step and, if it lands past the dead zone, stays positive. `regress_to_zero(-0.1, 1)` returns `0.9`. Issue #243.
-- `AIOptic.get_dispersion_multiplier` throws when magnification and quality are still 0 and distance is 500 or more. Issue #244.
+- `regress_to_zero` uses `if / elif`. Both sides clamp to `0` before the dead-zone snap, so a large `time_passed` cannot step through zero. `regress_to_zero(-0.1, 1)` and `regress_to_zero(0.1, 1)` return `0`.
 - `get_optimal_column_count` returns `1` for `amount <= 0`. The ceiling division is `-(-amount // columns)`.
-- `calculate_penetration` at exactly `max_distance` (5000) still takes the interpolation branch, which asks for the column `5500`. That column is not in the table. The port raises `KeyError`.
+- `calculate_penetration` treats `distance >= max_distance` (5000) as the last table column. Interpolation never builds a step past that column.
 - `get_column_coords` computes a row count and a remainder and never reads them.
 - `get_random_constrained_coords_v2` prints, grows `max_size` by 1000, and raises `ValueError` after 10 tries.
 - `cache_check` in `math_2d` is unused.
