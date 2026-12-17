@@ -6,7 +6,6 @@
 
 import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
-import { PyError } from "../ts_compat/python_semantics.js";
 import * as math_2d from "../engine/math_2d.js";
 import * as world_builder from "../engine/world_builder.js";
 
@@ -206,15 +205,10 @@ export class AIThrowable {
         this.owner.heading = math_2d.get_heading_vector(this.owner.world_coords, target_coords);
         this.collided = true;
         this.speed = 190;
-        // Python attribute. AIThrowable.__init__ never sets maxTime.
-        // The shovel defs assign it. A grenade that never did raises AttributeError.
-        const self: any = this;
-        if (!Object.prototype.hasOwnProperty.call(self, "maxTime")) {
-            throw new PyError("AttributeError", "'AIThrowable' object has no attribute 'maxTime'");
-        }
-        self.maxTime -= self.flightTime;
+        // remaining fuse. the constructor and every throwable def set max_flight_time.
+        this.max_flight_time -= this.flightTime;
         // subtract a little extra for the time it takes to pick it up
-        self.maxTime -= 0.5;
+        this.max_flight_time -= 0.5;
         this.flightTime = 0;
         this.redirected = true;
 

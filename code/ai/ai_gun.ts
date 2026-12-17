@@ -174,8 +174,9 @@ export class AIGun {
         if (this.check_if_can_fire()) {
 
             // a rare error that i don't understand yet
-            if (this.equipper === null) {
+            if (this.equipper === null || this.equipper === undefined) {
                 log.add_data('error', 'ai_gun.fire ' + this.owner.name + ' equipper is none', true);
+                return;
             }
 
             // update last fired tracker
