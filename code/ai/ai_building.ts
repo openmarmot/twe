@@ -52,9 +52,6 @@ export class AIBuilding {
     // ---------------------------------------------------------------------------
     event_collision(event_data: any): void {
         if (event_data.is_projectile) {
-            // Python reaches engine.world_builder through the package after
-            // world_builder has imported this class. The static import is the
-            // same cycle: spawn_object is only called from this method.
             world_builder.spawn_object(this.owner.world, event_data.world_coords, "dirt", true);
         } else if (event_data.is_grenade) {
             console.log("The mighty building laughs at your puny grenade");

@@ -135,10 +135,7 @@ export class MapSquare {
                 this.map_control = "american";
                 this.image_index = 0; // need a american map color
                 // engine is not really setup for 3v3 yet
-                // Called with two arguments. Python raises TypeError at the
-                // call, before add_data runs, so nothing is logged and
-                // reset_image below is not reached.
-                throw new TypeError("add_data() missing 1 required positional argument: 'print_message'");
+                log.add_data("warn", "map_square.update_map_control - square is american. not ready for this", true);
             } else if (this.american_count === 0 && this.german_count === 0 && this.soviet_count === 0) {
                 this.map_control = "neutral";
                 this.image_index = 0;
