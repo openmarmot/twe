@@ -762,16 +762,18 @@ export function randomize_position_and_rotation(worldobj: any, amount: number = 
 
 // ------------------------------------------------------------------------------
 export function regress_to_zero(v: number | null = null, time_passed: number | null = null, dead_zone: number = 0.05): number {
-    // NOTE: see issue #243. A large timestep on a negative value steps past zero and stays positive.
-    // regress a variable to zero over time
+    // regress a variable to zero over time.
+    // clamp to zero before the dead-zone check so a large timestep cannot
+    // step through zero and stay on the other side.
     let variable = v as number;
+    const step = 1 * (time_passed as number);
     if (variable > 0) {
-        variable -= 1 * (time_passed as number);
+        variable = Math.max(0, variable - step);
         if (variable < dead_zone) {
             variable = 0;
         }
     } else if (variable < 0) {
-        variable += 1 * (time_passed as number);
+        variable = Math.min(0, variable + step);
         if (variable > -dead_zone) {
             variable = 0;
         }
