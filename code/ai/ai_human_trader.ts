@@ -4,14 +4,18 @@
  * notes : civilian trader skill for ai_human
  */
 
-import { py_bool, py_eq, py_get, py_in, py_iter, py_list, py_mapping_get, py_mapping_pop, py_set, py_sort_inplace, py_values } from "../ts_compat/py_runtime.js";
-
 import * as random from "../ts_compat/random.js";
 import * as math_2d from "../engine/math_2d.js";
 
-// import built in modules
+// Own-property checks keep stored 0 / false / "" / null distinct from a missing key.
+const HAS_OWN = Object.prototype.hasOwnProperty;
 
-// import custom packages
+function forget_trader_task(memory: any): void {
+    // dict.pop(key, None). Missing key is a no-op. A stored falsy value is removed.
+    if (memory != null && HAS_OWN.call(memory, "task_trader")) {
+        delete memory["task_trader"];
+    }
+}
 
 export class AIHumanTrader {
     /**
@@ -19,12 +23,12 @@ export class AIHumanTrader {
      */
 
     owner: any;
-    customer_notice_distance: any;
-    talk_distance: any;
-    contact_list: any;
-    contact_cooldown_min: any;
-    contact_cooldown_max: any;
-    crowding_react_chance: any;
+    customer_notice_distance: number;
+    talk_distance: number;
+    contact_list: any[];
+    contact_cooldown_min: number;
+    contact_cooldown_max: number;
+    crowding_react_chance: number;
 
     constructor(owner: any) {
         this.owner = owner;
@@ -44,63 +48,52 @@ export class AIHumanTrader {
 
     abort_trader() {
         // stop trading and go back to think
-
-        // ---------------------------------------------------------------------------
-        py_mapping_pop(this.owner.ai.memory, "task_trader", null, true);
+        forget_trader_task(this.owner.ai.memory);
         this.owner.ai.switch_task_think();
     }
 
     arrive_at_building(building: any) {
         // True when the trader is inside or well inside the building footprint
-        let distance: any;
-
-        // ---------------------------------------------------------------------------
-        if (py_bool((building === null))) {
+        if (building === null) {
             return false;
         }
-        if (py_bool((((_t: any) => py_bool(_t) ? (py_in(this.owner.ai.building_list, building)) : _t)(this.owner.ai.in_building)))) {
+        // in_building is a bool. Short-circuit so a falsy flag skips the list.
+        if (this.owner.ai.in_building && this.owner.ai.building_list.includes(building)) {
             return true;
         }
-        distance = math_2d.get_distance(this.owner.world_coords, building.world_coords);
-        return (distance < Math.max((building.collision_radius * 0.4), 20));
+        const distance = math_2d.get_distance(this.owner.world_coords, building.world_coords);
+        return distance < Math.max((building.collision_radius * 0.4), 20);
     }
 
     find_customer() {
         // nearest eligible human within notice range. prefers the player
-        let now: any;
-        let player: any;
-        let distance: any;
-        let humans: any;
-        let best: any;
-        let best_distance: any;
-        let human: any;
+        const now = this.owner.world.world_seconds;
 
-        // ---------------------------------------------------------------------------
-        now = this.owner.world.world_seconds;
-
-        player = this.owner.world.player;
-        if (py_bool((((_t: any) => py_bool(_t) ? ((player !== this.owner)) : _t)((player !== null))))) {
-            if (py_bool(this.customer_is_eligible(player, now))) {
-                distance = math_2d.get_distance(this.owner.world_coords, player.world_coords);
-                if (py_bool((distance < this.customer_notice_distance))) {
+        const player = this.owner.world.player;
+        if (player !== null && player !== this.owner) {
+            if (this.customer_is_eligible(player, now)) {
+                const distance = math_2d.get_distance(this.owner.world_coords, player.world_coords);
+                if (distance < this.customer_notice_distance) {
                     return player;
                 }
             }
         }
 
-        humans = this.owner.world.grid_manager.get_objects_from_grid_squares_near_world_coords(this.owner.world_coords, this.customer_notice_distance, true, false);
+        const humans = this.owner.world.grid_manager.get_objects_from_grid_squares_near_world_coords(
+            this.owner.world_coords, this.customer_notice_distance, true, false
+        );
 
-        best = null;
-        best_distance = this.customer_notice_distance;
-        for (human of py_iter(humans)) {
-            if (py_bool((human === this.owner))) {
+        let best = null;
+        let best_distance = this.customer_notice_distance;
+        for (const human of humans) {
+            if (human === this.owner) {
                 continue;
             }
-            if (py_bool(!(py_bool(this.customer_is_eligible(human, now))))) {
+            if (!this.customer_is_eligible(human, now)) {
                 continue;
             }
-            distance = math_2d.get_distance(this.owner.world_coords, human.world_coords);
-            if (py_bool((distance < best_distance))) {
+            const distance = math_2d.get_distance(this.owner.world_coords, human.world_coords);
+            if (distance < best_distance) {
                 best_distance = distance;
                 best = human;
             }
@@ -110,12 +103,9 @@ export class AIHumanTrader {
 
     contact_cooled_down(human: any, now: any) {
         // True if this trader's last contact with human is old enough
-        let entry: any;
-
-        // ---------------------------------------------------------------------------
-        for (entry of py_iter(this.contact_list)) {
-            if (py_bool((py_get(entry, 0) === human))) {
-                return ((now - py_get(entry, 1)) >= py_get(entry, 2));
+        for (const entry of this.contact_list) {
+            if (entry[0] === human) {
+                return (now - entry[1]) >= entry[2];
             }
         }
         return true;
@@ -123,31 +113,28 @@ export class AIHumanTrader {
 
     customer_is_eligible(human: any, now: any, ignore_cooldown: any = false) {
         // True if this human can be asked to trade
-        let last: any;
-        let cooldown: any;
-
-        // ---------------------------------------------------------------------------
-        if (py_bool((human === null))) {
+        if (human === null) {
             return false;
         }
-        if (py_bool((human.ai.blood_pressure < 1))) {
+        if (human.ai.blood_pressure < 1) {
             return false;
         }
-        if (py_bool(py_in(human.ai.memory, "task_trader"))) {
+        // Key presence, not truthiness. 0 / false / "" / null still mean "trading".
+        if (HAS_OWN.call(human.ai.memory, "task_trader")) {
             return false;
         }
-        if (py_bool(ignore_cooldown)) {
+        if (ignore_cooldown) {
             return true;
         }
-        if (py_bool(!(py_bool(this.contact_cooled_down(human, now))))) {
+        if (!this.contact_cooled_down(human, now)) {
             return false;
         }
-        last = human.ai.last_trader_contact_time;
-        cooldown = human.ai.last_trader_contact_cooldown;
-        if (py_bool((((_t: any) => py_bool(_t) ? (((now - last) < cooldown)) : _t)((last > 0))))) {
+        const last = human.ai.last_trader_contact_time;
+        const cooldown = human.ai.last_trader_contact_cooldown;
+        if (last > 0 && ((now - last) < cooldown)) {
             return false;
         }
-        if (py_bool(this.human_claimed_by_other_trader(human))) {
+        if (this.human_claimed_by_other_trader(human)) {
             return false;
         }
         return true;
@@ -155,31 +142,45 @@ export class AIHumanTrader {
 
     find_trade_building(exclude_square: any = null) {
         // pick a building. random in this square, else a nearby square that has one
-        let current: any;
-        let nearby: any;
-        let squares_with_buildings: any;
-        let square: any;
+        const current = this.owner.grid_square;
 
-        // ---------------------------------------------------------------------------
-        current = this.owner.grid_square;
-
-        if (py_bool((((_t: any) => py_bool(_t) ? (current.wo_objects_building) : _t)((exclude_square === null))))) {
+        // An empty building list is not a place to trade.
+        if (exclude_square === null && current.wo_objects_building.length > 0) {
             return random.choice(current.wo_objects_building);
         }
 
-        nearby = this.owner.world.grid_manager.get_grid_squares_near_world_coords(this.owner.world_coords, (current.grid_size * 3));
-        squares_with_buildings = py_iter(nearby).filter((s) => (py_bool((((_t: any) => py_bool(_t) ? ((s !== exclude_square)) : _t)(s.wo_objects_building))))).map((s) => (s));
-        if (py_bool(squares_with_buildings)) {
-            py_sort_inplace(squares_with_buildings, (s) => (math_2d.get_distance(this.owner.world_coords, py_list(s.center))), false);
-            return random.choice(py_get(squares_with_buildings, 0).wo_objects_building);
+        const nearby = this.owner.world.grid_manager.get_grid_squares_near_world_coords(
+            this.owner.world_coords, (current.grid_size * 3)
+        );
+        const squares_with_buildings = [];
+        for (const s of nearby) {
+            if (s.wo_objects_building.length > 0 && s !== exclude_square) {
+                squares_with_buildings.push(s);
+            }
+        }
+        if (squares_with_buildings.length > 0) {
+            const origin = this.owner.world_coords;
+            // Stable ascending distance. Ties keep nearby-list order.
+            squares_with_buildings.sort((a, b) => {
+                const da = math_2d.get_distance(origin, a.center);
+                const db = math_2d.get_distance(origin, b.center);
+                if (da < db) {
+                    return -1;
+                }
+                if (da > db) {
+                    return 1;
+                }
+                return 0;
+            });
+            return random.choice(squares_with_buildings[0].wo_objects_building);
         }
 
-        // last resort - any building on the map
-        for (square of py_iter(py_values(this.owner.world.grid_manager.index_map))) {
-            if (py_bool((square === exclude_square))) {
+        // last resort - any building on the map. index_map is a Map.
+        for (const square of this.owner.world.grid_manager.index_map.values()) {
+            if (square === exclude_square) {
                 continue;
             }
-            if (py_bool(square.wo_objects_building)) {
+            if (square.wo_objects_building.length > 0) {
                 return random.choice(square.wo_objects_building);
             }
         }
@@ -188,21 +189,24 @@ export class AIHumanTrader {
 
     human_claimed_by_other_trader(human: any) {
         // True if another trader is already walking up to this human
-        let nearby: any;
-        let other: any;
-        let other_task: any;
-
-        // ---------------------------------------------------------------------------
-        nearby = this.owner.world.grid_manager.get_objects_from_grid_squares_near_world_coords(this.owner.world_coords, this.customer_notice_distance, true, false);
-        for (other of py_iter(nearby)) {
-            if (py_bool((other === this.owner))) {
+        const nearby = this.owner.world.grid_manager.get_objects_from_grid_squares_near_world_coords(
+            this.owner.world_coords, this.customer_notice_distance, true, false
+        );
+        for (const other of nearby) {
+            if (other === this.owner) {
                 continue;
             }
-            other_task = py_mapping_get(other.ai.memory, "task_trader");
-            if (py_bool((other_task === null))) {
+            const memory = other.ai.memory;
+            // Missing key -> null. A stored null is also "no task". Other falsy
+            // values are real and must not be replaced with the default.
+            const other_task = HAS_OWN.call(memory, "task_trader") ? memory["task_trader"] : null;
+            if (other_task === null) {
                 continue;
             }
-            if (py_bool((py_mapping_get(other_task, "customer") === human))) {
+            const customer = (other_task != null && HAS_OWN.call(other_task, "customer"))
+                ? other_task["customer"]
+                : null;
+            if (customer === human) {
                 return true;
             }
         }
@@ -211,19 +215,15 @@ export class AIHumanTrader {
 
     other_traders_in_square() {
         // other humans in this grid square who are currently traders
-        let others: any;
-        let human: any;
-
-        // ---------------------------------------------------------------------------
-        others = [];
-        for (human of py_iter(this.owner.grid_square.wo_objects_human)) {
-            if (py_bool((human === this.owner))) {
+        const others = [];
+        for (const human of this.owner.grid_square.wo_objects_human) {
+            if (human === this.owner) {
                 continue;
             }
-            if (py_bool((human.ai.blood_pressure < 1))) {
+            if (human.ai.blood_pressure < 1) {
                 continue;
             }
-            if (py_bool(py_in(human.ai.memory, "task_trader"))) {
+            if (HAS_OWN.call(human.ai.memory, "task_trader")) {
                 others.push(human);
             }
         }
@@ -232,24 +232,18 @@ export class AIHumanTrader {
 
     record_contact(human: any) {
         // remember this approach and stamp the human so other traders wait
-        let now: any;
-        let cooldown: any;
-        let found: any;
-        let entry: any;
-
-        // ---------------------------------------------------------------------------
-        now = this.owner.world.world_seconds;
-        cooldown = random.uniform(this.contact_cooldown_min, this.contact_cooldown_max);
-        found = false;
-        for (entry of py_iter(this.contact_list)) {
-            if (py_bool((py_get(entry, 0) === human))) {
-                py_set(entry, 1, now);
-                py_set(entry, 2, cooldown);
+        const now = this.owner.world.world_seconds;
+        const cooldown = random.uniform(this.contact_cooldown_min, this.contact_cooldown_max);
+        let found = false;
+        for (const entry of this.contact_list) {
+            if (entry[0] === human) {
+                entry[1] = now;
+                entry[2] = cooldown;
                 found = true;
                 break;
             }
         }
-        if (py_bool((found === false))) {
+        if (found === false) {
             this.contact_list.push([human, now, cooldown]);
         }
         human.ai.last_trader_contact_time = now;
@@ -258,63 +252,61 @@ export class AIHumanTrader {
 
     maybe_react_to_other_traders(task: any) {
         // low chance to stop or relocate if this square already has traders
-        let building: any;
-
-        // ---------------------------------------------------------------------------
-        if (py_bool(!(py_bool(this.other_traders_in_square())))) {
+        // Empty list is not "other traders present".
+        if (this.other_traders_in_square().length === 0) {
             return false;
         }
-        if (py_bool((random.random() > this.crowding_react_chance))) {
+        if (random.random() > this.crowding_react_chance) {
             return false;
         }
 
-        if (py_bool(py_eq(random.randint(0, 1), 0))) {
+        if (random.randint(0, 1) === 0) {
             this.owner.ai.add_journal_entry("Too many traders here, stopping");
             this.abort_trader();
             return true;
         }
 
-        building = this.find_trade_building(this.owner.grid_square);
-        if (py_bool((building === null))) {
+        const building = this.find_trade_building(this.owner.grid_square);
+        if (building === null) {
             this.owner.ai.add_journal_entry("Too many traders here, stopping");
             this.abort_trader();
             return true;
         }
 
         this.owner.ai.add_journal_entry("Too many traders here, moving on");
-        py_set(task, "building", building);
-        py_set(task, "customer", null);
-        py_set(task, "status", "moving_to_building");
+        task["building"] = building;
+        task["customer"] = null;
+        task["status"] = "moving_to_building";
         this.owner.ai.switch_task_move_to_location(building.world_coords, null);
         return true;
     }
 
     offer_trade(customer: any) {
         // ask the customer to trade. opens the trade menu for the player
-
-        // ---------------------------------------------------------------------------
         this.owner.ai.speak("Want to trade?");
         this.owner.ai.add_journal_entry("Offered to trade");
 
-        if (py_bool(customer.is_player)) {
+        if (customer.is_player) {
             this.owner.world.world_menu.open_trade_menu(this.owner);
         }
     }
 
     switch_task_trader() {
         // switch to task_trader
-        let task_name: any;
-        let task_details: any;
+        const task_name = "task_trader";
 
-        // ---------------------------------------------------------------------------
-        task_name = "task_trader";
-
-        if (py_bool(!(py_in(this.owner.ai.memory, task_name)))) {
-            task_details = {"status": "finding_building", "building": null, "customer": null, "last_think_time": 0, "think_interval": 1.0};
-            py_set(this.owner.ai.memory, task_name, task_details);
+        if (!HAS_OWN.call(this.owner.ai.memory, task_name)) {
+            const task_details = {
+                "status": "finding_building",
+                "building": null,
+                "customer": null,
+                "last_think_time": 0,
+                "think_interval": 1.0,
+            };
+            this.owner.ai.memory[task_name] = task_details;
         }
 
-        py_set(this.owner.ai.memory, "current_task", task_name);
+        this.owner.ai.memory["current_task"] = task_name;
         this.owner.ai.add_journal_entry("Looking for a place to trade");
     }
 
@@ -323,101 +315,96 @@ export class AIHumanTrader {
         //
         //         walking uses task_move_to_location. task_trader stays in memory so
         //         update_task_think resumes it when the walk finishes.
-        //         
-        let ai: any;
-        let recent_fire: any;
-        let task: any;
-        let building: any;
-        let now: any;
-        let customer: any;
-        let distance: any;
+        //
+        //         status checks are sequential. A transition is visible to the
+        //         later checks in the same call.
+        //
+        const ai = this.owner.ai;
 
-        // ---------------------------------------------------------------------------
-        ai = this.owner.ai;
-
-        recent_fire = ((this.owner.grid_square.last_gun_fired + 30) > this.owner.world.world_seconds);
-        if (py_bool(recent_fire)) {
-            py_mapping_pop(ai.memory, "task_trader", null, true);
+        const recent_fire = ((this.owner.grid_square.last_gun_fired + 30) > this.owner.world.world_seconds);
+        if (recent_fire) {
+            forget_trader_task(ai.memory);
             ai.civilian_flee_gunfire();
             return;
         }
 
-        if (py_bool(!(py_in(ai.memory, "task_trader")))) {
+        if (!HAS_OWN.call(ai.memory, "task_trader")) {
             ai.switch_task_think();
             return;
         }
 
-        task = py_get(ai.memory, "task_trader");
+        const task = ai.memory["task_trader"];
 
-        if (py_bool(py_eq(py_get(task, "status"), "finding_building"))) {
-            building = this.find_trade_building();
-            if (py_bool((building === null))) {
+        if (task["status"] === "finding_building") {
+            const building = this.find_trade_building();
+            if (building === null) {
                 this.abort_trader();
                 return;
             }
-            py_set(task, "building", building);
-            py_set(task, "status", "moving_to_building");
+            task["building"] = building;
+            task["status"] = "moving_to_building";
         }
 
-        if (py_bool(py_eq(py_get(task, "status"), "moving_to_building"))) {
-            building = py_get(task, "building");
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : ((building.in_world === false)))((building === null))))) {
-                py_set(task, "status", "finding_building");
-                py_set(task, "building", null);
+        if (task["status"] === "moving_to_building") {
+            const building = task["building"];
+            // `in_world is False` only. 0 / undefined stay in the world.
+            if (building === null || building.in_world === false) {
+                task["status"] = "finding_building";
+                task["building"] = null;
                 return;
             }
-            if (py_bool(this.arrive_at_building(building))) {
-                py_set(task, "status", "waiting");
-                py_set(task, "last_think_time", 0);
+            if (this.arrive_at_building(building)) {
+                task["status"] = "waiting";
+                task["last_think_time"] = 0;
             } else {
                 ai.switch_task_move_to_location(building.world_coords, null);
                 return;
             }
         }
 
-        if (py_bool(py_eq(py_get(task, "status"), "waiting"))) {
-            building = py_get(task, "building");
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : ((building.in_world === false)))((building === null))))) {
-                py_set(task, "status", "finding_building");
-                py_set(task, "building", null);
+        if (task["status"] === "waiting") {
+            const building = task["building"];
+            if (building === null || building.in_world === false) {
+                task["status"] = "finding_building";
+                task["building"] = null;
                 return;
             }
-            if (py_bool(!(py_bool(this.arrive_at_building(building))))) {
-                py_set(task, "status", "moving_to_building");
+            if (!this.arrive_at_building(building)) {
+                task["status"] = "moving_to_building";
                 ai.switch_task_move_to_location(building.world_coords, null);
                 return;
             }
 
-            now = this.owner.world.world_seconds;
-            if (py_bool(((now - py_get(task, "last_think_time")) > py_get(task, "think_interval")))) {
-                py_set(task, "last_think_time", now);
-                py_set(task, "think_interval", random.uniform(0.8, 1.6));
-                if (py_bool(this.maybe_react_to_other_traders(task))) {
+            const now = this.owner.world.world_seconds;
+            if ((now - task["last_think_time"]) > task["think_interval"]) {
+                task["last_think_time"] = now;
+                task["think_interval"] = random.uniform(0.8, 1.6);
+                if (this.maybe_react_to_other_traders(task)) {
                     return;
                 }
-                customer = this.find_customer();
-                if (py_bool((customer !== null))) {
-                    py_set(task, "customer", customer);
-                    py_set(task, "status", "approaching");
+                const customer = this.find_customer();
+                if (customer !== null) {
+                    task["customer"] = customer;
+                    task["status"] = "approaching";
                     this.record_contact(customer);
                 }
             }
         }
 
-        if (py_bool(py_eq(py_get(task, "status"), "approaching"))) {
-            customer = py_get(task, "customer");
-            if (py_bool(!(py_bool(this.customer_is_eligible(customer, this.owner.world.world_seconds, true))))) {
-                py_set(task, "customer", null);
-                py_set(task, "status", "waiting");
+        if (task["status"] === "approaching") {
+            const customer = task["customer"];
+            if (!this.customer_is_eligible(customer, this.owner.world.world_seconds, true)) {
+                task["customer"] = null;
+                task["status"] = "waiting";
                 return;
             }
 
-            distance = math_2d.get_distance(this.owner.world_coords, customer.world_coords);
-            if (py_bool((distance < this.talk_distance))) {
+            const distance = math_2d.get_distance(this.owner.world_coords, customer.world_coords);
+            if (distance < this.talk_distance) {
                 this.offer_trade(customer);
                 this.record_contact(customer);
-                py_set(task, "customer", null);
-                py_set(task, "status", "waiting");
+                task["customer"] = null;
+                task["status"] = "waiting";
                 return;
             }
 
