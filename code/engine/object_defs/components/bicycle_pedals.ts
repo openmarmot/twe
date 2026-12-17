@@ -14,7 +14,9 @@ export const create = register_object("bicycle_pedals")(function create(world: a
     const z: any = new WorldObject(world, ["bicycle_pedals"], AIEngine);
     z.name = "bicycle pedals";
     z.ai.internal_combustion = false;
-    z.ai.fuel_type = "none";
+    // No fuel. An empty list matches every other engine and AIEngine's default.
+    // The string "none" is iterated as the characters n, o, n, e.
+    z.ai.fuel_type = [];
     z.ai.fuel_consumption_rate = 0;
     z.ai.max_engine_force = 13100;
     z.ai.engine_on = true;

@@ -39,7 +39,7 @@ function py_list(value: any): string {
 
 function column(row: any, key: string): any {
     // Python raises KeyError. A missing distance column must fail the same way,
-    // not become NaN. distance == max_distance asks for the next 500 m step.
+    // not become NaN. Callers must not ask for a step past the last column.
     if (row == null || !Object.prototype.hasOwnProperty.call(row, key)) {
         throw new PyError("KeyError", key);
     }
@@ -182,21 +182,34 @@ export function calculate_penetration(projectile: any, distance: number, armor_t
     // get penetration value for projectile at range
     let max_penetration = 0;
     const row = projectile_data[projectile.ai.projectile_type];
-    if (distance > max_distance) {
-        // not sure how this is happening yet..
-        log.add_data("Error", "penetration_calculator.calculate_penetration " + projectile.ai.projectile_type + " excess range: " + distance + " armor: " + py_list(armor) + " flightTime:" + projectile.ai.flightTime + " maxTime:" + projectile.ai.maxTime, true);
+    if (distance >= max_distance) {
+        // The last table column is max_distance. Exactly 5000 m is that column.
+        // A shot past it uses the same column; only the excess is logged.
+        if (distance > max_distance) {
+            // not sure how this is happening yet..
+            log.add_data("Error", "penetration_calculator.calculate_penetration " + projectile.ai.projectile_type + " excess range: " + distance + " armor: " + py_list(armor) + " flightTime:" + projectile.ai.flightTime + " maxTime:" + projectile.ai.maxTime, true);
+        }
         max_penetration = column(row, String(max_distance));
     } else {
-        // Calculate the lower and upper 500 increments
+        // Calculate the lower and upper 500 increments. Never ask for a column
+        // past the last one: at the top of the table the upper step is max_distance.
         const lower_distance = py_int(py_floordiv(distance, 500) * 500);
-        const upper_distance = py_int(lower_distance + 500);
-        // Use linear interpolation between lower and upper distance penetration values
+        let upper_distance = py_int(lower_distance + 500);
+        if (upper_distance > max_distance) {
+            upper_distance = max_distance;
+        }
         const lower_penetration = column(row, String(lower_distance));
-        const upper_penetration = column(row, String(upper_distance));
-        // Calculate interpolation factor
-        const t = (distance - lower_distance) / 500;
-        // Linearly interpolate between lower and upper penetration values
-        max_penetration = py_round(lower_penetration + t * (upper_penetration - lower_penetration), 2);
+        if (upper_distance <= lower_distance) {
+            max_penetration = lower_penetration;
+        } else {
+            // Use linear interpolation between lower and upper distance penetration values
+            const upper_penetration = column(row, String(upper_distance));
+            // Calculate interpolation factor across the real step, which is 500
+            // except when the upper step was clamped to the last column.
+            const t = (distance - lower_distance) / (upper_distance - lower_distance);
+            // Linearly interpolate between lower and upper penetration values
+            max_penetration = py_round(lower_penetration + t * (upper_penetration - lower_penetration), 2);
+        }
     }
 
     // evaluate spaced armor effects (tumbling/destabilization)

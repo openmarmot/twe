@@ -689,13 +689,13 @@ export function get_transfer_results(source_amount: number, destination_amount: 
     // Calculate the amount that can be transferred without going over the maximum
     const transferable_amount = Math.min(source_amount, destination_maximum - destination_amount);
 
-    // Update the source and destination amounts
+    // Update the source and destination amounts.
+    // Keep full precision. Rounding both sides to 0.01 L dropped a single
+    // engine tick (~0.000165 L) back to zero, so the tank never decreased
+    // and fuel_consumed climbed with nowhere to go. Container pours use
+    // this too; they still cannot fill past destination_maximum.
     source_amount -= transferable_amount;
     destination_amount += transferable_amount;
-
-    // round
-    source_amount = py_round(source_amount, 2);
-    destination_amount = py_round(destination_amount, 2);
 
     return [source_amount, destination_amount];
 }
@@ -762,16 +762,18 @@ export function randomize_position_and_rotation(worldobj: any, amount: number = 
 
 // ------------------------------------------------------------------------------
 export function regress_to_zero(v: number | null = null, time_passed: number | null = null, dead_zone: number = 0.05): number {
-    // NOTE: see issue #243. A large timestep on a negative value steps past zero and stays positive.
-    // regress a variable to zero over time
+    // regress a variable to zero over time.
+    // clamp to zero before the dead-zone check so a large timestep cannot
+    // step through zero and stay on the other side.
     let variable = v as number;
+    const step = 1 * (time_passed as number);
     if (variable > 0) {
-        variable -= 1 * (time_passed as number);
+        variable = Math.max(0, variable - step);
         if (variable < dead_zone) {
             variable = 0;
         }
     } else if (variable < 0) {
-        variable += 1 * (time_passed as number);
+        variable = Math.min(0, variable + step);
         if (variable > -dead_zone) {
             variable = 0;
         }

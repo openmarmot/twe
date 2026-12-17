@@ -1231,51 +1231,60 @@ export function load_magazine(world: any, magazine: any, projectile_type: any = 
         projectile_type = magazine.ai.compatible_projectiles[0];
     }
 
-    if (magazine.ai.compatible_projectiles.indexOf(projectile_type) !== -1) {
-        let count = magazine.ai.projectiles.length;
-        const tracer_interval = 5;
-        let projectile_count = 0;
-        while (count < magazine.ai.capacity) {
-            projectile_count += 1;
-            const z = spawn_object(world, [0, 0], "projectile", false);
-            z.ai.projectile_type = projectile_type;
-
-            // change to a bigger projectile image. might make a couple more
-            if (
-                penetration_calculator.projectile_data[projectile_type][
-                    "diameter"
-                ]
-                > 14
-            ) {
-                z.image_list = ["projectile_mid"];
-            }
-
-            if (tracers && projectile_count % tracer_interval === 0) {
-                z.image_list = ["tracer_green"];
-            }
-            magazine.ai.projectiles.push(z);
-
-            count += 1;
-        }
-    } else {
+    if (magazine.ai.compatible_projectiles.indexOf(projectile_type) === -1) {
         log.add_data(
             "Error",
             "world_builder.load_magazine incompatible projectile type: "
             + projectile_type,
             true,
         );
+        magazine.ai.use_antitank = false;
+        magazine.ai.use_antipersonnel = false;
+        return;
+    }
+
+    const projectile_row = penetration_calculator.projectile_data[projectile_type];
+    if (projectile_row == null) {
+        log.add_data(
+            "Error",
+            "world_builder.load_magazine unknown projectile type: "
+            + projectile_type,
+            true,
+        );
+        magazine.ai.use_antitank = false;
+        magazine.ai.use_antipersonnel = false;
+        return;
+    }
+
+    let count = magazine.ai.projectiles.length;
+    const tracer_interval = 5;
+    let projectile_count = 0;
+    while (count < magazine.ai.capacity) {
+        projectile_count += 1;
+        const z = spawn_object(world, [0, 0], "projectile", false);
+        z.ai.projectile_type = projectile_type;
+
+        // change to a bigger projectile image. might make a couple more
+        if (projectile_row["diameter"] > 14) {
+            z.image_list = ["projectile_mid"];
+        }
+
+        if (tracers && projectile_count % tracer_interval === 0) {
+            z.image_list = ["tracer_green"];
+        }
+        magazine.ai.projectiles.push(z);
+
+        count += 1;
     }
 
     // set use case. first reset defaults as this function can be called multiple times
     magazine.ai.use_antitank = false;
     magazine.ai.use_antipersonnel = false;
-    if (penetration_calculator.projectile_data[projectile_type]["use"] === "at") {
+    if (projectile_row["use"] === "at") {
         magazine.ai.use_antitank = true;
-    } else if (penetration_calculator.projectile_data[projectile_type]["use"] === "ap") {
+    } else if (projectile_row["use"] === "ap") {
         magazine.ai.use_antipersonnel = true;
-    } else if (
-        penetration_calculator.projectile_data[projectile_type]["use"] === "both"
-    ) {
+    } else if (projectile_row["use"] === "both") {
         magazine.ai.use_antipersonnel = true;
         magazine.ai.use_antitank = true;
     } else {
@@ -1499,15 +1508,16 @@ export function spawn_heat_jet(
     // creates a cone/line of shrapnel. used for panzerfaust
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
     // heat_projectile_type - a heat name from the projectile database that corresponds to the correct heat jet for the weapon
+    // scatter each fragment around the original aim point so the cone stays on target
     for (let x = 0; x < AMOUNT; x++) {
-        target_coords = [
+        const aim = [
             Number(random.randint(-5, 5)) + target_coords[0],
             Number(random.randint(-5, 5)) + target_coords[1],
         ];
         spawn_shrapnel(
             world,
             world_coords,
-            target_coords,
+            aim,
             [],
             heat_projectile_type,
             0.1,

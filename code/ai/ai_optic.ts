@@ -4,8 +4,6 @@
  * notes : optic
  */
 
-import { PyError } from "../ts_compat/python_semantics.js";
-
 export class AIOptic {
     owner: any;
     magnification: number;
@@ -37,16 +35,17 @@ export class AIOptic {
     get_dispersion_multiplier(distance: number): number {
         // Optics primarily help at longer ranges. Returns a multiplier <1.0 for good optics.
         if (distance < 500) {
-            // Close range: high-mag optics can slightly hurt due to narrow FOV/tunnel vision
+            // Close range: high-mag optics can slightly hurt due to narrow FOV/tunnel vision.
+            // Magnification is floored at 1 so an unset optic (magnification 0) stays finite.
             return 1.0 + (this.close_range_penalty * (4.0 / Math.max(1.0, this.magnification)));
         }
 
-        // Long range: scale reduction by effective power (tune the 3.0 denominator for balance)
+        // Long range: scale reduction by effective power (tune the 3.0 denominator for balance).
+        // Default optics leave magnification and optical_quality at 0, so effective power is 0.
+        // That is a neutral multiplier, not a division by zero. A negative power is the same.
         const effective_power = this.get_effective_power();
-        // NOTE: see issue #244. Zero magnification and quality at 500m or more divides by zero.
-        // Python raises ZeroDivisionError when magnification and quality are still 0.
-        if (effective_power === 0) {
-            throw new PyError("ZeroDivisionError", "float division by zero");
+        if (effective_power <= 0) {
+            return 1.0;
         }
         return Math.max(0.5, 3.0 / effective_power); // Good optics (eff ~3.5+) get ~0.85x or better
     }
