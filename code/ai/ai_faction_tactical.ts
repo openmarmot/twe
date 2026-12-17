@@ -322,7 +322,7 @@ export class AIFactionTactical {
     }
 
     // ---------------------------------------------------------------------------
-    get_area_friendly_count(area: any): any {
+    get_area_friendly_count(area: any): number {
         // get a friendly count for a world_area
         if (this.faction === "german") {
             return area.german_count;
@@ -337,6 +337,7 @@ export class AIFactionTactical {
                 "debug: ai_faction_tactical.get_area_friendly_count - faction not handled: ",
                 this.faction,
             );
+            return 0;
         }
     }
 

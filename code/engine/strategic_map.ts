@@ -132,11 +132,18 @@ export class StrategicMap {
                 let soviet_removed = 0;
                 for (let bi = 0; bi < map.map_objects.length; bi++) {
                     const b = map.map_objects[bi];
-                    if (b.world_builder_identity.startsWith("german") && german_removed < germans_to_remove) {
+                    if (!world_builder.is_map_unit(b)) {
+                        continue;
+                    }
+                    const identity = b.world_builder_identity;
+                    if (typeof identity !== "string") {
+                        continue;
+                    }
+                    if (identity.startsWith("german") && german_removed < germans_to_remove) {
                         troops_to_remove.push(b);
                         german_removed += 1;
                     }
-                    if (b.world_builder_identity.startsWith("soviet") && soviet_removed < soviets_to_remove) {
+                    if (identity.startsWith("soviet") && soviet_removed < soviets_to_remove) {
                         troops_to_remove.push(b);
                         soviet_removed += 1;
                     }

@@ -470,6 +470,119 @@ export let scenario_data: any[] = [];
 // create_squads reads this before positions are reassigned.
 export const REINFORCEMENT_MAP_COORDS: number[] = [1, 0];
 
+// identity -> true when the definition is a human or a vehicle.
+// squads are built by spawning a base soldier or vehicle, so a skin or a
+// loadout (german_kar98k, german_kubelwagen_camo) follows that one spawn.
+const troop_identity_cache: Record<string, boolean> = {};
+
+function builder_sets_troop_flag(source: string): boolean {
+    return source.indexOf(".is_human = true") !== -1
+        || source.indexOf(".is_human=true") !== -1
+        || source.indexOf(".is_vehicle = true") !== -1
+        || source.indexOf(".is_vehicle=true") !== -1;
+}
+
+function root_spawn_identity(source: string): string | null {
+    // the object this builder is. inventory spawn_object calls are not it.
+    const needle = "z = ";
+    let cursor = 0;
+    while (cursor < source.length) {
+        const at = source.indexOf(needle, cursor);
+        if (at === -1) {
+            return null;
+        }
+        let tail = source.slice(at + needle.length);
+        while (tail.startsWith(" ") || tail.startsWith("\n") || tail.startsWith("\r") || tail.startsWith("\t")) {
+            tail = tail.slice(1);
+        }
+        const call = tail.indexOf("spawn_object(");
+        const prefix = call === -1 ? "" : tail.slice(0, call);
+        const prefix_ok = call !== -1 && call < 40 && prefix.indexOf("\n") === -1
+            && (prefix === "" || /^[A-Za-z_][\w.]*\.$/.test(prefix));
+        if (prefix_ok) {
+            const open = call + "spawn_object(".length;
+            const close = tail.indexOf(")", open);
+            if (close !== -1) {
+                const args = tail.slice(open, close);
+                const quoted = args.match(/["']([^"']+)["']/);
+                if (quoted) {
+                    return quoted[1];
+                }
+            }
+        }
+        cursor = at + needle.length;
+    }
+    return null;
+}
+
+function resolve_troop_identity(identity: string, seen: Record<string, boolean>): boolean {
+    if (Object.prototype.hasOwnProperty.call(troop_identity_cache, identity)) {
+        return troop_identity_cache[identity];
+    }
+    if (seen[identity]) {
+        return false;
+    }
+    seen[identity] = true;
+    const builder = OBJECT_REGISTRY[identity];
+    if (builder == null) {
+        troop_identity_cache[identity] = false;
+        return false;
+    }
+    const source = Function.prototype.toString.call(builder);
+    if (builder_sets_troop_flag(source)) {
+        troop_identity_cache[identity] = true;
+        return true;
+    }
+    const parent = root_spawn_identity(source);
+    if (parent !== null && resolve_troop_identity(parent, seen)) {
+        troop_identity_cache[identity] = true;
+        return true;
+    }
+    troop_identity_cache[identity] = false;
+    return false;
+}
+
+export function is_troop_identity(identity: any): boolean {
+    // true for a human or vehicle world_builder_identity. equipment such as
+    // german_fuel_can is registered and is not a troop.
+    if (typeof identity !== "string" || identity === "") {
+        return false;
+    }
+    return resolve_troop_identity(identity, {});
+}
+
+export function is_troop_object(obj: any): boolean {
+    // a spawned world object carries is_human / is_vehicle. a map object only
+    // has the identity, which is resolved the same way.
+    if (obj == null) {
+        return false;
+    }
+    if (obj.is_human === true || obj.is_vehicle === true) {
+        return true;
+    }
+    return is_troop_identity(obj.world_builder_identity);
+}
+
+export function is_map_unit(obj: any): boolean {
+    // humans and vehicles count as units. a registered object that is neither
+    // is equipment and does not. an identity the registry does not know is
+    // left as a unit so a faction-prefixed placeholder still counts.
+    if (obj == null) {
+        return false;
+    }
+    if (obj.is_human === true || obj.is_vehicle === true) {
+        return true;
+    }
+    const identity = obj.world_builder_identity;
+    if (typeof identity !== "string" || identity === "") {
+        return false;
+    }
+    if (!Object.prototype.hasOwnProperty.call(OBJECT_REGISTRY, identity)) {
+        return true;
+    }
+    return is_troop_identity(identity);
+}
+
 export function get_squad_map_objects(squad_name: any, world_coords: any = null): any[] {
     // get a list of map objects that make up a squad
     // world_coords - optional spawn marker. default [0, 0] for main force.
