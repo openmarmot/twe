@@ -4,21 +4,46 @@
  * notes : vehicle gunner code
  */
 
-import { py_bool, py_eq, py_get, py_in, py_iter, py_len, py_list_pop, py_mapping_get, py_mapping_pop, py_print, py_set, py_str } from "../ts_compat/py_runtime.js";
-import { py_mod } from "../ts_compat/python_semantics.js";
-
 import * as random from "../ts_compat/random.js";
-import { copy, deepcopy } from "../ts_compat/copy.js";
 import { VehicleCrewAction } from "./ai_human_vehicle_crew_action.js";
 import * as math_2d from "../engine/math_2d.js";
 import * as log from "../engine/log.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
-import { VehicleOrder } from "../engine/vehicle_order.js";
-import { TacticalOrder } from "../engine/tactical_order.js";
 
 // import built in modules
 
 // import custom packages
+
+// dict.get: a stored 0, false, "", or null is a real value, not a miss.
+function mapping_get(obj: any, key: string, default_value: any = null): any {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+        return obj[key];
+    }
+    return default_value;
+}
+
+// dict.pop(key, default). A missing key returns the default and leaves the object alone.
+function mapping_pop(obj: any, key: string, default_value: any = null): any {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+        const value = obj[key];
+        delete obj[key];
+        return value;
+    }
+    return default_value;
+}
+
+// Shortest signed turn, in degrees. The divisor is positive, so the remainder
+// stays non-negative (Python %, not JavaScript's sign-of-dividend %).
+function signed_angle_delta(from_angle: number, to_angle: number): number {
+    const span = (to_angle - from_angle) + 180;
+    return ((span % 360) + 360) % 360 - 180;
+}
+
+// Armor faces are [thickness, slope, spaced]. A missing face is unarmored.
+function armor_thickness(armor: any, side: string): number {
+    const row = Object.prototype.hasOwnProperty.call(armor, side) ? armor[side] : [0];
+    return row[0];
+}
 
 export class AIHumanVehicleGunner {
     owner: any;
@@ -43,206 +68,191 @@ export class AIHumanVehicleGunner {
 
     action() {
         // action - called by ai_human_vehicle.update_task_vehicle_crew()
-        let role: any;
-        let vehicle: any;
-        let turret: any;
-        let current_action: any;
-        let waiting_on_driver: any;
-        let target: any;
-        let aim: any;
 
         // ---------------------------------------------------------------------------
-        role = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role");
-        vehicle = role.vehicle;
-        turret = role.turret;
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const role = crew.vehicle_role;
+        const vehicle = role.vehicle;
+        const turret = role.turret;
 
         // figure out what action we are taking
-        if (py_bool((((_t: any) => py_bool(_t) ? (py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "fire_missions")) : _t)((((_t: any) => py_bool(_t) ? (py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_indirect_fire")) : _t)((py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target") === null))))))) {
+        // target is None and engage_indirect_fire and fire_missions.
+        // an empty mission list is not a mission; the length read is skipped
+        // when there is already a direct-fire target or indirect fire is off.
+        if (crew.target === null && crew.engage_indirect_fire && crew.fire_missions.length > 0) {
             this.action_engage_indirect_fire();
         }
 
-        current_action = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action");
-        waiting_on_driver = py_in([VehicleCrewAction.WAITING_FOR_ROTATE, VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION, VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION, VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE, VehicleCrewAction.WAITING_FOR_BETTER_ANGLE], current_action);
+        const current_action = crew.current_action;
+        const waiting_on_driver = [
+            VehicleCrewAction.WAITING_FOR_ROTATE,
+            VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION,
+            VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION,
+            VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE,
+            VehicleCrewAction.WAITING_FOR_BETTER_ANGLE,
+        ].includes(current_action);
 
-        target = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target");
-        if (py_bool((target !== null))) {
-            if (py_bool((((_t: any) => py_bool(_t) ? (!(py_bool(waiting_on_driver))) : _t)((py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_turret_angle") !== null))))) {
+        const target = crew.target;
+        if (target !== null) {
+            if (crew.calculated_turret_angle !== null && !waiting_on_driver) {
                 this.action_engage_target();
-            } else if (py_bool(py_in([VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE, VehicleCrewAction.WAITING_FOR_BETTER_ANGLE], current_action))) {
-                if (py_bool((turret !== null))) {
-                    aim = math_2d.get_rotation(turret.world_coords, target.world_coords);
+            } else if ([
+                VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE,
+                VehicleCrewAction.WAITING_FOR_BETTER_ANGLE,
+            ].includes(current_action)) {
+                if (turret !== null) {
+                    const aim = math_2d.get_rotation(turret.world_coords, target.world_coords);
                     this.rotate_turret(turret, aim);
                 }
             }
-        } else if (py_bool((vehicle.ai.current_speed > 5))) {
+        } else if (vehicle.ai.current_speed > 5) {
             this.action_align_turret_forward();
         }
     }
 
     action_align_turret_forward() {
-        let turret: any;
-        let vehicle: any;
-        let vehicle_angle: any;
-        let current_turret_angle: any;
-        let angle_diff: any;
-
         // ---------------------------------------------------------------------------
-        turret = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").turret;
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const turret = crew.vehicle_role.turret;
+        const vehicle = crew.vehicle_role.vehicle;
 
-        vehicle_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
-        current_turret_angle = math_2d.get_normalized_angle(turret.rotation_angle);
-        angle_diff = Math.abs((py_mod(((vehicle_angle - current_turret_angle) + 180), 360) - 180));
+        const vehicle_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+        const current_turret_angle = math_2d.get_normalized_angle(turret.rotation_angle);
+        const angle_diff = Math.abs(signed_angle_delta(current_turret_angle, vehicle_angle));
 
-        if (py_bool((angle_diff > 5))) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_turret_angle", vehicle.rotation_angle);
+        if (angle_diff > 5) {
+            crew.calculated_turret_angle = vehicle.rotation_angle;
             this.rotate_turret(turret, vehicle.rotation_angle);
         }
     }
 
     action_engage_indirect_fire() {
-        let turret: any;
-        let fire_mission: any;
-
         // ---------------------------------------------------------------------------
-        turret = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").turret;
-        fire_mission = py_get(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "fire_missions"), 0);
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const turret = crew.vehicle_role.turret;
+        const fire_mission = crew.fire_missions[0];
 
         // rotate turret towards target. true if rotation matches
-        if (py_bool(this.rotate_turret(turret, py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_turret_angle")))) {
-            if (py_bool(turret.ai.handle_fire())) {
+        if (this.rotate_turret(turret, crew.calculated_turret_angle)) {
+            if (turret.ai.handle_fire()) {
                 fire_mission.rounds_fired += 1;
             }
         }
     }
 
     action_engage_target() {
-        let target: any;
-        let turret: any;
-
         // thats pretty much it. think can stop the engagement when we've fired enough as indirect fire weapons are fairly slow firing
 
         // ---------------------------------------------------------------------------
-        target = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target");
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const target = crew.target;
         // the computed lead on the target
-        turret = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").turret;
+        const turret = crew.vehicle_role.turret;
 
         // rotate turret towards target. true if rotation matches
-        if (py_bool(this.rotate_turret(turret, py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_turret_angle")))) {
-            if (py_bool(target.is_human)) {
-                if (py_bool((target.ai.blood_pressure < 1))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+        if (this.rotate_turret(turret, crew.calculated_turret_angle)) {
+            if (target.is_human) {
+                if (target.ai.blood_pressure < 1) {
+                    crew.target = null;
+                    crew.current_action = VehicleCrewAction.SCANNING;
                     return;
                 }
             }
-            if (py_bool(target.is_vehicle)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : (target.ai.vehicle_disabled))((target.ai.check_if_vehicle_is_occupied() === false))))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+            if (target.is_vehicle) {
+                // unoccupied or disabled: drop the target. disabled is read only when still occupied.
+                if (target.ai.check_if_vehicle_is_occupied() === false || target.ai.vehicle_disabled) {
+                    crew.target = null;
+                    crew.current_action = VehicleCrewAction.SCANNING;
                     return;
                 }
             }
 
             // handle bursts and fire weapon
-            if (py_bool(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_primary_weapon"))) {
-                if (py_bool(turret.ai.handle_fire())) {
+            if (crew.engage_primary_weapon) {
+                if (turret.ai.handle_fire()) {
                     this.current_burst += 1;
                 }
             }
 
-            if (py_bool(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_coaxial_weapon"))) {
-                if (py_bool(turret.ai.handle_fire_coax())) {
+            if (crew.engage_coaxial_weapon) {
+                if (turret.ai.handle_fire_coax()) {
                     this.current_burst += 1;
                 }
             }
 
-            if (py_bool((this.current_burst > this.max_burst))) {
+            if (this.current_burst > this.max_burst) {
                 this.current_burst = random.randint(0, (this.max_burst - 3));
 
                 // prevents the next burst from being sent at the same target while bullets are in flight
                 // less of an issue with vehicle targets
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+                crew.target = null;
+                crew.current_action = VehicleCrewAction.SCANNING;
             }
         }
     }
 
     calculate_turret_aim(turret: any, target: any, weapon: any) {
         // calculates the correct turret angle to hit a target - now with angular dispersion
-        let base_coords: any;
-        let distance: any;
-        let time_passed: any;
-        let aim_coords: any;
-        let vehicle: any;
-        let destination: any;
-        let ideal_angle: any;
-        let angular_dispersion: any;
-        let distance_dispersion: any;
-        let optic: any;
-        let multiplier: any;
-        let angular_error: any;
-        let final_angle: any;
 
         // ---------------------------------------------------------------------------
-        base_coords = target.world_coords;
-        distance = math_2d.get_distance(turret.world_coords, base_coords);
+        const base_coords = target.world_coords;
+        const distance = math_2d.get_distance(turret.world_coords, base_coords);
 
         // --- Lead calculation (move aim point forward based on target motion) ---
         weapon.ai.calculated_range = (distance + random.randint(0, 500));
-        time_passed = (distance / weapon.ai.muzzle_velocity);
+        const time_passed = (distance / weapon.ai.muzzle_velocity);
 
-        aim_coords = base_coords;
+        let aim_coords = base_coords;
 
-        if (py_bool((((_t: any) => py_bool(_t) ? ((target.ai.current_speed > 0)) : _t)(target.is_vehicle)))) {
+        if (target.is_vehicle && target.ai.current_speed > 0) {
             aim_coords = math_2d.moveAlongVector(target.ai.current_speed, aim_coords, target.heading, time_passed);
         }
 
-        if (py_bool(target.is_human)) {
-            if (py_bool(target.ai.in_vehicle())) {
-                vehicle = py_get(py_get(target.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-                if (py_bool((vehicle.ai.current_speed > 0))) {
+        if (target.is_human) {
+            if (target.ai.in_vehicle()) {
+                const vehicle = target.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
+                if (vehicle.ai.current_speed > 0) {
                     aim_coords = math_2d.moveAlongVector(vehicle.ai.current_speed, aim_coords, vehicle.heading, time_passed);
                 }
-            } else if (py_bool(py_eq(py_get(target.ai.memory, "current_task"), "task_move_to_location"))) {
-                destination = py_get(py_get(target.ai.memory, "task_move_to_location"), "destination");
+            } else if (target.ai.memory.current_task === "task_move_to_location") {
+                const destination = target.ai.memory.task_move_to_location.destination;
                 aim_coords = math_2d.moveTowardsTarget(target.ai.get_calculated_speed(), aim_coords, destination, time_passed);
             }
         }
 
         // --- Ideal angle to the led aim point ---
-        ideal_angle = math_2d.get_rotation(turret.world_coords, aim_coords);
+        const ideal_angle = math_2d.get_rotation(turret.world_coords, aim_coords);
 
         // --- Calculate total angular dispersion (in degrees) ---
-        angular_dispersion = weapon.ai.mechanical_accuracy_deg;
+        let angular_dispersion = weapon.ai.mechanical_accuracy_deg;
 
         // Crew stress (shaking hands, etc.)
-        if (py_bool((this.owner.ai.blood_pressure < 100))) {
+        if (this.owner.ai.blood_pressure < 100) {
             angular_dispersion += 0.3;
         }
-        if (py_bool((this.owner.ai.blood_pressure < 50))) {
+        if (this.owner.ai.blood_pressure < 50) {
             angular_dispersion += 1.5;
         }
 
         // Distance-based aiming difficulty (harder to range/identify precisely)
-        distance_dispersion = 0.0;
-        if (py_bool((distance > 1000))) {
+        let distance_dispersion = 0.0;
+        if (distance > 1000) {
             distance_dispersion += 0.2;
         }
-        if (py_bool((distance > 2000))) {
+        if (distance > 2000) {
             distance_dispersion += 0.2;
         }
-        if (py_bool((distance > 3000))) {
+        if (distance > 3000) {
             distance_dispersion += 0.5;
         }
-        if (py_bool((distance > 3500))) {
+        if (distance > 3500) {
             distance_dispersion += 0.5;
         }
 
         // --- Optic influence (only affects the distance/aiming component) ---
-        optic = turret.ai.gun_sight;
-        if (py_bool(optic)) {
-            multiplier = optic.ai.get_dispersion_multiplier(distance);
+        const optic = turret.ai.gun_sight;
+        if (optic) {
+            const multiplier = optic.ai.get_dispersion_multiplier(distance);
             distance_dispersion *= multiplier;
         }
         // Optional close-range penalty already baked into multiplier
@@ -253,81 +263,76 @@ export class AIHumanVehicleGunner {
         angular_dispersion = Math.max(0.05, angular_dispersion);
 
         // --- Apply random angular error ---
-        angular_error = random.uniform((-(angular_dispersion)), angular_dispersion);
-        final_angle = (ideal_angle + angular_error);
+        const angular_error = random.uniform((-(angular_dispersion)), angular_dispersion);
+        const final_angle = (ideal_angle + angular_error);
 
         // --- Store result ---
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_turret_angle", final_angle);
+        this.owner.ai.memory.task_vehicle_crew.calculated_turret_angle = final_angle;
     }
 
     calculate_turret_aim_indirect(turret: any, target_position: any, weapon: any) {
         // calculates the correct turret angle to hit a target
-        let aim_coords: any;
-        let distance: any;
-        let adjust_max: any;
 
         // ---------------------------------------------------------------------------
-        aim_coords = target_position;
         // guess how long it will take for the bullet to arrive
-        distance = math_2d.get_distance(turret.world_coords, target_position);
+        const distance = math_2d.get_distance(turret.world_coords, target_position);
 
         // - determine adjustment -
-        adjust_max = 0;
+        let adjust_max = 0;
         adjust_max += weapon.ai.mechanical_accuracy;
 
-        if (py_bool((this.owner.ai.blood_pressure < 100))) {
+        if (this.owner.ai.blood_pressure < 100) {
             adjust_max += 10;
         }
-        if (py_bool((this.owner.ai.blood_pressure < 50))) {
+        if (this.owner.ai.blood_pressure < 50) {
             adjust_max += 50;
         }
 
-        if (py_bool((distance > 1000))) {
+        if (distance > 1000) {
             adjust_max += 10;
         }
-        if (py_bool((distance > 2000))) {
+        if (distance > 2000) {
             adjust_max += 20;
         }
-        if (py_bool((distance > 3000))) {
+        if (distance > 3000) {
             adjust_max += 30;
         }
-        if (py_bool((distance > 3500))) {
+        if (distance > 3500) {
             adjust_max += 40;
         }
 
-        if (py_bool((adjust_max < 0))) {
+        if (adjust_max < 0) {
             adjust_max = 0;
         }
 
         // final results
-        aim_coords = [(py_get(aim_coords, 0) + random.uniform((-(adjust_max)), adjust_max)), (py_get(aim_coords, 1) + random.uniform((-(adjust_max)), adjust_max))];
+        const aim_coords = [
+            (target_position[0] + random.uniform((-(adjust_max)), adjust_max)),
+            (target_position[1] + random.uniform((-(adjust_max)), adjust_max)),
+        ];
 
         // we want the projectile to collide so aim point will be a bit past it
         weapon.ai.calculated_range = (distance + random.randint((-(adjust_max)), adjust_max));
 
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "calculated_turret_angle", math_2d.get_rotation(turret.world_coords, aim_coords));
+        this.owner.ai.memory.task_vehicle_crew.calculated_turret_angle = math_2d.get_rotation(turret.world_coords, aim_coords);
     }
 
     check_vehicle_turret_rotation_real_angle(rotation_angle: any, turret: any) {
         // checks whether a vehicle turret can rotate to match a world angle
-        let vehicle_angle: any;
-        let target_angle: any;
-        let required_delta: any;
 
         // ---------------------------------------------------------------------------
-        vehicle_angle = math_2d.get_normalized_angle(turret.ai.vehicle.rotation_angle);
-        target_angle = math_2d.get_normalized_angle(rotation_angle);
-        required_delta = (py_mod(((target_angle - vehicle_angle) + 180), 360) - 180);
-        return ((py_get(turret.ai.rotation_range, 0) <= required_delta) && (required_delta <= py_get(turret.ai.rotation_range, 1)));
+        const vehicle_angle = math_2d.get_normalized_angle(turret.ai.vehicle.rotation_angle);
+        const target_angle = math_2d.get_normalized_angle(rotation_angle);
+        const required_delta = signed_angle_delta(vehicle_angle, target_angle);
+        return ((turret.ai.rotation_range[0] <= required_delta) && (required_delta <= turret.ai.rotation_range[1]));
     }
 
     crew_has_driver(vehicle: any) {
         // True if an occupied driver role exists (do not assume crew[0]).
-        let role: any;
 
         // ---------------------------------------------------------------------------
-        for (role of py_iter(vehicle.ai.vehicle_crew)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? (role.role_occupied) : _t)(role.is_driver)))) {
+        for (const role of vehicle.ai.vehicle_crew) {
+            if (role.is_driver && role.role_occupied) {
                 return true;
             }
         }
@@ -336,18 +341,16 @@ export class AIHumanVehicleGunner {
 
     rotate_turret(turret: any, desired_angle: any) {
         // rotates a turret. returns True/False as to whether the turret is at the desired angle
-        let current_angle: any;
-        let diff: any;
 
         // ---------------------------------------------------------------------------
-        current_angle = math_2d.get_normalized_angle(turret.rotation_angle);
+        const current_angle = math_2d.get_normalized_angle(turret.rotation_angle);
         desired_angle = math_2d.get_normalized_angle(desired_angle);
 
         // Compute shortest signed difference (-180 to +180)
-        diff = (py_mod(((desired_angle - current_angle) + 180), 360) - 180);
+        const diff = signed_angle_delta(current_angle, desired_angle);
 
         // If close enough, snap to exact angle and stop
-        if (py_bool((Math.abs(diff) <= 2))) {
+        if (Math.abs(diff) <= 2) {
             turret.rotation_angle = desired_angle;
             turret.ai.rotation_change = 0;
             return true;
@@ -355,7 +358,7 @@ export class AIHumanVehicleGunner {
 
         // Rotate in the direction of the shortest diff
         // Assumption: positive rotation_change increases angle (e.g., clockwise); adjust signs if your coord system is counterclockwise
-        if (py_bool((diff > 0))) {
+        if (diff > 0) {
             turret.ai.handle_rotate_left();
         } else {
             turret.ai.handle_rotate_right();
@@ -366,76 +369,59 @@ export class AIHumanVehicleGunner {
 
     think() {
         // think - called by ai_human_vehicle.update_task_vehicle_crew
-        let vehicle: any;
-        let turret: any;
-        let b: any;
-        let current_action: any;
-        let rotate_waits: any;
-        let reposition_waits: any;
-        let wait_start: any;
-        let elapsed: any;
-        let out_of_ammo_primary: any;
-        let out_of_ammo_coax: any;
-        let turret_jammed: any;
-        let weapons_damaged: any;
-        let weapons_jammed: any;
-        let ammo_gun: any;
-        let ammo_inventory: any;
-        let magazine_count: any;
-        let judge: any;
-        let target: any;
 
         // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-        turret = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").turret;
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const vehicle = crew.vehicle_role.vehicle;
+        const turret = crew.vehicle_role.turret;
 
-        if (py_bool((turret === null))) {
-            py_print(`turret none in ${py_str(vehicle.name)}, role ${py_str(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").role_name)}`);
-            for (b of py_iter(vehicle.ai.vehicle_crew)) {
-                py_print(` role: ${py_str(b.role_name)} is_driver: ${py_str(b.is_driver)} is_gunner: ${py_str(b.is_gunner)} is_commander ${py_str(b.is_commander)}`);
+        if (turret === null) {
+            console.log(`turret none in ${vehicle.name}, role ${crew.vehicle_role.role_name}`);
+            for (const b of vehicle.ai.vehicle_crew) {
+                console.log(` role: ${b.role_name} is_driver: ${b.is_driver ? "True" : "False"} is_gunner: ${b.is_gunner ? "True" : "False"} is_commander ${b.is_commander ? "True" : "False"}`);
             }
         }
 
         // reset engagement commands
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_primary_weapon", false);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_coaxial_weapon", false);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_indirect_fire", false);
+        crew.engage_primary_weapon = false;
+        crew.engage_coaxial_weapon = false;
+        crew.engage_indirect_fire = false;
 
         // watchdog: don't sit in a driver wait forever (stuck rotate, no-op
         // flank, or driver never picking up the request). back off and re-evaluate.
-        current_action = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action");
-        rotate_waits = [VehicleCrewAction.WAITING_FOR_ROTATE, VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION];
-        reposition_waits = [VehicleCrewAction.WAITING_FOR_BETTER_ANGLE, VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE, VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION];
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (py_in(reposition_waits, current_action)))(py_in(rotate_waits, current_action))))) {
-            wait_start = py_mapping_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "wait_start_time", 0);
-            if (py_bool(py_eq(wait_start, 0))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "wait_start_time", this.owner.world.world_seconds);
+        const current_action = crew.current_action;
+        const rotate_waits = [VehicleCrewAction.WAITING_FOR_ROTATE, VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION];
+        const reposition_waits = [VehicleCrewAction.WAITING_FOR_BETTER_ANGLE, VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE, VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION];
+        if (rotate_waits.includes(current_action) || reposition_waits.includes(current_action)) {
+            const wait_start = mapping_get(crew, "wait_start_time", 0);
+            if (wait_start === 0) {
+                crew.wait_start_time = this.owner.world.world_seconds;
             } else {
-                elapsed = (this.owner.world.world_seconds - wait_start);
-                if (py_bool((((_t: any) => py_bool(_t) ? ((elapsed > this.wait_timeout)) : _t)(py_in(rotate_waits, current_action))))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "rotate_cooldown_until", (this.owner.world.world_seconds + 4));
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
-                    py_mapping_pop(py_get(this.owner.ai.memory, "task_vehicle_crew"), "wait_start_time", null, true);
+                const elapsed = (this.owner.world.world_seconds - wait_start);
+                if (rotate_waits.includes(current_action) && elapsed > this.wait_timeout) {
+                    crew.rotate_cooldown_until = (this.owner.world.world_seconds + 4);
+                    crew.target = null;
+                    crew.current_action = VehicleCrewAction.SCANNING;
+                    mapping_pop(crew, "wait_start_time", null);
                     return;
                 }
-                if (py_bool((((_t: any) => py_bool(_t) ? ((elapsed > this.reposition_wait_timeout)) : _t)(py_in(reposition_waits, current_action))))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.NONE);
-                    py_mapping_pop(py_get(this.owner.ai.memory, "task_vehicle_crew"), "wait_start_time", null, true);
+                if (reposition_waits.includes(current_action) && elapsed > this.reposition_wait_timeout) {
+                    crew.current_action = VehicleCrewAction.NONE;
+                    mapping_pop(crew, "wait_start_time", null);
                 }
             }
         } else {
-            py_mapping_pop(py_get(this.owner.ai.memory, "task_vehicle_crew"), "wait_start_time", null, true);
+            mapping_pop(crew, "wait_start_time", null);
         }
 
         // handle the reloading action
-        if (py_bool(py_eq(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action"), VehicleCrewAction.RELOADING_PRIMARY))) {
-            if (py_bool((this.reload_is_still_useful(turret.ai.primary_weapon, vehicle) === false))) {
+        if (crew.current_action === VehicleCrewAction.RELOADING_PRIMARY) {
+            if (this.reload_is_still_useful(turret.ai.primary_weapon, vehicle) === false) {
                 this.cancel_reload();
                 return;
             }
-            if (py_bool(((this.owner.world.world_seconds - py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time")) > turret.ai.primary_weapon_reload_speed))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.NONE);
+            if (((this.owner.world.world_seconds - crew.reload_start_time) > turret.ai.primary_weapon_reload_speed)) {
+                crew.current_action = VehicleCrewAction.NONE;
                 this.think_reload(turret.ai.primary_weapon);
                 // the belts just changed. decide the next action on the next think,
                 // so this same pass cannot start another reload immediately.
@@ -444,13 +430,13 @@ export class AIHumanVehicleGunner {
                 return;
             }
         }
-        if (py_bool(py_eq(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action"), VehicleCrewAction.RELOADING_COAX))) {
-            if (py_bool((this.reload_is_still_useful(turret.ai.coaxial_weapon, vehicle) === false))) {
+        if (crew.current_action === VehicleCrewAction.RELOADING_COAX) {
+            if (this.reload_is_still_useful(turret.ai.coaxial_weapon, vehicle) === false) {
                 this.cancel_reload();
                 return;
             }
-            if (py_bool(((this.owner.world.world_seconds - py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time")) > turret.ai.coaxial_weapon_reload_speed))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.NONE);
+            if (((this.owner.world.world_seconds - crew.reload_start_time) > turret.ai.coaxial_weapon_reload_speed)) {
+                crew.current_action = VehicleCrewAction.NONE;
                 this.think_reload(turret.ai.coaxial_weapon);
                 return;
             } else {
@@ -459,26 +445,23 @@ export class AIHumanVehicleGunner {
             }
         }
 
-        out_of_ammo_primary = false;
-        out_of_ammo_coax = false;
-        turret_jammed = turret.ai.turret_jammed;
-        weapons_damaged = false;
-        weapons_jammed = false;
+        let out_of_ammo_primary = false;
+        let out_of_ammo_coax = false;
+        const turret_jammed = turret.ai.turret_jammed;
+        let weapons_damaged = false;
+        let weapons_jammed = false;
 
         // check main gun ammo
-        const _unpack = this.owner.ai.check_ammo(turret.ai.primary_weapon, vehicle);
-        ammo_gun = _unpack[0];
-        ammo_inventory = _unpack[1];
-        magazine_count = _unpack[2];
-        if (py_bool(py_eq(ammo_gun, 0))) {
-            if (py_bool((ammo_inventory > 0))) {
-                judge = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target");
-                if (py_bool((((_t: any) => py_bool(_t) ? (judge.is_vehicle) : _t)((judge !== null))))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_judge", judge);
+        let [ammo_gun, ammo_inventory] = this.owner.ai.check_ammo(turret.ai.primary_weapon, vehicle);
+        if (ammo_gun === 0) {
+            if (ammo_inventory > 0) {
+                const judge = crew.target;
+                if (judge !== null && judge.is_vehicle) {
+                    crew.reload_judge = judge;
                 }
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time", this.owner.world.world_seconds);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.RELOADING_PRIMARY);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
+                crew.reload_start_time = this.owner.world.world_seconds;
+                crew.current_action = VehicleCrewAction.RELOADING_PRIMARY;
+                crew.target = null;
                 return;
             } else {
                 out_of_ammo_primary = true;
@@ -486,16 +469,13 @@ export class AIHumanVehicleGunner {
         }
 
         // check coax ammo
-        if (py_bool((turret.ai.coaxial_weapon !== null))) {
-            const _unpack = this.owner.ai.check_ammo(turret.ai.coaxial_weapon, vehicle);
-            ammo_gun = _unpack[0];
-            ammo_inventory = _unpack[1];
-            magazine_count = _unpack[2];
-            if (py_bool(py_eq(ammo_gun, 0))) {
-                if (py_bool((ammo_inventory > 0))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time", this.owner.world.world_seconds);
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.RELOADING_COAX);
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
+        if (turret.ai.coaxial_weapon !== null) {
+            [ammo_gun, ammo_inventory] = this.owner.ai.check_ammo(turret.ai.coaxial_weapon, vehicle);
+            if (ammo_gun === 0) {
+                if (ammo_inventory > 0) {
+                    crew.reload_start_time = this.owner.world.world_seconds;
+                    crew.current_action = VehicleCrewAction.RELOADING_COAX;
+                    crew.target = null;
                     return;
                 } else {
                     out_of_ammo_coax = true;
@@ -506,95 +486,95 @@ export class AIHumanVehicleGunner {
         }
 
         // check weapons
-        if (py_bool(turret.ai.primary_weapon)) {
-            if (py_bool(turret.ai.primary_weapon.ai.damaged)) {
+        if (turret.ai.primary_weapon) {
+            if (turret.ai.primary_weapon.ai.damaged) {
                 weapons_damaged = true;
             }
-            if (py_bool(turret.ai.primary_weapon.ai.action_jammed)) {
+            if (turret.ai.primary_weapon.ai.action_jammed) {
                 weapons_jammed = true;
             }
         }
-        if (py_bool(turret.ai.coaxial_weapon)) {
-            if (py_bool(turret.ai.coaxial_weapon.ai.damaged)) {
+        if (turret.ai.coaxial_weapon) {
+            if (turret.ai.coaxial_weapon.ai.damaged) {
                 out_of_ammo_coax = true;
             }
-            if (py_bool(turret.ai.coaxial_weapon.ai.action_jammed)) {
+            if (turret.ai.coaxial_weapon.ai.action_jammed) {
                 weapons_jammed = true;
             }
         }
 
         // special case
-        if (py_bool((((_t: any) => py_bool(_t) ? (turret.ai.primary_turret) : _t)(out_of_ammo_primary)))) {
+        if (out_of_ammo_primary && turret.ai.primary_turret) {
             vehicle.ai.vehicle_out_of_ammo = true;
         }
 
-        if (py_bool((((_t: any) => py_bool(_t) ? (out_of_ammo_primary) : _t)(out_of_ammo_coax)))) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.OUT_OF_AMMO);
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
+        if (out_of_ammo_coax && out_of_ammo_primary) {
+            crew.current_action = VehicleCrewAction.OUT_OF_AMMO;
+            crew.target = null;
             return;
         }
 
-        if (py_bool(turret_jammed)) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.TURRET_JAMMED);
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
+        if (turret_jammed) {
+            crew.current_action = VehicleCrewAction.TURRET_JAMMED;
+            crew.target = null;
             return;
         }
 
         // need to figure out what we do if anything for a damaged coax
-        if (py_bool(weapons_damaged)) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WEAPONS_DAMAGED);
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
+        if (weapons_damaged) {
+            crew.current_action = VehicleCrewAction.WEAPONS_DAMAGED;
+            crew.target = null;
             return;
         }
 
-        if (py_bool(weapons_jammed)) {
-            if (py_bool(py_eq(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action"), VehicleCrewAction.CLEARING_JAM))) {
-                if (py_bool(turret.ai.primary_weapon)) {
-                    if (py_bool(turret.ai.primary_weapon.ai.action_jammed)) {
+        if (weapons_jammed) {
+            if (crew.current_action === VehicleCrewAction.CLEARING_JAM) {
+                if (turret.ai.primary_weapon) {
+                    if (turret.ai.primary_weapon.ai.action_jammed) {
                         this.owner.ai.speak("fixing jammed gun");
                         turret.ai.primary_weapon.ai.action_jammed = false;
                     }
                 }
-                if (py_bool(turret.ai.coaxial_weapon)) {
-                    if (py_bool(turret.ai.coaxial_weapon.ai.action_jammed)) {
+                if (turret.ai.coaxial_weapon) {
+                    if (turret.ai.coaxial_weapon.ai.action_jammed) {
                         this.owner.ai.speak("fixing jammed gun");
                         turret.ai.coaxial_weapon.ai.action_jammed = false;
                     }
                 }
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+                crew.current_action = VehicleCrewAction.SCANNING;
             } else {
                 // this should then flow through to getting a new target
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.CLEARING_JAM);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
+                crew.current_action = VehicleCrewAction.CLEARING_JAM;
+                crew.target = null;
                 // wait for a bit to simulate fixing.
                 // on the next loop it will be fixed
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(25, 45));
+                crew.think_interval = random.uniform(25, 45);
                 return;
             }
         }
 
-        if (py_bool((py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target") === null))) {
-            target = null;
-            if (py_bool(turret.ai.primary_weapon.ai.direct_fire)) {
-                if (py_bool(turret.ai.primary_weapon.ai.use_antitank)) {
+        if (crew.target === null) {
+            let target = null;
+            if (turret.ai.primary_weapon.ai.direct_fire) {
+                if (turret.ai.primary_weapon.ai.use_antitank) {
                     target = this.owner.ai.get_target(false, true);
                 } else {
                     target = this.owner.ai.get_target(true, false);
                 }
-                if (py_bool((target !== null))) {
-                    py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", target);
+                if (target !== null) {
+                    crew.target = target;
                 }
-            } else if (py_bool(turret.ai.coaxial_weapon)) {
-                if (py_bool(turret.ai.coaxial_weapon.ai.direct_fire)) {
+            } else if (turret.ai.coaxial_weapon) {
+                if (turret.ai.coaxial_weapon.ai.direct_fire) {
                     target = this.owner.ai.get_target(true, false);
                 }
             }
         }
 
         // we have a target, lets think about it in more detail
-        if (py_bool((py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target") !== null))) {
+        if (crew.target !== null) {
             this.think_examine_target(out_of_ammo_primary, out_of_ammo_coax);
-        } else if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(out_of_ammo_primary, false)) : _t)(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "fire_missions"))))) {
+        } else if (crew.fire_missions != null && crew.fire_missions.length > 0 && out_of_ammo_primary === false) {
             this.think_fire_mission();
         } else {
             this.think_idle();
@@ -606,25 +586,21 @@ export class AIHumanVehicleGunner {
         //
         //         An empty gun keeps reloading. A fire mission keeps reloading.
         //         Spotted infantry or vehicles keep a type-change going.
-        //         
-        let ammo_gun: any;
-        let _ammo_inventory: any;
-        let _magazine_count: any;
-        let crew: any;
+        //
 
         // ---------------------------------------------------------------------------
-        const _unpack = this.owner.ai.check_ammo(weapon, vehicle);
-        ammo_gun = _unpack[0];
-        _ammo_inventory = _unpack[1];
-        _magazine_count = _unpack[2];
-        if (py_bool(py_eq(ammo_gun, 0))) {
+        const [ammo_gun] = this.owner.ai.check_ammo(weapon, vehicle);
+        if (ammo_gun === 0) {
             return true;
         }
-        crew = py_get(this.owner.ai.memory, "task_vehicle_crew");
-        if (py_bool(py_mapping_get(crew, "fire_missions"))) {
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const missions = mapping_get(crew, "fire_missions", null);
+        // missing key is null. an empty list is not a mission. a stored 0/false/"" is not one either.
+        if (Array.isArray(missions) && missions.length > 0) {
             return true;
         }
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (this.owner.ai.vehicle_targets))(this.owner.ai.human_targets)))) {
+        // human_targets or vehicle_targets. An empty list is not a target.
+        if (this.owner.ai.human_targets.length > 0 || this.owner.ai.vehicle_targets.length > 0) {
             return true;
         }
         return false;
@@ -632,51 +608,34 @@ export class AIHumanVehicleGunner {
 
     cancel_reload() {
         // drop a reload and the target that caused it
-        let crew: any;
 
         // ---------------------------------------------------------------------------
-        crew = py_get(this.owner.ai.memory, "task_vehicle_crew");
-        py_set(crew, "current_action", VehicleCrewAction.SCANNING);
-        py_set(crew, "target", null);
-        py_mapping_pop(crew, "reload_judge", null, true);
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        crew.current_action = VehicleCrewAction.SCANNING;
+        crew.target = null;
+        mapping_pop(crew, "reload_judge", null);
     }
 
     think_examine_target(out_of_ammo_primary: any, out_of_ammo_coax: any) {
         // thinking about the current target after other things have been thought about
-        let vehicle: any;
-        let turret: any;
-        let target: any;
-        let rotation_angle: any;
-        let rotation_check: any;
-        let engage_primary: any;
-        let engage_primary_reason: any;
-        let engage_coaxial: any;
-        let engage_coaxial_reason: any;
-        let m: any;
-        let cooldown: any;
-        let v_armor: any;
-        let v_pax: any;
-        let mag: any;
-        let has_he: any;
-        let container: any;
-        let target_name: any;
 
         // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-        turret = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").turret;
-        target = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target");
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const vehicle = crew.vehicle_role.vehicle;
+        const turret = crew.vehicle_role.turret;
+        const target = crew.target;
 
         // check whether target is still a threat
-        if (py_bool(target.is_human)) {
-            if (py_bool((target.ai.blood_pressure < 1))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+        if (target.is_human) {
+            if (target.ai.blood_pressure < 1) {
+                crew.target = null;
+                crew.current_action = VehicleCrewAction.SCANNING;
                 return;
             }
-        } else if (py_bool(target.is_vehicle)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : (target.ai.vehicle_disabled))((target.ai.check_if_vehicle_is_occupied() === false))))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+        } else if (target.is_vehicle) {
+            if (target.ai.check_if_vehicle_is_occupied() === false || target.ai.vehicle_disabled) {
+                crew.target = null;
+                crew.current_action = VehicleCrewAction.SCANNING;
                 return;
             }
         }
@@ -684,43 +643,42 @@ export class AIHumanVehicleGunner {
         // a loaded full-caliber AP round stays put when it can penetrate.
         // subcaliber is loaded only when that round cannot, and is put back
         // once a full-caliber round can.
-        if (py_bool((((_t: any) => py_bool(_t) ? ((out_of_ammo_primary === false)) : _t)(target.is_vehicle)))) {
-            if (py_bool(this.swap_at_round(turret.ai.primary_weapon, vehicle, target))) {
+        if (target.is_vehicle && out_of_ammo_primary === false) {
+            if (this.swap_at_round(turret.ai.primary_weapon, vehicle, target)) {
                 return;
             }
         }
 
         // check rotation
-        rotation_angle = math_2d.get_rotation(turret.world_coords, target.world_coords);
-        rotation_check = this.check_vehicle_turret_rotation_real_angle(rotation_angle, turret);
+        const rotation_angle = math_2d.get_rotation(turret.world_coords, target.world_coords);
+        const rotation_check = this.check_vehicle_turret_rotation_real_angle(rotation_angle, turret);
 
         // check engagement for each weapon
-        engage_primary = false;
-        engage_primary_reason = "";
-        engage_coaxial = false;
-        engage_coaxial_reason = "";
-        if (py_bool((out_of_ammo_primary === false))) {
-            const _unpack = this.owner.ai.calculate_engagement(turret.ai.primary_weapon, target);
-            engage_primary = _unpack[0];
-            engage_primary_reason = _unpack[1];
+        let engage_primary = false;
+        let engage_primary_reason = "";
+        let engage_coaxial = false;
+        if (out_of_ammo_primary === false) {
+            const engagement = this.owner.ai.calculate_engagement(turret.ai.primary_weapon, target);
+            engage_primary = engagement[0];
+            engage_primary_reason = engagement[1];
 
             // this is necessary to force a reload if we are
             // trying to engage a vehicle with HE and have compatible AT in the inventory
             // otherwise the gunner will just drop all vehicle targets because he can't pen
-            if (py_bool((((_t: any) => py_bool(_t) ? (target.is_vehicle) : _t)((engage_primary === false))))) {
-                if (py_bool(py_eq(engage_primary_reason, ""))) {
-                    if (py_bool(turret.ai.primary_weapon.ai.magazine)) {
-                        if (py_bool((turret.ai.primary_weapon.ai.magazine.ai.use_antitank === false))) {
-                            for (m of py_iter(vehicle.ai.ammo_rack)) {
-                                if (py_bool(py_in(m.ai.compatible_guns, turret.ai.primary_weapon.world_builder_identity))) {
-                                    if (py_bool((py_len(m.ai.projectiles) > 0))) {
-                                        if (py_bool(m.ai.use_antitank)) {
-                                            if (py_bool(py_eq(random.randint(0, 1), 0))) {
+            if (engage_primary === false && target.is_vehicle) {
+                if (engage_primary_reason === "") {
+                    if (turret.ai.primary_weapon.ai.magazine) {
+                        if (turret.ai.primary_weapon.ai.magazine.ai.use_antitank === false) {
+                            for (const m of vehicle.ai.ammo_rack) {
+                                if (m.ai.compatible_guns.includes(turret.ai.primary_weapon.world_builder_identity)) {
+                                    if (m.ai.projectiles.length > 0) {
+                                        if (m.ai.use_antitank) {
+                                            if (random.randint(0, 1) === 0) {
                                                 engage_primary = true;
                                                 break;
                                             }
-                                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time", this.owner.world.world_seconds);
-                                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.RELOADING_PRIMARY);
+                                            crew.reload_start_time = this.owner.world.world_seconds;
+                                            crew.current_action = VehicleCrewAction.RELOADING_PRIMARY;
                                             return;
                                         }
                                     }
@@ -728,36 +686,41 @@ export class AIHumanVehicleGunner {
                             }
                         }
                     }
-                } else if (py_bool(py_eq(engage_primary_reason, "need to get closer to penetrate"))) {
-                    if (py_bool(turret.ai.primary_turret)) {
-                        if (py_bool(this.crew_has_driver(vehicle))) {
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(0.5, 1));
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE);
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action_details", `Waiting for driver to close distance with ${py_str(target.name)}`);
+                } else if (engage_primary_reason === "need to get closer to penetrate") {
+                    if (turret.ai.primary_turret) {
+                        if (this.crew_has_driver(vehicle)) {
+                            crew.think_interval = random.uniform(0.5, 1);
+                            crew.current_action = VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE;
+                            crew.current_action_details = `Waiting for driver to close distance with ${target.name}`;
                             return;
                         }
                     }
-                } else if (py_bool(py_eq(engage_primary_reason, "need better angle"))) {
-                    if (py_bool(vehicle.ai.is_towed_gun)) {
-                        cooldown = py_mapping_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "rotate_cooldown_until", 0);
-                        if (py_bool((((_t: any) => py_bool(_t) ? ((this.owner.world.world_seconds >= cooldown)) : _t)((((_t: any) => py_bool(_t) ? (this.crew_has_driver(vehicle)) : _t)((((_t: any) => py_bool(_t) ? (turret.ai.primary_turret) : _t)((rotation_check === false))))))))) {
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(1.5, 2));
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_FOR_ROTATE);
+                } else if (engage_primary_reason === "need better angle") {
+                    if (vehicle.ai.is_towed_gun) {
+                        const cooldown = mapping_get(crew, "rotate_cooldown_until", 0);
+                        if (
+                            rotation_check === false
+                            && turret.ai.primary_turret
+                            && this.crew_has_driver(vehicle)
+                            && this.owner.world.world_seconds >= cooldown
+                        ) {
+                            crew.think_interval = random.uniform(1.5, 2);
+                            crew.current_action = VehicleCrewAction.WAITING_FOR_ROTATE;
                             return;
                         }
-                        if (py_bool(turret.ai.primary_weapon)) {
+                        if (turret.ai.primary_weapon) {
                             this.calculate_turret_aim(turret, target, turret.ai.primary_weapon);
                         }
-                        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(0.5, 1));
-                        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
-                        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action_details", `Holding fire on ${py_str(target.name)}; the gun stays put`);
+                        crew.think_interval = random.uniform(0.5, 1);
+                        crew.current_action = VehicleCrewAction.SCANNING;
+                        crew.current_action_details = `Holding fire on ${target.name}; the gun stays put`;
                         return;
                     }
-                    if (py_bool(turret.ai.primary_turret)) {
-                        if (py_bool(this.crew_has_driver(vehicle))) {
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(0.5, 1));
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_FOR_BETTER_ANGLE);
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action_details", `Waiting for driver to get a better angle on ${py_str(target.name)}`);
+                    if (turret.ai.primary_turret) {
+                        if (this.crew_has_driver(vehicle)) {
+                            crew.think_interval = random.uniform(0.5, 1);
+                            crew.current_action = VehicleCrewAction.WAITING_FOR_BETTER_ANGLE;
+                            crew.current_action_details = `Waiting for driver to get a better angle on ${target.name}`;
                             return;
                         }
                     }
@@ -765,8 +728,8 @@ export class AIHumanVehicleGunner {
             }
 
             // if we can't pen occasionally send a round out anyways.
-            if (py_bool((((_t: any) => py_bool(_t) ? (py_eq(engage_primary_reason, "")) : _t)((engage_primary === false))))) {
-                if (py_bool(py_eq(random.randint(0, 4), 0))) {
+            if (engage_primary === false && engage_primary_reason === "") {
+                if (random.randint(0, 4) === 0) {
                     engage_primary = true;
                 }
             }
@@ -774,20 +737,20 @@ export class AIHumanVehicleGunner {
             // Force reload if we have a pure AT round loaded on a soft/0-armor vehicle
             // (the missing half of the HE->AT logic above). HE is far more effective
             // on unarmored targets; this also helps when capacity>1 mags are in use.
-            if (py_bool(target.is_vehicle)) {
-                v_armor = py_get(py_mapping_get(target.ai.vehicle_armor, "front", [0]), 0);
-                v_pax = py_get(py_mapping_get(target.ai.passenger_compartment_armor, "front", [0]), 0);
-                if (py_bool((((_t: any) => py_bool(_t) ? ((v_pax <= 2)) : _t)((v_armor <= 4))))) {
-                    if (py_bool(turret.ai.primary_weapon.ai.magazine)) {
-                        mag = turret.ai.primary_weapon.ai.magazine;
-                        if (py_bool(mag.ai.use_antitank)) {
-                            has_he = false;
-                            for (container of py_iter([vehicle.ai.ammo_rack, vehicle.ai.inventory])) {
-                                for (m of py_iter(container)) {
-                                    if (py_bool(m.is_gun_magazine)) {
-                                        if (py_bool(py_in(m.ai.compatible_guns, turret.ai.primary_weapon.world_builder_identity))) {
-                                            if (py_bool((py_len(m.ai.projectiles) > 0))) {
-                                                if (py_bool((((_t: any) => py_bool(_t) ? ((m.ai.use_antitank === false)) : _t)(m.ai.use_antipersonnel)))) {
+            if (target.is_vehicle) {
+                const v_armor = armor_thickness(target.ai.vehicle_armor, "front");
+                const v_pax = armor_thickness(target.ai.passenger_compartment_armor, "front");
+                if (v_armor <= 4 && v_pax <= 2) {
+                    if (turret.ai.primary_weapon.ai.magazine) {
+                        const mag = turret.ai.primary_weapon.ai.magazine;
+                        if (mag.ai.use_antitank) {
+                            let has_he = false;
+                            for (const container of [vehicle.ai.ammo_rack, vehicle.ai.inventory]) {
+                                for (const m of container) {
+                                    if (m.is_gun_magazine) {
+                                        if (m.ai.compatible_guns.includes(turret.ai.primary_weapon.world_builder_identity)) {
+                                            if (m.ai.projectiles.length > 0) {
+                                                if (m.ai.use_antipersonnel && m.ai.use_antitank === false) {
                                                     has_he = true;
                                                     break;
                                                 }
@@ -795,13 +758,13 @@ export class AIHumanVehicleGunner {
                                         }
                                     }
                                 }
-                                if (py_bool(has_he)) {
+                                if (has_he) {
                                     break;
                                 }
                             }
-                            if (py_bool(has_he)) {
-                                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time", this.owner.world.world_seconds);
-                                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.RELOADING_PRIMARY);
+                            if (has_he) {
+                                crew.reload_start_time = this.owner.world.world_seconds;
+                                crew.current_action = VehicleCrewAction.RELOADING_PRIMARY;
                                 return;
                             }
                         }
@@ -811,21 +774,20 @@ export class AIHumanVehicleGunner {
         }
 
         // out_of_ammo_coax will be true if there is no coax, or the coax is damaged
-        if (py_bool((out_of_ammo_coax === false))) {
-            const _unpack = this.owner.ai.calculate_engagement(turret.ai.coaxial_weapon, target);
-            engage_coaxial = _unpack[0];
-            engage_coaxial_reason = _unpack[1];
+        if (out_of_ammo_coax === false) {
+            const engagement = this.owner.ai.calculate_engagement(turret.ai.coaxial_weapon, target);
+            engage_coaxial = engagement[0];
         }
 
-        if (py_bool(rotation_check)) {
-            if (py_bool(engage_primary)) {
-                if (py_bool(engage_coaxial)) {
-                    if (py_bool(target.is_human)) {
+        if (rotation_check) {
+            if (engage_primary) {
+                if (engage_coaxial) {
+                    if (target.is_human) {
                         engage_primary = false;
                     }
-                } else if (py_bool(target.is_human)) {
-                    if (py_bool(turret.ai.primary_weapon.ai.magazine)) {
-                        if (py_bool(py_eq(turret.ai.primary_weapon.ai.magazine.ai.use_antipersonnel, false))) {
+                } else if (target.is_human) {
+                    if (turret.ai.primary_weapon.ai.magazine) {
+                        if (turret.ai.primary_weapon.ai.magazine.ai.use_antipersonnel === false) {
                             engage_primary = false;
                         }
                     }
@@ -833,43 +795,44 @@ export class AIHumanVehicleGunner {
             }
 
             // save the engagement commands for the gunner actions
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_primary_weapon", engage_primary);
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_coaxial_weapon", engage_coaxial);
+            crew.engage_primary_weapon = engage_primary;
+            crew.engage_coaxial_weapon = engage_coaxial;
             turret.ai.primary_weapon.ai.indirect_fire_mode = false;
 
-            if (py_bool(engage_primary)) {
+            if (engage_primary) {
                 this.calculate_turret_aim(turret, target, turret.ai.primary_weapon);
-                target_name = target.name;
-                if (py_bool(target.is_human)) {
+                let target_name = target.name;
+                if (target.is_human) {
                     target_name = "soldiers";
                 }
-                this.owner.ai.add_journal_entry(`Firing ${py_str(turret.ai.primary_weapon.name)} at ${py_str(target_name)}`);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.ENGAGING);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action_details", `Engaging ${py_str(target_name)}`);
+                this.owner.ai.add_journal_entry(`Firing ${turret.ai.primary_weapon.name} at ${target_name}`);
+                crew.current_action = VehicleCrewAction.ENGAGING;
+                crew.current_action_details = `Engaging ${target_name}`;
                 return;
             }
-            if (py_bool(engage_coaxial)) {
+            if (engage_coaxial) {
                 this.calculate_turret_aim(turret, target, turret.ai.coaxial_weapon);
-                target_name = target.name;
-                if (py_bool(target.is_human)) {
+                let target_name = target.name;
+                if (target.is_human) {
                     target_name = "soldiers";
                 }
-                this.owner.ai.add_journal_entry(`Firing coax at ${py_str(target_name)}`);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.ENGAGING);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action_details", `Engaging ${py_str(target_name)}`);
+                this.owner.ai.add_journal_entry(`Firing coax at ${target_name}`);
+                crew.current_action = VehicleCrewAction.ENGAGING;
+                crew.current_action_details = `Engaging ${target_name}`;
                 return;
             }
         }
 
         // - results: rotation issue
-        if (py_bool((rotation_check === false))) {
-            if (py_bool(turret.ai.primary_turret)) {
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : (engage_coaxial))(engage_primary)))) {
-                    cooldown = py_mapping_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "rotate_cooldown_until", 0);
-                    if (py_bool((((_t: any) => py_bool(_t) ? ((this.owner.world.world_seconds >= cooldown)) : _t)(this.crew_has_driver(vehicle))))) {
-                        if (py_bool((((_t: any) => py_bool(_t) ? _t : (py_eq(random.randint(0, 1), 1)))(target.is_vehicle)))) {
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(1.5, 2));
-                            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_FOR_ROTATE);
+        if (rotation_check === false) {
+            if (turret.ai.primary_turret) {
+                if (engage_primary || engage_coaxial) {
+                    const cooldown = mapping_get(crew, "rotate_cooldown_until", 0);
+                    if (this.crew_has_driver(vehicle) && this.owner.world.world_seconds >= cooldown) {
+                        // infantry only asks the driver to rotate half the time. vehicles always do.
+                        if (target.is_vehicle || random.randint(0, 1) === 1) {
+                            crew.think_interval = random.uniform(1.5, 2);
+                            crew.current_action = VehicleCrewAction.WAITING_FOR_ROTATE;
                             return;
                         }
                     }
@@ -878,73 +841,75 @@ export class AIHumanVehicleGunner {
         }
 
         // default
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target", null);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+        crew.target = null;
+        crew.current_action = VehicleCrewAction.SCANNING;
     }
 
     think_fire_mission() {
         // indirect fire mission
-        let turret: any;
-        let fire_mission: any;
-        let distance: any;
-        let rotation_angle: any;
-        let rotation_check: any;
-        let mag: any;
 
         // ---------------------------------------------------------------------------
-        turret = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").turret;
-        fire_mission = py_get(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "fire_missions"), 0);
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const turret = crew.vehicle_role.turret;
+        const fire_mission = crew.fire_missions[0];
 
         // getting this far means we have ammo for the primary weapon and a fire mission
 
         // check if the fire mission is complete
-        if (py_bool((fire_mission.rounds_fired >= fire_mission.rounds_requested))) {
-            py_list_pop(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "fire_missions"), 0);
+        if (fire_mission.rounds_fired >= fire_mission.rounds_requested) {
+            crew.fire_missions.shift();
             return;
         }
 
         // range ?
-        distance = math_2d.get_distance(this.owner.world_coords, fire_mission.world_coords);
-        if (py_bool((distance > turret.ai.primary_weapon.ai.indirect_range))) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(1.5, 2));
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION);
+        const distance = math_2d.get_distance(this.owner.world_coords, fire_mission.world_coords);
+        if (distance > turret.ai.primary_weapon.ai.indirect_range) {
+            crew.think_interval = random.uniform(1.5, 2);
+            crew.current_action = VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION;
             return;
         }
 
         // turret rotation ?
         // check rotation
-        rotation_angle = math_2d.get_rotation(turret.world_coords, fire_mission.world_coords);
-        rotation_check = this.check_vehicle_turret_rotation_real_angle(rotation_angle, turret);
+        const rotation_angle = math_2d.get_rotation(turret.world_coords, fire_mission.world_coords);
+        const rotation_check = this.check_vehicle_turret_rotation_real_angle(rotation_angle, turret);
 
-        if (py_bool(py_eq(rotation_check, false))) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "think_interval", random.uniform(1.5, 2));
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION);
+        if (rotation_check === false) {
+            crew.think_interval = random.uniform(1.5, 2);
+            crew.current_action = VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION;
             return;
         }
 
         // ensure we have HE loaded for indirect fire
-        if (py_bool(turret.ai.primary_weapon.ai.magazine)) {
-            mag = turret.ai.primary_weapon.ai.magazine;
-            if (py_bool((((_t: any) => py_bool(_t) ? (!(py_bool(mag.ai.use_antipersonnel))) : _t)(mag.ai.use_antitank)))) {
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time", this.owner.world.world_seconds);
-                py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.RELOADING_PRIMARY);
+        if (turret.ai.primary_weapon.ai.magazine) {
+            const mag = turret.ai.primary_weapon.ai.magazine;
+            if (mag.ai.use_antitank && !mag.ai.use_antipersonnel) {
+                crew.reload_start_time = this.owner.world.world_seconds;
+                crew.current_action = VehicleCrewAction.RELOADING_PRIMARY;
                 return;
             }
         }
 
         this.calculate_turret_aim_indirect(turret, fire_mission.world_coords, turret.ai.primary_weapon);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "engage_indirect_fire", true);
+        crew.engage_indirect_fire = true;
         turret.ai.primary_weapon.ai.indirect_fire_mode = true;
         // gotta think of a better word, but 'Engaging' triggers the driver to wait
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.ENGAGING);
+        crew.current_action = VehicleCrewAction.ENGAGING;
     }
 
     think_idle() {
         // think about what to do when we have no other tasks
 
         // ---------------------------------------------------------------------------
-        if (py_bool(py_in([VehicleCrewAction.WAITING_FOR_ROTATE, VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION, VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION, VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE, VehicleCrewAction.WAITING_FOR_BETTER_ANGLE], py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action")))) {
-            py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.SCANNING);
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        if ([
+            VehicleCrewAction.WAITING_FOR_ROTATE,
+            VehicleCrewAction.WAITING_FOR_ROTATE_FIRE_MISSION,
+            VehicleCrewAction.WAITING_FOR_POSITION_FIRE_MISSION,
+            VehicleCrewAction.WAITING_FOR_CLOSE_DISTANCE,
+            VehicleCrewAction.WAITING_FOR_BETTER_ANGLE,
+        ].includes(crew.current_action)) {
+            crew.current_action = VehicleCrewAction.SCANNING;
         }
     }
 
@@ -952,49 +917,39 @@ export class AIHumanVehicleGunner {
         // projectile name loaded in a magazine, or None
 
         // ---------------------------------------------------------------------------
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : (py_eq(py_len(magazine.ai.projectiles), 0)))((magazine === null))))) {
+        if (magazine === null || magazine.ai.projectiles.length === 0) {
             return null;
         }
-        return py_get(magazine.ai.projectiles, 0).ai.projectile_type;
+        return magazine.ai.projectiles[0].ai.projectile_type;
     }
 
     is_subcaliber(projectile_type: any) {
         // tungsten core. full-caliber AP is preferred when it can penetrate
-        let data: any;
 
         // ---------------------------------------------------------------------------
-        if (py_bool((projectile_type === null))) {
+        if (projectile_type === null) {
             return false;
         }
-        data = py_mapping_get(penetration_calculator.projectile_data, projectile_type);
-        if (py_bool((data === null))) {
+        const data = mapping_get(penetration_calculator.projectile_data, projectile_type, null);
+        if (data === null) {
             return false;
         }
-        return py_eq(py_get(data, "projectile_material"), "tungsten");
+        return data["projectile_material"] === "tungsten";
     }
 
     magazine_can_pen_vehicle(magazine: any, target: any) {
         // True if this round can penetrate the faced hull or casemate
-        let projectile: any;
-        let distance: any;
-        let rotation_angle: any;
-        let hit_side: any;
-        let relative_angle: any;
-        let armor_dict: any;
-        let penetrated: any;
-        let _: any;
 
         // ---------------------------------------------------------------------------
-        projectile = py_get(magazine.ai.projectiles, 0);
-        distance = math_2d.get_distance(this.owner.world_coords, target.world_coords);
-        rotation_angle = math_2d.get_rotation(this.owner.world_coords, target.world_coords);
-        const _unpack = math_2d.calculate_hit_side(target.rotation_angle, rotation_angle);
-        hit_side = _unpack[0];
-        relative_angle = _unpack[1];
-        for (armor_dict of py_iter([target.ai.passenger_compartment_armor, target.ai.vehicle_armor])) {
-            const _unpack = penetration_calculator.calculate_penetration(projectile, distance, "steel", py_get(armor_dict, hit_side), hit_side, relative_angle);
-            penetrated = _unpack[0];
-            if (py_bool(penetrated)) {
+        const projectile = magazine.ai.projectiles[0];
+        const distance = math_2d.get_distance(this.owner.world_coords, target.world_coords);
+        const rotation_angle = math_2d.get_rotation(this.owner.world_coords, target.world_coords);
+        const hit = math_2d.calculate_hit_side(target.rotation_angle, rotation_angle);
+        const hit_side = hit[0];
+        const relative_angle = hit[1];
+        for (const armor_dict of [target.ai.passenger_compartment_armor, target.ai.vehicle_armor]) {
+            const penetrated = penetration_calculator.calculate_penetration(projectile, distance, "steel", armor_dict[hit_side], hit_side, relative_angle);
+            if (penetrated[0]) {
                 return true;
             }
         }
@@ -1003,228 +958,197 @@ export class AIHumanVehicleGunner {
 
     choose_at_magazine(magazines: any, target: any, heat_magazines: any = null) {
         // full-caliber AP, then HEAT, then subcaliber, whichever can penetrate
-        let standard: any;
-        let subcaliber: any;
-        let magazine: any;
-        let projectile_type: any;
 
         // ---------------------------------------------------------------------------
-        if (py_bool((heat_magazines === null))) {
+        if (heat_magazines === null) {
             heat_magazines = [];
         }
-        standard = [];
-        subcaliber = [];
-        for (magazine of py_iter(magazines)) {
-            projectile_type = this.magazine_projectile_type(magazine);
-            if (py_bool(this.is_subcaliber(projectile_type))) {
+        const standard = [];
+        const subcaliber = [];
+        for (const magazine of magazines) {
+            const projectile_type = this.magazine_projectile_type(magazine);
+            if (this.is_subcaliber(projectile_type)) {
                 subcaliber.push(magazine);
             } else {
                 standard.push(magazine);
             }
         }
 
-        if (py_bool((((_t: any) => py_bool(_t) ? (target.is_vehicle) : _t)((target !== null))))) {
-            for (magazine of py_iter(standard)) {
-                if (py_bool(this.magazine_can_pen_vehicle(magazine, target))) {
+        if (target !== null && target.is_vehicle) {
+            for (const magazine of standard) {
+                if (this.magazine_can_pen_vehicle(magazine, target)) {
                     return magazine;
                 }
             }
-            for (magazine of py_iter(heat_magazines)) {
-                if (py_bool(this.magazine_can_pen_vehicle(magazine, target))) {
+            for (const magazine of heat_magazines) {
+                if (this.magazine_can_pen_vehicle(magazine, target)) {
                     return magazine;
                 }
             }
-            for (magazine of py_iter(subcaliber)) {
-                if (py_bool(this.magazine_can_pen_vehicle(magazine, target))) {
+            for (const magazine of subcaliber) {
+                if (this.magazine_can_pen_vehicle(magazine, target)) {
                     return magazine;
                 }
             }
         }
 
         // nothing penetrates: keep a full-caliber round rather than spending HEAT or tungsten
-        if (py_bool((py_len(standard) > 0))) {
-            return py_get(standard, 0);
+        if (standard.length > 0) {
+            return standard[0];
         }
-        if (py_bool((py_len(subcaliber) > 0))) {
-            return py_get(subcaliber, 0);
+        if (subcaliber.length > 0) {
+            return subcaliber[0];
         }
-        if (py_bool((py_len(heat_magazines) > 0))) {
-            return py_get(heat_magazines, 0);
+        if (heat_magazines.length > 0) {
+            return heat_magazines[0];
         }
         return null;
     }
 
     swap_at_round(weapon: any, vehicle: any, target: any) {
         // start a reload when the loaded AT round is the wrong type. returns bool
-        let loaded: any;
-        let v_armor: any;
-        let v_pax: any;
-        let at_magazines: any;
-        let heat_magazines: any;
-        let container: any;
-        let magazine: any;
-        let chosen: any;
-        let loaded_type: any;
-        let chosen_type: any;
-        let loaded_pens: any;
-        let chosen_pens: any;
 
         // ---------------------------------------------------------------------------
-        if (py_bool((((_t: any) => py_bool(_t) ? _t : ((weapon.ai.magazine === null)))((weapon === null))))) {
+        if (weapon === null || weapon.ai.magazine === null) {
             return false;
         }
-        loaded = weapon.ai.magazine;
+        const loaded = weapon.ai.magazine;
         // plain HE stays on its own reload path. HEAT is use_antitank and use_antipersonnel.
-        if (py_bool((loaded.ai.use_antitank === false))) {
+        if (loaded.ai.use_antitank === false) {
             return false;
         }
         // soft vehicles are reloaded to HE by the caller
-        v_armor = py_get(py_mapping_get(target.ai.vehicle_armor, "front", [0]), 0);
-        v_pax = py_get(py_mapping_get(target.ai.passenger_compartment_armor, "front", [0]), 0);
-        if (py_bool((((_t: any) => py_bool(_t) ? ((v_pax <= 2)) : _t)((v_armor <= 4))))) {
+        const v_armor = armor_thickness(target.ai.vehicle_armor, "front");
+        const v_pax = armor_thickness(target.ai.passenger_compartment_armor, "front");
+        if (v_armor <= 4 && v_pax <= 2) {
             return false;
         }
 
-        at_magazines = [];
-        heat_magazines = [];
-        for (container of py_iter([vehicle.ai.ammo_rack, vehicle.ai.inventory])) {
-            for (magazine of py_iter(container)) {
-                if (py_bool((magazine.is_gun_magazine === false))) {
+        const at_magazines = [];
+        const heat_magazines = [];
+        for (const container of [vehicle.ai.ammo_rack, vehicle.ai.inventory]) {
+            for (const magazine of container) {
+                if (magazine.is_gun_magazine === false) {
                     continue;
                 }
-                if (py_bool(!(py_in(magazine.ai.compatible_guns, weapon.world_builder_identity)))) {
+                if (!magazine.ai.compatible_guns.includes(weapon.world_builder_identity)) {
                     continue;
                 }
-                if (py_bool(py_eq(py_len(magazine.ai.projectiles), 0))) {
+                if (magazine.ai.projectiles.length === 0) {
                     continue;
                 }
-                if (py_bool((magazine.ai.use_antitank === false))) {
+                if (magazine.ai.use_antitank === false) {
                     continue;
                 }
-                if (py_bool(magazine.ai.use_antipersonnel)) {
+                if (magazine.ai.use_antipersonnel) {
                     heat_magazines.push(magazine);
                 } else {
                     at_magazines.push(magazine);
                 }
             }
         }
-        chosen = this.choose_at_magazine(at_magazines, target, heat_magazines);
-        if (py_bool((chosen === null))) {
+        const chosen = this.choose_at_magazine(at_magazines, target, heat_magazines);
+        if (chosen === null) {
             return false;
         }
-        loaded_type = this.magazine_projectile_type(loaded);
-        chosen_type = this.magazine_projectile_type(chosen);
-        if (py_bool(py_eq(loaded_type, chosen_type))) {
+        const loaded_type = this.magazine_projectile_type(loaded);
+        const chosen_type = this.magazine_projectile_type(chosen);
+        if (loaded_type === chosen_type) {
             return false;
         }
 
-        loaded_pens = this.magazine_can_pen_vehicle(loaded, target);
-        chosen_pens = this.magazine_can_pen_vehicle(chosen, target);
+        const loaded_pens = this.magazine_can_pen_vehicle(loaded, target);
+        const chosen_pens = this.magazine_can_pen_vehicle(chosen, target);
         // the belt in the gun already penetrates. leave it there.
-        if (py_bool(loaded_pens)) {
+        if (loaded_pens) {
             return false;
         }
         // neither belt penetrates. keep a full-caliber AP round.
         // tungsten and HEAT are still put away for that full-caliber belt.
-        if (py_bool((chosen_pens === false))) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((loaded.ai.use_antipersonnel === false)) : _t)((this.is_subcaliber(loaded_type) === false))))) {
+        if (chosen_pens === false) {
+            if (this.is_subcaliber(loaded_type) === false && loaded.ai.use_antipersonnel === false) {
                 return false;
             }
         }
 
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_start_time", this.owner.world.world_seconds);
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.RELOADING_PRIMARY);
+        this.owner.ai.memory.task_vehicle_crew.reload_start_time = this.owner.world.world_seconds;
+        this.owner.ai.memory.task_vehicle_crew.current_action = VehicleCrewAction.RELOADING_PRIMARY;
         return true;
     }
 
     think_reload(weapon: any) {
         // think about how we want to reload
-        let vehicle: any;
-        let turret: any;
-        let target: any;
-        let for_at: any;
-        let for_ap: any;
-        let for_both: any;
-        let m: any;
-        let new_magazine: any;
-        let prefer_at: any;
-        let prefer_ap: any;
-        let v: any;
-        let v_armor: any;
-        let v_pax: any;
-        let stashed_judge: any;
-        let judge: any;
-        let reload_success: any;
 
         // ---------------------------------------------------------------------------
-        vehicle = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").vehicle;
-        turret = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "vehicle_role").turret;
-        target = py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "target");
-        py_set(py_get(this.owner.ai.memory, "task_vehicle_crew"), "current_action", VehicleCrewAction.NONE);
+        const crew = this.owner.ai.memory.task_vehicle_crew;
+        const vehicle = crew.vehicle_role.vehicle;
+        const turret = crew.vehicle_role.turret;
+        const target = crew.target;
+        crew.current_action = VehicleCrewAction.NONE;
 
-        for_at = [];
-        for_ap = [];
-        for_both = [];
+        const for_at = [];
+        const for_ap = [];
+        const for_both = [];
 
         // ammo rack
-        for (m of py_iter(vehicle.ai.ammo_rack)) {
-            if (py_bool(m.is_gun_magazine)) {
-                if (py_bool(py_in(m.ai.compatible_guns, weapon.world_builder_identity))) {
-                    if (py_bool((py_len(m.ai.projectiles) > 0))) {
-                        if (py_bool((((_t: any) => py_bool(_t) ? (m.ai.use_antipersonnel) : _t)(m.ai.use_antitank)))) {
+        for (const m of vehicle.ai.ammo_rack) {
+            if (m.is_gun_magazine) {
+                if (m.ai.compatible_guns.includes(weapon.world_builder_identity)) {
+                    if (m.ai.projectiles.length > 0) {
+                        if (m.ai.use_antitank && m.ai.use_antipersonnel) {
                             for_both.push(m);
-                        } else if (py_bool(m.ai.use_antitank)) {
+                        } else if (m.ai.use_antitank) {
                             for_at.push(m);
-                        } else if (py_bool(m.ai.use_antipersonnel)) {
+                        } else if (m.ai.use_antipersonnel) {
                             for_ap.push(m);
                         } else {
-                            log.add_data("error", `ai_human.think_reload magazine ${py_str(m.name)} unknown use`, true);
+                            log.add_data("error", `ai_human.think_reload magazine ${m.name} unknown use`, true);
                         }
                     }
                 }
             }
         }
 
-        for (m of py_iter(vehicle.ai.inventory)) {
-            if (py_bool(m.is_gun_magazine)) {
-                if (py_bool(py_in(m.ai.compatible_guns, weapon.world_builder_identity))) {
-                    if (py_bool((py_len(m.ai.projectiles) > 0))) {
-                        if (py_bool((((_t: any) => py_bool(_t) ? (m.ai.use_antipersonnel) : _t)(m.ai.use_antitank)))) {
+        for (const m of vehicle.ai.inventory) {
+            if (m.is_gun_magazine) {
+                if (m.ai.compatible_guns.includes(weapon.world_builder_identity)) {
+                    if (m.ai.projectiles.length > 0) {
+                        if (m.ai.use_antitank && m.ai.use_antipersonnel) {
                             for_both.push(m);
-                        } else if (py_bool(m.ai.use_antitank)) {
+                        } else if (m.ai.use_antitank) {
                             for_at.push(m);
-                        } else if (py_bool(m.ai.use_antipersonnel)) {
+                        } else if (m.ai.use_antipersonnel) {
                             for_ap.push(m);
                         } else {
-                            log.add_data("error", `ai_human.think_reload magazine ${py_str(m.name)} unknown use`, true);
+                            log.add_data("error", `ai_human.think_reload magazine ${m.name} unknown use`, true);
                         }
                     }
                 }
             }
         }
 
-        new_magazine = null;
-        prefer_at = false;
-        prefer_ap = false;
+        let new_magazine = null;
+        let prefer_at = false;
+        let prefer_ap = false;
 
-        if (py_bool((target === null))) {
-            if (py_bool(py_get(py_get(this.owner.ai.memory, "task_vehicle_crew"), "fire_missions"))) {
+        if (target === null) {
+            if (crew.fire_missions != null && crew.fire_missions.length > 0) {
                 prefer_ap = true;
-            } else if (py_bool(this.owner.ai.vehicle_targets)) {
-                v = py_get(this.owner.ai.vehicle_targets, 0);
-                v_armor = py_get(py_mapping_get(v.ai.vehicle_armor, "front", [0]), 0);
-                v_pax = py_get(py_mapping_get(v.ai.passenger_compartment_armor, "front", [0]), 0);
-                if (py_bool((((_t: any) => py_bool(_t) ? _t : ((v_pax > 2)))((v_armor > 4))))) {
+            } else if (this.owner.ai.vehicle_targets.length > 0) {
+                const v = this.owner.ai.vehicle_targets[0];
+                const v_armor = armor_thickness(v.ai.vehicle_armor, "front");
+                const v_pax = armor_thickness(v.ai.passenger_compartment_armor, "front");
+                if (v_armor > 4 || v_pax > 2) {
                     prefer_at = true;
                 } else {
                     prefer_ap = true;
                 }
-            } else if (py_bool(this.owner.ai.human_targets)) {
+            } else if (this.owner.ai.human_targets.length > 0) {
                 prefer_ap = true;
             }
 
-        } else if (py_bool(target.is_vehicle)) {
-            if (py_bool((py_get(py_get(target.ai.vehicle_armor, "front"), 0) > 4))) {
+        } else if (target.is_vehicle) {
+            if (target.ai.vehicle_armor.front[0] > 4) {
                 prefer_at = true;
             } else {
                 prefer_ap = true;
@@ -1233,34 +1157,34 @@ export class AIHumanVehicleGunner {
             prefer_ap = true;
         }
 
-        stashed_judge = null;
-        if (py_bool(py_eq(weapon, turret.ai.primary_weapon))) {
-            stashed_judge = py_mapping_pop(py_get(this.owner.ai.memory, "task_vehicle_crew"), "reload_judge", null, true);
+        let stashed_judge = null;
+        if (weapon === turret.ai.primary_weapon) {
+            stashed_judge = mapping_pop(crew, "reload_judge", null);
         }
-        if (py_bool(prefer_at)) {
-            judge = null;
-            if (py_bool((((_t: any) => py_bool(_t) ? (target.is_vehicle) : _t)((target !== null))))) {
+        if (prefer_at) {
+            let judge = null;
+            if (target !== null && target.is_vehicle) {
                 judge = target;
-            } else if (py_bool((stashed_judge !== null))) {
+            } else if (stashed_judge !== null) {
                 judge = stashed_judge;
-            } else if (py_bool(this.owner.ai.vehicle_targets)) {
-                judge = py_get(this.owner.ai.vehicle_targets, 0);
+            } else if (this.owner.ai.vehicle_targets.length > 0) {
+                judge = this.owner.ai.vehicle_targets[0];
             }
-            if (py_bool((((_t: any) => py_bool(_t) ? _t : ((py_len(for_both) > 0)))((py_len(for_at) > 0))))) {
+            if (for_at.length > 0 || for_both.length > 0) {
                 new_magazine = this.choose_at_magazine(for_at, judge, for_both);
             }
 
-        } else if (py_bool(prefer_ap)) {
-            if (py_bool((py_len(for_ap) > 0))) {
-                new_magazine = py_get(for_ap, 0);
-            } else if (py_bool((py_len(for_both) > 0))) {
-                new_magazine = py_get(for_both, 0);
+        } else if (prefer_ap) {
+            if (for_ap.length > 0) {
+                new_magazine = for_ap[0];
+            } else if (for_both.length > 0) {
+                new_magazine = for_both[0];
             }
         }
 
         // if we don't specify a magazine the reload process picks one
-        reload_success = this.owner.ai.reload_weapon(weapon, vehicle, new_magazine);
-        if (py_bool((reload_success === false))) {
+        const reload_success = this.owner.ai.reload_weapon(weapon, vehicle, new_magazine);
+        if (reload_success === false) {
             log.add_data("Error", "ai_human_vehicle_gunner reload failed", true);
         }
     }
