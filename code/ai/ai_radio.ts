@@ -125,8 +125,7 @@ export class AIRadio {
                 this.battery.ai.discharge(this.ah_discharge_rate * time_passed_hours, true);
 
                 if (this.battery.ai.state_of_charge < 1) {
-                    // Python references the method and does not call it.
-                    this.turn_power_off;
+                    this.turn_power_off();
                 }
             }
             this.battery.update();

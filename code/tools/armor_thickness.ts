@@ -53,22 +53,15 @@ export function main(argv: string[]): void {
     // Get the parameters
     let armor_thickness: number;
     let armor_slope: number;
-    let parsed = false;
     try {
         armor_thickness = py_float(argv[1]);
         armor_slope = py_float(argv[2]);
-        parsed = true;
     } catch (err) {
         if (err instanceof PyError && err.kind === "ValueError") {
             console.log("Parameters must be numbers");
-        } else {
-            throw err;
+            return;
         }
-    }
-
-    // A failed float() does not return. Python then raises NameError.
-    if (!parsed) {
-        throw new ReferenceError("name 'armor_thickness' is not defined");
+        throw err;
     }
 
     const effective_thickness = armor_thickness / (math.cos(math.radians(armor_slope)));

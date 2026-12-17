@@ -141,8 +141,10 @@ export class AIDani {
 
     // ---------------------------------------------------------------------------
     update_task_pounce(): void {
-        // Python reads world.grid_square here. World stores squares on grid_manager.
-        if (this.pounce_target === null || this.owner.world.grid_square.wo_objects.indexOf(this.pounce_target) === -1) {
+        // The cat's square, same as the think loop. World keeps squares on grid_manager.
+        const square = this.owner.grid_square;
+        const objects = square == null ? null : square.wo_objects;
+        if (this.pounce_target === null || objects == null || objects.indexOf(this.pounce_target) === -1) {
             this.switch_task_think();
             return;
         }
