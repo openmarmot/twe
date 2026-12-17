@@ -185,7 +185,7 @@ export class AIVehicle {
         this.spare_track_segments = [];
         // ----- controls ------
         // engine power. 0 is idle 1 is max
-        // note - this needs to be propagated to the engines throttle_control variable
+        // propagated each update onto engine.ai.throttle_control
         this.throttle = 0;
         // if true throttle returns to zero slowly
         // should generally be true for cars and false for planes
@@ -851,6 +851,10 @@ export class AIVehicle {
         // handle starting the engines
         let b: any;
 
+        // nothing to start. engines[0] below is only valid when the list is non-empty.
+        if (py_bool(py_eq(py_len(this.engines), 0))) {
+            return;
+        }
         // check batteries
         // for now we are just checking if any of the batteries have any juice
         // note - once the engines use magnetos or compression and dont need
@@ -878,6 +882,8 @@ export class AIVehicle {
                 b.ai.engine_on = false;
             }
         }
+        // every engine is off, so the alternator must stop charging
+        this.engines_on = false;
     }
     // ---------------------------------------------------------------------------
     handle_steer_left() {
@@ -910,9 +916,8 @@ export class AIVehicle {
         if (py_bool((this.throttle > 1))) {
             this.throttle = 1;
         }
-        if (py_bool(this.throttle_zero)) {
-            py_print("Warning - throttle_zero interferes with throttle up");
-        }
+        // throttle_zero stays as set. true is the ground-vehicle default and
+        // means neutral_controls eases the pedal back to idle. that is not a fault.
     }
     // ---------------------------------------------------------------------------
     handle_throttle_down() {
@@ -921,9 +926,6 @@ export class AIVehicle {
         this.throttle -= (1 * this.owner.world.time_passed_seconds);
         if (py_bool((this.throttle < 0))) {
             this.throttle = 0;
-        }
-        if (py_bool(this.throttle_zero)) {
-            py_print("Warning - throttle_zero interferes with throttle down");
         }
     }
     // ---------------------------------------------------------------------------
@@ -1377,9 +1379,12 @@ export class AIVehicle {
         if (py_bool(this.tracks_enabled)) {
             this.update_tracks();
         }
-        // update engines
+        // update engines. recompute engines_on from the engines that are
+        // actually running so a stopped engine does not leave the alternator charging.
+        this.engines_on = false;
         for (b of py_iter(this.engines)) {
-            b.throttle_control = this.throttle;
+            // fuel burn and tractive force read engine.ai.throttle_control
+            b.ai.throttle_control = this.throttle;
             b.update();
             // simple check for now
             if (py_bool(b.ai.engine_on)) {
