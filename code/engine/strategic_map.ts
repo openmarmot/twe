@@ -28,6 +28,9 @@ import * as map_generator from "./map_generator.js";
 
 const ASCII_LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS = "0123456789";
+// Column 0 is A. map_size 12 is A-L, which is what the original east-column
+// check hardcoded. Larger maps use the next letters, up to Z.
+const MAP_COLUMN_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 function join_str(items: any[], as_float: boolean = false): string {
     const parts = [];
@@ -40,6 +43,15 @@ function join_str(items: any[], as_float: boolean = false): string {
         }
     }
     return parts.join(",");
+}
+
+function split_csv(text: any): string[] {
+    // join(",") of [] is "". split(",") of that string is [""], so an empty
+    // saved list has to come back as [] rather than a one-element blank.
+    if (text === null || text === undefined || text === "") {
+        return [];
+    }
+    return py_str(text).split(",");
 }
 
 function run_create(cursor: any, conn: any, create_table_sql: string): void {
@@ -312,7 +324,6 @@ export class StrategicMap {
     create_new_save_file(): void {
         // create a new campaign save file
 
-        const map_name = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
         // create the database
         const conn = sqlite_connect(this.save_file_name);
         const cursor = conn.cursor();
@@ -320,7 +331,7 @@ export class StrategicMap {
         // generate the map tables
         for (let a = 0; a < this.map_size; a++) {
             for (let b = 0; b < this.map_size; b++) {
-                const table_name = "map_" + map_name[a] + py_str(b);
+                const table_name = "map_" + MAP_COLUMN_LETTERS[a] + py_str(b);
                 // create table
                 const create_table_sql = "\n                CREATE TABLE IF NOT EXISTS " + table_name + " (\n                    id INTEGER PRIMARY KEY AUTOINCREMENT,\n                    world_builder_identity TEXT,\n                    name TEXT NOT NULL,\n                    world_coords TEXT,\n                    rotation TEXT,\n                    inventory TEXT\n                );\n                ";
 
@@ -377,15 +388,15 @@ export class StrategicMap {
 
         // -- add some unique one offs --
 
-        // big_cheese
+        // big_cheese. Identity matches object_defs and map_generator.
         let coords = [random.randint(-2000, 2000), random.randint(-2000, 2000)];
         let rotation = random.randint(0, 359);
-        random.choice(this.map_squares).map_objects.push(new MapObject("big_cheese", "big_cheese", coords, rotation, []));
+        random.choice(this.map_squares).map_objects.push(new MapObject("civilian_big_cheese", "", coords, rotation, []));
 
         // shovel_man
         coords = [random.randint(-2000, 2000), random.randint(-2000, 2000)];
         rotation = random.randint(0, 359);
-        random.choice(this.map_squares).map_objects.push(new MapObject("shovel_man", "shovel_man", coords, rotation, []));
+        random.choice(this.map_squares).map_objects.push(new MapObject("civilian_shovel_man", "", coords, rotation, []));
     }
 
     //---------------------------------------------------------------------------
@@ -397,13 +408,17 @@ export class StrategicMap {
         const north_row = this.map_squares.slice(0, this.map_size);
         const south_row = this.map_squares.slice(-this.map_size);
 
+        // East is the last column for this map_size (L when map_size is 12,
+        // B when map_size is 2). A hardcoded "L" leaves the list empty for
+        // every other size and random.choice throws.
+        const west_letter = MAP_COLUMN_LETTERS[0];
+        const east_letter = MAP_COLUMN_LETTERS[this.map_size - 1];
         for (let i = 0; i < this.map_squares.length; i++) {
             const b = this.map_squares[i];
-            if (b.name[0] === "A") {
+            if (b.name[0] === west_letter) {
                 west_column.push(b);
             }
-            // this needs to be fixed for bigger maps
-            if (b.name[0] === "L") {
+            if (b.name[0] === east_letter) {
                 east_column.push(b);
             }
         }
@@ -605,7 +620,7 @@ export class StrategicMap {
                 world_coords = [py_float(world_coords.split(",")[0]), py_float(world_coords.split(",")[1])];
                 rotation = py_float(rotation);
                 // inventory will be '' in the db when it is empty. we want it to be [] not ['']
-                inventory = inventory !== "" ? inventory.split(",") : [];
+                inventory = split_csv(inventory);
 
                 const map_object = new MapObject(world_builder_identity, name, world_coords, rotation, inventory);
                 // Loaded coords and rotation went through float(), so a whole
@@ -635,14 +650,16 @@ export class StrategicMap {
             const exchange_markup = row[6];
             const factions_accepted = row[7];
             void id;
-            void bank_internal_account;
-            void account_increment;
 
             const bank = new AIBank();
             bank.name = name;
-            bank.currencies_accepted = currencies_accepted.split(",");
-            bank.commodities_accepted = commodities_accepted.split(",");
-            bank.factions_accepted = factions_accepted.split(",");
+            bank.currencies_accepted = split_csv(currencies_accepted);
+            bank.commodities_accepted = split_csv(commodities_accepted);
+            bank.factions_accepted = split_csv(factions_accepted);
+            // These are read back so the next create_account() does not reuse
+            // account 1 and overwrite it. Both are integers in the bank.
+            bank.bank_internal_account = py_int(bank_internal_account);
+            bank.account_increment = py_int(account_increment);
             bank.exchange_markup = py_float(exchange_markup);
             py_mark_float(bank, "exchange_markup");
             bank.accounts = {};
@@ -659,15 +676,17 @@ export class StrategicMap {
             const account_number = row[2];
             const holdings = row[3];
             void id;
-            // convert the string back to a dictionary
+            // convert the string back to a dictionary. "" is an empty account.
+            // split(",") of that would be [""], which is not a holding.
             const holdings_dict: Record<string, number> = {};
-            const parts = holdings.split(",");
-            for (let di = 0; di < parts.length; di++) {
-                const data = parts[di].split(":");
-                // catch empty accounts which are saved as ['']
-                if (data[0] !== "") {
-                    holdings_dict[data[0]] = py_float(data[1]);
-                    py_mark_float(holdings_dict, data[0]);
+            if (holdings !== null && holdings !== undefined && holdings !== "") {
+                const parts = py_str(holdings).split(",");
+                for (let di = 0; di < parts.length; di++) {
+                    const data = parts[di].split(":");
+                    if (data[0] !== "") {
+                        holdings_dict[data[0]] = py_float(data[1]);
+                        py_mark_float(holdings_dict, data[0]);
+                    }
                 }
             }
 
@@ -699,8 +718,10 @@ export class StrategicMap {
     load_world(map_square: any, spawn_faction: any): void {
         // called by strategic_menu. handles handoff from strategic map to world mode and loads a map->world
 
-        // eventually we need to work out who was already on this map and who is attacking
-        const defending_faction = random.choice(["german", "soviet", "none", "contested"]);
+        // eventually we need to work out who was already on this map and who is attacking.
+        // The list is the one world_builder.load_world handles: a single faction
+        // holds the areas, or none/contested leave them unassigned on purpose.
+        const defending_faction = random.choice(world_builder.CAMPAIGN_DEFENDING_FACTIONS);
 
         this.graphics_engine.load_world(spawn_faction, map_square.name, map_square.map_objects, defending_faction);
     }

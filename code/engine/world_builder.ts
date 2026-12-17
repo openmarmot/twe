@@ -904,7 +904,7 @@ export function roll_quick_battle_forces(battle_option: any): any {
         soviet_budget = 0;
     }
 
-    const defending_faction = random.choice(["german", "soviet", "none", "contested"]);
+    const defending_faction = random.choice(CAMPAIGN_DEFENDING_FACTIONS);
     return {
         "battle_option": battle_option,
         "year": year,
@@ -1860,6 +1860,22 @@ export const list_medical_common = ["bandage"];
 export const list_medical_rare = ["german_officer_first_aid_kit"];
 export const list_medical_ultra_rare: any[] = [];
 
+// Defenders a campaign or quick battle may roll. load_world handles each one.
+// german / soviet / american hold every area. none and contested are meeting
+// engagements: neither side starts in control, matching the scenario text.
+// american is accepted by load_world but is not rolled; the campaign front
+// is german / soviet.
+export const CAMPAIGN_DEFENDING_FACTIONS = ["german", "soviet", "none", "contested"];
+
+function saved_rotation(obj: any): number {
+    // World objects store rotation_angle. A missing or null rotation saves as 0.
+    const rotation = obj.rotation_angle !== undefined ? obj.rotation_angle : obj.rotation;
+    if (rotation === null || rotation === undefined) {
+        return 0;
+    }
+    return rotation;
+}
+
 function py_hasattr(obj: any, name: string): boolean {
     try {
         if (obj == null) {
@@ -1964,7 +1980,7 @@ export function convert_world_objects_to_map_objects(world: any, map_square: any
         const b = world.world_areas[i];
         // we don't save the dynamic ones, they are generated each time
         if (b.area_type !== "dynamic") {
-            const temp = new MapObject("world_area_" + b.area_type, b.name, b.world_coords, 0, []);
+            const temp = new MapObject("world_area_" + b.area_type, b.name, b.world_coords, saved_rotation(b), []);
             map_square.map_objects.push(temp);
         }
     }
@@ -1983,7 +1999,7 @@ export function convert_world_objects_to_map_objects(world: any, map_square: any
                 }
             }
             const temp = new MapObject(
-                b.world_builder_identity, b.name, b.world_coords, 0, inventory
+                b.world_builder_identity, b.name, b.world_coords, saved_rotation(b), inventory
             );
             map_square.map_objects.push(temp);
         }
@@ -2258,7 +2274,7 @@ export function load_custom_scenario_map_objects(
     world_area_options.push(["town", "town", "town"]);
     world_area_options.push(["airport", "town"]);
     const map_areas = random.choice(world_area_options);
-    const defending_faction = random.choice(["german", "soviet", "none", "contested"]);
+    const defending_faction = random.choice(CAMPAIGN_DEFENDING_FACTIONS);
 
     result_container[0] = assemble_battle_map_objects(
         map_areas,
@@ -2285,15 +2301,29 @@ export function load_world(world: any, map_objects: any, defending_faction: any)
     py_print(
         "available areas count " + available_areas.length + ", defending faction: " + py_str(defending_faction)
     );
-    if (py_bool(available_areas) && (defending_faction === "german" || defending_faction === "soviet" || defending_faction === "american")) {
-        log.add_data("note", py_str(defending_faction) + " is defending.", true);
-        world.tactical_ai[
-            defending_faction
-        ].initial_controlled_world_areas = available_areas;
-    }
-
-    if (defending_faction === "mixed") {
+    if (defending_faction === "german" || defending_faction === "soviet" || defending_faction === "american") {
+        if (py_bool(available_areas)) {
+            log.add_data("note", py_str(defending_faction) + " is defending.", true);
+            world.tactical_ai[
+                defending_faction
+            ].initial_controlled_world_areas = available_areas;
+        }
+    } else if (defending_faction === "none") {
+        // Meeting engagement. Nobody has a prepared defense, so the areas
+        // stay off every faction's initial_controlled_world_areas list.
+        log.add_data("note", "none: no faction is defending.", true);
+    } else if (defending_faction === "contested") {
+        // Neither side holds the ground. Same assignment as none, called out
+        // on its own so a contested roll is not a missed faction.
+        log.add_data("note", "contested: neither faction starts in control.", true);
+    } else if (defending_faction === "mixed") {
         py_print("mixed defending faction not implemented");
+    } else {
+        log.add_data(
+            "warn",
+            "world_builder.load_world: unhandled defending faction " + py_str(defending_faction),
+            true,
+        );
     }
 
     // generate some minor world areas for battle flow

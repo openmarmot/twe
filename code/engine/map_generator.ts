@@ -276,7 +276,7 @@ export function generate_map_area_airport(world_coords: any, name: any): any[] {
 // ------------------------------------------------------------------------------
 export function generate_map_area_rail_yard(world_coords: any, name: any): any[] {
     // generate rail yard map area
-    log.add_data("warn", "world_builder.generate_world_area_rail_yard: not implemented", true);
+    log.add_data("warn", "map_generator.generate_map_area_rail_yard: not implemented", true);
     const map_objects = [];
 
     // add a world_area map object so the tactical ai can recognize it, and so it shows up on maps
