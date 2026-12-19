@@ -78,6 +78,8 @@ export class AIVehicle {
     max_dynamic_speed: any;
     last_dynamic_speed_update: any;
     dynamic_speed_update_interval: any;
+    last_exhaust_spawn_time: any;
+    exhaust_spawn_interval: any;
     rolling_resistance_coeff: any;
     gravity: any;
     stall_speed: any;
@@ -234,6 +236,9 @@ export class AIVehicle {
         this.max_dynamic_speed = 0;
         this.last_dynamic_speed_update = 0;
         this.dynamic_speed_update_interval = 0.5;
+        // stationary-throttle exhaust is emitted on a timer, not every frame
+        this.last_exhaust_spawn_time = 0;
+        this.exhaust_spawn_interval = 1.0;
         this.rolling_resistance_coeff = 0.03; // Base coeff; updated by terrain
         this.gravity = 9.81;
         // minimum speed needed to take off
@@ -864,14 +869,21 @@ export class AIVehicle {
             return;
         }
         // turn engines on
+        let started_any = false;
         for (b of this.engines) {
             if (b.ai.engine_on === false) {
                 if (b.ai.damaged === false) {
                     b.ai.engine_on = true;
+                    started_any = true;
                 }
             }
         }
-        this.spawn_engine_exhaust();
+        // only a real off -> on transition gets an exhaust puff
+        if (started_any) {
+            // keep the stationary-throttle timer quiet, so startup is one puff
+            this.last_exhaust_spawn_time = this.owner.world.world_seconds;
+            this.spawn_engine_exhaust();
+        }
     }
     // ---------------------------------------------------------------------------
     handle_stop_engines() {
@@ -1413,7 +1425,12 @@ export class AIVehicle {
                         this.tracks_enabled = true;
                     }
                     this.tracks_count = 0;
-                    this.spawn_engine_exhaust();
+                    // idle exhaust spawns on a timer, not every frame - a per-frame
+                    // spawn floods the screen for stationary/stuck heavy vehicles
+                    if (this.owner.world.world_seconds - this.last_exhaust_spawn_time >= this.exhaust_spawn_interval) {
+                        this.last_exhaust_spawn_time = this.owner.world.world_seconds;
+                        this.spawn_engine_exhaust();
+                    }
                 }
             }
         } else {
