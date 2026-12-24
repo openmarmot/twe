@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 24 2026
+- turret hits are now determined by location rather than random chance
+
+-------------------------------
 December 19 2026
 - fixed engine smoke flooding from AI-driven vehicles. the stationary-throttle spawn in ai_vehicle update() ran every frame (~1800 smoke objects per second at 60 fps for heavy or stuck vehicles). it now emits once every second on a timer. handle_start_engines also only spawns a puff when an engine actually starts, so repeated start calls (engines shutting off and restarting, e.g. on fuel drain) no longer emit a full cloud per call. the combined puff on engine start is unchanged
 
