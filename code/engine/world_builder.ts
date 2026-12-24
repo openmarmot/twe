@@ -108,6 +108,7 @@ import "./object_defs/containers/pickle_jar.js";
 import "./object_defs/containers/small_crate.js";
 import "./object_defs/effects/blood_splatter.js";
 import "./object_defs/effects/brass.js";
+import "./object_defs/effects/dark_smoke.js";
 import "./object_defs/effects/dirt.js";
 import "./object_defs/effects/hit_marker.js";
 import "./object_defs/effects/small_blood.js";
@@ -1411,65 +1412,232 @@ export function load_magazine(world: any, magazine: any, projectile_type: any = 
 }
 
 // ------------------------------------------------------------------------------
-export function spawn_explosion_and_fire(world: any, world_coords: any, fire_duration: any, smoke_duration: any): void {
-    // spawn explosion and fire effects
+export function explosion_visual_tier(explosion_radius: any, visual_caliber: any = 0): string {
+    // grenades pass caliber 0 and stay compact even when their blast radius
+    // overlaps a 75 mm shell. 122 mm HE still reads large from radius alone.
+    const caliber = Number(visual_caliber) || 0;
+    const radius = Number(explosion_radius) || 0;
+    if (caliber >= 75 || (caliber <= 0 && radius >= 120)) {
+        return "large";
+    }
+    if (caliber > 20) {
+        return "medium";
+    }
+    return "small";
+}
+
+// ------------------------------------------------------------------------------
+function spawn_offset_effect(
+    world: any,
+    world_coords: any,
+    object_type: string,
+    spread: number,
+    heading: any,
+    speed_min: number,
+    speed_max: number,
+    rotation_min: number,
+    rotation_max: number,
+    rotate_time_max: number,
+    move_time_max: number,
+    alive_time_max: number,
+): any {
+    const coords = [
+        world_coords[0] + random.randint(-spread, spread),
+        world_coords[1] + random.randint(-spread, spread),
+    ];
+    const z = spawn_object(world, coords, object_type, true);
+    z.heading = copy(heading);
+    z.ai.speed = random.uniform(speed_min, speed_max);
+    z.ai.rotation_speed = random.randint(rotation_min, rotation_max);
+    z.ai.rotate_time_max = rotate_time_max;
+    z.ai.move_time_max = move_time_max;
+    z.ai.alive_time_max = alive_time_max;
+    return z;
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_explosion_and_fire(
+    world: any,
+    world_coords: any,
+    fire_duration: any,
+    smoke_duration: any,
+    explosion_radius: any = 0,
+    visual_caliber: any = 0,
+): void {
+    // spawn explosion and fire effects. compact by default so grenades,
+    // 20 mm HE, and flame patches stay small. medium/large HE scale up.
     const heading = [0, 0];
+    const tier = explosion_visual_tier(explosion_radius, visual_caliber);
 
-    for (let x = 0; x < 10; x++) {
-        const coords = [
-            world_coords[0] + random.randint(-2, 2),
-            world_coords[1] + random.randint(-2, 2),
-        ];
-        const z = spawn_object(world, coords, "small_smoke", true);
-        z.heading = copy(heading);
-        z.ai.speed = random.uniform(1, 2);
-        z.ai.rotation_speed = random.randint(30, 40);
-        z.ai.rotate_time_max = 60;
-        z.ai.move_time_max = 3;
-        z.ai.alive_time_max = smoke_duration;
+    let smoke_count = 10;
+    let dark_smoke_count = 0;
+    let fire_count = 1;
+    let flash_count = 5;
+    let explosion_count = 1;
+    let explosion_spread = 2;
+    let explosion_life_min = 0.09;
+    let explosion_life_max = 0.1;
+    let smoke_life = smoke_duration;
+    let dark_smoke_life_min = 3;
+    let dark_smoke_life_max = 4;
+
+    if (tier === "medium") {
+        smoke_count = 6;
+        dark_smoke_count = 2;
+        fire_count = 1;
+        flash_count = random.randint(4, 6);
+        explosion_count = random.randint(2, 3);
+        explosion_spread = 4;
+        explosion_life_min = 0.18;
+        explosion_life_max = 0.24;
+        smoke_life = Math.max(Number(smoke_duration) || 0, random.uniform(3, 4));
+        dark_smoke_life_min = 3.2;
+        dark_smoke_life_max = 4.4;
+    } else if (tier === "large") {
+        smoke_count = 5;
+        dark_smoke_count = 4;
+        fire_count = 2;
+        flash_count = random.randint(6, 8);
+        explosion_count = random.randint(3, 4);
+        explosion_spread = 6;
+        explosion_life_min = 0.22;
+        explosion_life_max = 0.3;
+        smoke_life = Math.max(Number(smoke_duration) || 0, random.uniform(3.5, 5));
+        dark_smoke_life_min = 4;
+        dark_smoke_life_max = 5.2;
     }
 
-    for (let x = 0; x < 1; x++) {
-        const coords = [
-            world_coords[0] + random.randint(-2, 2),
-            world_coords[1] + random.randint(-2, 2),
-        ];
-        const z = spawn_object(world, coords, "small_fire", true);
-        z.heading = copy(heading);
-        z.ai.speed = random.uniform(1, 2);
-        z.ai.rotation_speed = random.randint(80, 90);
-        z.ai.rotate_time_max = 5;
-        z.ai.move_time_max = 5;
-        z.ai.alive_time_max = fire_duration;
+    for (let x = 0; x < smoke_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "small_smoke", 2, heading,
+            1, 2, 30, 40, 60, 3, smoke_life,
+        );
     }
 
-    for (let x = 0; x < 5; x++) {
-        const coords = [
-            world_coords[0] + random.randint(-2, 2),
-            world_coords[1] + random.randint(-2, 2),
-        ];
-        const z = spawn_object(world, coords, "small_flash", true);
-        z.heading = copy(heading);
-        z.ai.speed = random.uniform(1, 2);
-        z.ai.rotation_speed = random.randint(400, 500);
-        z.ai.rotate_time_max = 1.8;
-        z.ai.move_time_max = 3;
-        z.ai.alive_time_max = random.uniform(0.1, 0.4);
+    for (let x = 0; x < dark_smoke_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "dark_smoke", explosion_spread, heading,
+            1, 3, 20, 40, 60, 4, random.uniform(dark_smoke_life_min, dark_smoke_life_max),
+        );
     }
 
-    for (let x = 0; x < 1; x++) {
-        const coords = [
-            world_coords[0] + random.randint(-2, 2),
-            world_coords[1] + random.randint(-2, 2),
-        ];
-        const z = spawn_object(world, coords, "small_explosion", true);
-        z.heading = copy(heading);
-        z.ai.speed = random.uniform(1, 2);
-        z.ai.rotation_speed = random.randint(400, 500);
-        z.ai.rotate_time_max = 1.8;
-        z.ai.move_time_max = 3;
-        z.ai.alive_time_max = random.uniform(0.09, 0.1);
+    for (let x = 0; x < fire_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "small_fire", 2, heading,
+            1, 2, 80, 90, 5, 5, fire_duration,
+        );
     }
+
+    for (let x = 0; x < flash_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "small_flash", 2, heading,
+            1, 2, 400, 500, 1.8, 3, random.uniform(0.1, 0.4),
+        );
+    }
+
+    for (let x = 0; x < explosion_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "small_explosion", explosion_spread, heading,
+            1, 2, 400, 500, 1.8, 3, random.uniform(explosion_life_min, explosion_life_max),
+        );
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_scorch_marks(world: any, world_coords: any, amount: number = 2): void {
+    // lasting crater/scorch under a large blast. dirt already waits until
+    // the mark is off-screen before it is removed.
+    for (let x = 0; x < amount; x++) {
+        const coords = [
+            world_coords[0] + random.randint(-4, 4),
+            world_coords[1] + random.randint(-4, 4),
+        ];
+        const z = spawn_object(world, coords, "dirt", true);
+        z.image_list = ["dirt"];
+        z.ai.alive_time_max = 90;
+        z.ai.only_remove_when_not_visible = true;
+        z.ai.self_remove = true;
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_dark_smoke_cloud(
+    world: any, world_coords: any, heading: any, amount: number = 4, life_min: number = 4, life_max: number = 6,
+): void {
+    for (let x = 0; x < amount; x++) {
+        spawn_offset_effect(
+            world, world_coords, "dark_smoke", 3, heading,
+            2, 4, 20, 40, 4, 5, random.uniform(life_min, life_max),
+        );
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_ammo_cookoff(world: any, world_coords: any): void {
+    // ammo-rack detonation: several offset fireballs, flashes, dark smoke, sparks
+    const heading = [0, 0];
+    const explosion_count = random.randint(3, 5);
+    for (let x = 0; x < explosion_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "small_explosion", 8, heading,
+            1, 3, 400, 500, 1.8, 3, random.uniform(0.22, 0.32),
+        );
+    }
+    const flash_count = random.randint(6, 8);
+    for (let x = 0; x < flash_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "small_flash", 6, heading,
+            1, 2, 400, 500, 1.8, 3, random.uniform(0.12, 0.4),
+        );
+    }
+    spawn_dark_smoke_cloud(world, world_coords, heading, random.randint(4, 6), 4, 6);
+    spawn_object(world, world_coords, "small_fire", true);
+    spawn_sparks(world, world_coords, random.randint(15, 25));
+}
+
+// ------------------------------------------------------------------------------
+export function spark_amount_for_diameter(diameter: number): number {
+    if (diameter <= 15) {
+        return random.randint(1, 2);
+    }
+    if (diameter <= 50) {
+        return random.randint(4, 6);
+    }
+    if (diameter < 100) {
+        return random.randint(8, 12);
+    }
+    return random.randint(12, 16);
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_caliber_hit_feedback(world: any, world_coords: any, diameter: number): void {
+    spawn_sparks(world, world_coords, spark_amount_for_diameter(diameter));
+    if (diameter > 20) {
+        spawn_flash(world, world_coords, [0, 0], random.randint(1, 2));
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_bounce_puff(world: any, world_coords: any): void {
+    if (random.randint(0, 1) === 0) {
+        const z = spawn_object(world, world_coords, "small_smoke", true);
+        z.ai.speed = random.uniform(1, 2);
+        z.ai.alive_time_max = random.uniform(0.8, 1.4);
+        z.ai.move_time_max = 1.2;
+    } else {
+        spawn_object(world, world_coords, "dirt", true);
+    }
+}
+
+// ------------------------------------------------------------------------------
+export function spawn_internal_burst_visual(world: any, world_coords: any): void {
+    spawn_flash(world, world_coords, [0, 0], random.randint(1, 2));
+    const dark = spawn_object(world, world_coords, "dark_smoke", true);
+    dark.ai.speed = random.uniform(1, 2);
+    dark.ai.alive_time_max = random.uniform(1.6, 2.4);
+    const smoke = spawn_object(world, world_coords, "small_smoke", true);
+    smoke.ai.speed = random.uniform(1, 2);
+    smoke.ai.alive_time_max = random.uniform(1.2, 2.0);
 }
 
 // ------------------------------------------------------------------------------
