@@ -26,6 +26,7 @@ export const create = register_object("mg151_ground_turret")(function create(wor
     z.name = "MG 151/20 Ground Mount";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     z.is_turret = true;
+    z.collision_radius = 5;
     z.ai.vehicle_mount_side = "top";
     z.ai.small = true;
     // improvised pipe or log. less steady than the Drilling's sighted pedestal

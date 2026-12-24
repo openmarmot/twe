@@ -21,6 +21,7 @@ export const create = register_object("nahverteidigungswaffe_turret")(function c
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     z.render = false; // this turret is small enough to be basically invisible from outside a tank. its just a circle with a hole in it.
     z.is_turret = true;
+    z.collision_radius = 5;
     z.ai.small = true;
     z.ai.vehicle_mount_side = "center"; // this makes it un-hittable
     z.ai.turret_accuracy = 30;

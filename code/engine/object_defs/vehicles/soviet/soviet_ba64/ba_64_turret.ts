@@ -19,6 +19,7 @@ export const create = register_object("ba_64_turret")(function create(world: any
     z.name = "BA-64 Turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     z.is_turret = true;
+    z.collision_radius = 14;
     z.ai.small = true;
     z.ai.vehicle_mount_side = "top";
     z.ai.turret_accuracy = 10;

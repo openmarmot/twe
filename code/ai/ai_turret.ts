@@ -112,7 +112,8 @@ export class AITurret {
         this.primary_weapon_reload_speed = 0;
         this.coaxial_weapon_reload_speed = 0;
 
-        // turrets with the small attribute are less likely to be hit
+        // small mounts (hull MG balls, pintles) use a tight collision circle.
+        // a low shot that crosses that circle is a vertical miss of the ball.
         this.small = false;
 
         this.gun_sight = null;
@@ -224,10 +225,21 @@ export class AITurret {
             }
             // hull line follows the turret line. a burst already logged above does not repeat.
             // HE bursts in this turret and does not continue as an intact shell.
+            // the follow-through uses the hull's own frame: the turret may be
+            // traversed, so its hit_side and relative_angle are not the hull's.
             if (into_hull && this.vehicle !== null) {
+                const hull_extents = math_2d.get_collision_half_extents(this.vehicle);
+                const hull_hit = math_2d.calculate_hit_side(
+                    this.vehicle.rotation_angle,
+                    projectile.rotation_angle,
+                    this.vehicle.world_coords,
+                    projectile.world_coords,
+                    hull_extents[0],
+                    hull_extents[1],
+                );
                 // burst_already is the keyword after armor_override, which stays None.
                 this.vehicle.ai.projectile_hit_vehicle_body(
-                    projectile, side, relative_angle, null, burst_already
+                    projectile, hull_hit[0], hull_hit[1], null, burst_already
                 );
             } else if (penetration_calculator.is_explosive(projectile)) {
                 projectile.ai.contact_effect();

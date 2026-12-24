@@ -19,6 +19,7 @@ export const create = register_object("stug_iii_ausf_g_main_gun")(function creat
     z.name = "StuG III Ausf. G Main Gun";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_sfl_zf_1a", false);
     z.is_turret = true;
+    z.collision_radius = 8;
     z.ai.vehicle_mount_side = "front";
     z.ai.turret_accuracy = 1;
     // late Topfblende (Saukopf): 80 mm cast, face nearly vertical.

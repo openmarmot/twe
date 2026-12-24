@@ -21,6 +21,7 @@ export const create = register_object("sd_kfz_251_mg34_turret")(function create(
     z.name = "Sd.Kfz.251 MG34 Turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     z.is_turret = true;
+    z.collision_radius = 5;
     z.ai.small = true;
     z.ai.vehicle_mount_side = "top";
     z.ai.turret_accuracy = 10;

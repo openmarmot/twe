@@ -21,6 +21,7 @@ export const create = register_object("german_8cm_mortar_turret")(function creat
     z.name = "8cm Granatwerfer 34 Turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     z.is_turret = true;
+    z.collision_radius = 5;
     // center means the tube is not a separate hit volume. the mortar
     // is the vehicle; crew hits go through the open passenger compartment.
     z.ai.vehicle_mount_side = "center";

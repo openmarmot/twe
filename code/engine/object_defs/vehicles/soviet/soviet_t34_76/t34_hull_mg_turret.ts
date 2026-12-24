@@ -19,6 +19,7 @@ export const create = register_object("t34_hull_mg_turret")(function create(worl
     z.name = "T34 hull mg turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     z.is_turret = true;
+    z.collision_radius = 5;
     z.ai.small = true;
     z.ai.vehicle_mount_side = "front";
     z.ai.turret_accuracy = 10;

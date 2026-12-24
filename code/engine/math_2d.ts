@@ -158,6 +158,48 @@ export function _aabb_entry_side(lx: number, ly: number, dx: number, dy: number,
 }
 
 // ------------------------------------------------------------------------------
+export function calculate_hit_side_with_local(
+    vehicle_angle: number,
+    projectile_angle: number,
+    vehicle_coords: number[],
+    hit_coords: number[],
+    half_length: number,
+    half_width: number,
+): [string, number, number, number, number, number] {
+    // hit side plus the vehicle-local impact point and flight direction.
+    // turret ray tests reuse these so the collision path does not redo the trig.
+    // rotation matches get_vector_rotation (x/y swapped vs a standard matrix).
+
+    const relative_angle = py_mod(projectile_angle - vehicle_angle, 360);
+    const angle_rad = math.radians(vehicle_angle);
+    const cos_a = math.cos(angle_rad);
+    const sin_a = math.sin(angle_rad);
+
+    const wx = hit_coords[0] - vehicle_coords[0];
+    const wy = hit_coords[1] - vehicle_coords[1];
+    const lx = wx * sin_a + wy * cos_a;
+    const ly = wx * cos_a - wy * sin_a;
+
+    const world_dir = _heading_from_rotation_cached(projectile_angle);
+    const dx = world_dir[0] * sin_a + world_dir[1] * cos_a;
+    const dy = world_dir[0] * cos_a - world_dir[1] * sin_a;
+
+    let side = _aabb_entry_side(lx, ly, dx, dy, half_length, half_width);
+    if (side === null) {
+        // hit outside estimated AABB (common with circle colliders) —
+        // pick the nearest face by normalized local position
+        const nx = Math.abs(lx) / half_length;
+        const ny = Math.abs(ly) / half_width;
+        if (nx >= ny) {
+            side = lx >= 0 ? "rear" : "front";
+        } else {
+            side = ly >= 0 ? "right" : "left";
+        }
+    }
+    return [side, relative_angle, lx, ly, dx, dy];
+}
+
+// ------------------------------------------------------------------------------
 export function calculate_hit_side(
     vehicle_angle: number,
     projectile_angle: number,
@@ -182,31 +224,15 @@ export function calculate_hit_side(
         && half_length > 0
         && half_width > 0
     ) {
-        const world_offset = [
-            hit_coords[0] - vehicle_coords[0],
-            hit_coords[1] - vehicle_coords[1],
-        ];
-        const local = get_vector_rotation(world_offset, vehicle_angle);
-        const lx = local[0];
-        const ly = local[1];
-        const world_dir = get_heading_from_rotation(projectile_angle);
-        const local_dir = get_vector_rotation(world_dir, vehicle_angle);
-
-        let side = _aabb_entry_side(
-            lx, ly, local_dir[0], local_dir[1], half_length, half_width
+        const hit = calculate_hit_side_with_local(
+            vehicle_angle,
+            projectile_angle,
+            vehicle_coords,
+            hit_coords,
+            half_length,
+            half_width,
         );
-        if (side === null) {
-            // hit outside estimated AABB (common with circle colliders) —
-            // pick the nearest face by normalized local position
-            const nx = Math.abs(lx) / half_length;
-            const ny = Math.abs(ly) / half_width;
-            if (nx >= ny) {
-                side = lx >= 0 ? "rear" : "front";
-            } else {
-                side = ly >= 0 ? "right" : "left";
-            }
-        }
-        return [side, relative_angle];
+        return [hit[0], hit[1]];
     }
 
     // approach-angle fallback (AI threat checks aiming at vehicle center)
@@ -323,6 +349,61 @@ export function get_distance(coords1: number[], coords2: number[]): number {
     const distance = math.sqrt(x * x + y * y);
     // rounding the distance is slow and not needed
     return distance;
+}
+
+// ------------------------------------------------------------------------------
+export function ray_circle_entry_t(
+    ox: number,
+    oy: number,
+    dx: number,
+    dy: number,
+    cx: number,
+    cy: number,
+    radius: number,
+): number {
+    // first t >= 0 where ray (ox, oy) + t * (dx, dy) meets the circle.
+    // returns Infinity on a miss. the hit test itself uses d^2 <= r^2.
+    // sqrt is only used to recover entry t so overlapping turrets can be ordered.
+
+    if (radius <= 0) {
+        return Infinity;
+    }
+
+    const fx = ox - cx;
+    const fy = oy - cy;
+    const radius_sq = radius * radius;
+    const origin_dist_sq = fx * fx + fy * fy;
+    if (origin_dist_sq <= radius_sq) {
+        return 0;
+    }
+
+    const a = dx * dx + dy * dy;
+    if (a < 1e-12) {
+        return Infinity;
+    }
+
+    // closest approach of the infinite line, then reject if that point is
+    // behind the origin or farther than the radius
+    const fd = fx * dx + fy * dy;
+    if (fd >= 0) {
+        return Infinity;
+    }
+    const t_closest = -fd / a;
+    const closest_x = fx + t_closest * dx;
+    const closest_y = fy + t_closest * dy;
+    if ((closest_x * closest_x + closest_y * closest_y) > radius_sq) {
+        return Infinity;
+    }
+
+    const disc = fd * fd - a * (origin_dist_sq - radius_sq);
+    if (disc < 0) {
+        return Infinity;
+    }
+    const t = (-fd - math.sqrt(disc)) / a;
+    if (t < 0) {
+        return 0;
+    }
+    return t;
 }
 
 // ------------------------------------------------------------------------------

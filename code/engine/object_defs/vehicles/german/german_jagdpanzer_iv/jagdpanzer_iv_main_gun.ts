@@ -19,6 +19,7 @@ export const create = register_object("jagdpanzer_iv_main_gun")(function create(
     z = new WorldObject(world, ["jagdpanzer_iv_turret", "jagdpanzer_iv_turret"], AITurret);
     z.name = "Jagdpanzer IV Main Gun";
     z.is_turret = true;
+    z.collision_radius = 12;
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_sfl_zf_1a", false);
     z.ai.vehicle_mount_side = "front";
     z.ai.turret_accuracy = 1;
