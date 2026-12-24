@@ -25,6 +25,7 @@ export const create = register_object("ig18_turret")(function create(world: any,
     z.name = "leIG 18";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_rbl_f16", false);
     z.is_turret = true;
+    z.collision_radius = 16;
     z.ai.vehicle_mount_side = "top";
     z.ai.turret_accuracy = 2;
     // fixed shield: front plate with a mild rake, and side cheeks

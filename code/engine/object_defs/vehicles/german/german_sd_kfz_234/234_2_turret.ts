@@ -19,6 +19,7 @@ export const create = register_object("234_2_turret")(function create(world: any
     z = new WorldObject(world, ["sd_kfz_234_2_turret", "sd_kfz_234_2_turret"], AITurret);
     z.name = "Sd.Kfz.234/2 Turret";
     z.is_turret = true;
+    z.collision_radius = 22;
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_tzf_6", false);
     z.ai.vehicle_mount_side = "top";
     z.ai.turret_accuracy = 1;

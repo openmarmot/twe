@@ -23,6 +23,7 @@ export const create = register_object("su_76_turret")(function create(world: any
     // Soviet 76 mm family sight. the vehicle used a panoramic sight and a telescope.
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_tmfd_7", false);
     z.is_turret = true;
+    z.collision_radius = 10;
     z.ai.vehicle_mount_side = "front";
     z.ai.turret_accuracy = 2;
     // gun shield is about 15 mm. stored vertical so a center hit is not thickened.

@@ -20,6 +20,7 @@ export const create = register_object("251_2_turret")(function create(world: any
     z.name = "Sd.Kfz.251/2 Turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     z.is_turret = true;
+    z.collision_radius = 5;
     // center should mean it is never hit by a projectile.
     // this is what we want because this turret is completely internal
     z.ai.vehicle_mount_side = "center";

@@ -19,6 +19,7 @@ export const create = register_object("t70_turret")(function create(world: any, 
     z.name = "T70 Turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_tmfd_7", false);
     z.is_turret = true;
+    z.collision_radius = 18;
     z.ai.vehicle_mount_side = "top";
     z.ai.turret_accuracy = 2;
     py_set(z.ai.turret_armor, "top", [14, 0, 0]);

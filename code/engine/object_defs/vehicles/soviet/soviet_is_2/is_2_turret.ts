@@ -21,6 +21,7 @@ export const create = register_object("is_2_turret")(function create(world: any,
     z.name = "IS-2 Turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_tsh_17", false);
     z.is_turret = true;
+    z.collision_radius = 32;
     z.ai.vehicle_mount_side = "top";
     z.ai.turret_accuracy = 2;
     // cast turret. the face and mantlet are round, so no stored slope:

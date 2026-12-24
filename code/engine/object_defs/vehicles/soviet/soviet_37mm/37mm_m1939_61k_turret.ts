@@ -20,6 +20,7 @@ export const create = register_object("37mm_m1939_61k_turret")(function create(w
     z.name = "37mm_m1939_61k_turret";
     z.ai.gun_sight = world_builder.spawn_object(world, world_coords, "optic_azp_37", false);
     z.is_turret = true;
+    z.collision_radius = 17;
     z.ai.vehicle_mount_side = "top";
     z.ai.turret_accuracy = 2;
     // splinter shield waits on the sprite. see note.txt

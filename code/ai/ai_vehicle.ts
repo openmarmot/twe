@@ -982,82 +982,133 @@ export class AIVehicle {
         }
     }
     // ---------------------------------------------------------------------------
+    find_turret_along_ray(
+        lx: number,
+        ly: number,
+        dx: number,
+        dy: number,
+        hit_side: string,
+        hit_height: string,
+    ): [any, boolean] {
+        // nearest turret whose circle the shell ray crosses.
+        // returns [turret, small_vertical_miss].
+        //
+        // top mounts need a high shot so a low hull hit does not jump into the turret.
+        // front/rear/left/right mounts need the shot to enter on that side.
+        // a small hull MG that the ray crosses on a low shot is a vertical miss:
+        // the ball sits in the upper superstructure, so the plate behind it is
+        // the passenger compartment.
+        // vehicle_mount_side "center" stays unhittable. that is used by the
+        // Nahverteidigungswaffe roof launcher, the Sd.Kfz.251/2 mortar, and the
+        // field mortars, which are internal or are the vehicle itself.
+
+        let best: any = null;
+        let best_t = Infinity;
+        let small_vertical_miss = false;
+        let miss_t = Infinity;
+
+        for (const turret of this.turrets) {
+            const mount_side = turret.ai.vehicle_mount_side;
+            if (mount_side === "center") {
+                continue;
+            }
+
+            const offset = turret.ai.position_offset;
+            const radius = Number(turret.collision_radius);
+            const t = math_2d.ray_circle_entry_t(
+                lx, ly, dx, dy, offset[0], offset[1], radius
+            );
+            if (t === Infinity) {
+                continue;
+            }
+
+            if (mount_side === "top") {
+                if (hit_height !== "high") {
+                    continue;
+                }
+            } else if (
+                mount_side === "front"
+                || mount_side === "rear"
+                || mount_side === "left"
+                || mount_side === "right"
+                || mount_side === "bottom"
+            ) {
+                if (hit_side !== mount_side) {
+                    continue;
+                }
+                if (turret.ai.small && hit_height === "low") {
+                    if (t < miss_t) {
+                        miss_t = t;
+                        small_vertical_miss = true;
+                    }
+                    continue;
+                }
+            } else {
+                continue;
+            }
+
+            if (t < best_t) {
+                best_t = t;
+                best = turret;
+            }
+        }
+
+        if (best !== null) {
+            return [best, false];
+        }
+        return [null, small_vertical_miss];
+    }
+    // ---------------------------------------------------------------------------
     projectile_collision(projectile: any) {
         let half_length: any;
         let half_width: any;
         let hit_side: any;
         let relative_angle: any;
         let hit_height: any;
-        let area_hit_options: any;
-        let possible_turrets: any;
-        let b: any;
         let area_hit: any;
         let turret: any;
-        let mount_side: any;
 
         // -- determine what area the projectile hit --
         const _u3 = math_2d.get_collision_half_extents(this.owner);
         half_length = _u3[0];
         half_width = _u3[1];
-        const _u4 = math_2d.calculate_hit_side(this.owner.rotation_angle, projectile.rotation_angle, this.owner.world_coords, projectile.world_coords, half_length, half_width);
-        hit_side = _u4[0];
-        relative_angle = _u4[1];
+        const hit = math_2d.calculate_hit_side_with_local(
+            this.owner.rotation_angle,
+            projectile.rotation_angle,
+            this.owner.world_coords,
+            projectile.world_coords,
+            half_length,
+            half_width,
+        );
+        hit_side = hit[0];
+        relative_angle = hit[1];
         hit_height = random.choice(["high", "low"]);
-        area_hit_options = [];
-        possible_turrets = [];
-        if (hit_height === "high") {
-            for (b of this.turrets) {
-                if (b.ai.vehicle_mount_side === "top") {
-                    possible_turrets.push(b);
-                }
-            }
-            area_hit_options.push("passenger_compartment");
-        }
-        if (hit_height === "low") {
-            for (b of this.turrets) {
-                if (b.ai.vehicle_mount_side === hit_side) {
-                    possible_turrets.push(b);
-                }
-            }
-            area_hit_options.push("vehicle_body");
-            if (["left", "right"].includes(hit_side)) {
-                area_hit_options.push("wheels");
-            }
-        }
-        if (possible_turrets.length > 0) {
-            area_hit_options.push("turret");
-        }
-        area_hit = random.choice(area_hit_options);
+
+        const turret_hit = this.find_turret_along_ray(
+            hit[2], hit[3], hit[4], hit[5], hit_side, hit_height
+        );
+        turret = turret_hit[0];
+        const small_vertical_miss = turret_hit[1];
+
         // ! Note : it is important that these subfunctions remove projectile from world if it doesn't bounce
-        if (area_hit === "vehicle_body") {
-            this.projectile_hit_vehicle_body(projectile, hit_side, relative_angle);
-        } else if (area_hit === "passenger_compartment") {
+        if (turret !== null) {
+            turret.ai.handle_event("collision", projectile);
+        } else if (small_vertical_miss) {
             this.projectile_hit_passenger_compartment(projectile, hit_side, relative_angle);
-        } else if (area_hit === "wheels") {
-            this.projectile_hit_wheel(projectile, hit_side, relative_angle);
-        } else if (area_hit === "turret") {
-            turret = random.choice(possible_turrets);
-            // small gives a 50% chance to miss the mount and strike the plate it sits on.
-            // a top mount sits on the passenger compartment, on the side the shot came from.
-            // a side mount sits on the vehicle body of its vehicle_mount_side.
-            if (turret.ai.small) {
-                if (random.randint(0, 1) === 1) {
-                    turret.ai.handle_event("collision", projectile);
-                } else {
-                    mount_side = turret.ai.vehicle_mount_side;
-                    if (mount_side === "top") {
-                        this.projectile_hit_passenger_compartment(projectile, hit_side, relative_angle);
-                    } else if (["front", "rear", "left", "right", "bottom"].includes(mount_side)) {
-                        this.projectile_hit_vehicle_body(projectile, mount_side, relative_angle);
-                    } else {
-                        this.projectile_hit_vehicle_body(projectile, hit_side, relative_angle);
-                    }
-                }
+        } else if (hit_height === "high") {
+            this.projectile_hit_passenger_compartment(projectile, hit_side, relative_angle);
+        } else if (hit_height === "low") {
+            area_hit = "vehicle_body";
+            if (hit_side === "left" || hit_side === "right") {
+                area_hit = random.choice(["vehicle_body", "wheels"]);
+            }
+            if (area_hit === "wheels") {
+                this.projectile_hit_wheel(projectile, hit_side, relative_angle);
             } else {
-                turret.ai.handle_event("collision", projectile);
+                this.projectile_hit_vehicle_body(projectile, hit_side, relative_angle);
             }
         } else {
-            log.add_data("error", `ai_vehicle.projectile_collision unknown area_hit:${area_hit}`, true);
+            log.add_data("error", `ai_vehicle.projectile_collision unknown hit_height:${hit_height}`, true);
         }
         world_builder.spawn_sparks(this.owner.world, projectile.world_coords, random.randint(1, 2));
     }

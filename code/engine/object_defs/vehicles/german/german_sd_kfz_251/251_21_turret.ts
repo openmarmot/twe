@@ -27,6 +27,7 @@ export function _create(world: any, world_coords: any, weapon_id: any, name: any
     z = new WorldObject(world, ["sd_kfz_251_mg34_turret", "sd_kfz_251_mg34_turret"], AITurret);
     z.name = name;
     z.is_turret = true;
+    z.collision_radius = 5;
     // 3x, 8 degree field, from the US Aberdeen report on the captured mount
     sight = world_builder.spawn_object(world, world_coords, "optic_iron_sights", false);
     sight.name = "3x telescopic sight";
