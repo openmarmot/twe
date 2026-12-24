@@ -18,6 +18,19 @@ import * as world_builder from "../engine/world_builder.js";
 import { HitData } from "../engine/hit_data.js";
 
 // global variables
+function visual_hit_diameter(projectile: any): number {
+    // stub shots in older tests may omit projectile_type. treat those as
+    // small-arms so hit feedback stays at the light spark count.
+    if (projectile == null || projectile.ai == null) {
+        return 0;
+    }
+    const row = penetration_calculator.projectile_data[projectile.ai.projectile_type];
+    if (row == null) {
+        return 0;
+    }
+    return Number(row["diameter"]) || 0;
+}
+
 export class AIVehicle {
     owner: any;
     is_towed_gun: any;
@@ -97,6 +110,8 @@ export class AIVehicle {
     on_fire: any;
     last_fire_check: any;
     fire_check_interval: any;
+    last_visual_fire_time: any;
+    visual_fire_interval: any;
     tracks_enabled: any;
     tracks_last_time: any;
     tracks_interval: any;
@@ -269,6 +284,10 @@ export class AIVehicle {
         this.on_fire = false;
         this.last_fire_check = 0;
         this.fire_check_interval = 15;
+        // visual fire/smoke is a separate, shorter timer so a burning hull
+        // stays lit between the 15 s spread/extinguish rolls
+        this.visual_fire_interval = 1.3;
+        this.last_visual_fire_time = -this.visual_fire_interval;
         // - leave tracks on the ground -
         // this is turned on when throttle>0 and current_speed==0 and weight>500
         this.tracks_enabled = false;
@@ -554,11 +573,14 @@ export class AIVehicle {
             for (b of this.engines) {
                 b.ai.damaged = true;
                 if (b.ai.internal_combustion) {
-                    // smoke!
+                    // one compact burst: flash, a short flame, and a modest smoke plume
                     heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
                     smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, b.ai.exhaust_position_offset);
-                    world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 40);
-                    world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 40);
+                    world_builder.spawn_flash(this.owner.world, smoke_coords, heading, 2);
+                    world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 8);
+                    world_builder.spawn_dark_smoke_cloud(this.owner.world, smoke_coords, heading, 3, 3, 5);
+                    const flame = world_builder.spawn_object(this.owner.world, smoke_coords, "small_fire", true);
+                    flame.ai.alive_time_max = random.uniform(1.2, 1.8);
                 }
             }
             this.vehicle_disabled = true;
@@ -618,7 +640,7 @@ export class AIVehicle {
                         b.ai.coaxial_weapon.ai.damaged = true;
                     }
                 }
-                world_builder.spawn_explosion_and_fire(this.owner.world, this.owner.world_coords, 10, 30);
+                world_builder.spawn_ammo_cookoff(this.owner.world, this.owner.world_coords);
                 return true;
             }
             return false;
@@ -630,11 +652,15 @@ export class AIVehicle {
             tank.ai.punctured = true;
             // the more hits the more leaks.
             tank.ai.container_integrity -= random.uniform(0.1, 0.3);
-            // spawn heavy smoke from fuel leak - multiple positions for volume
+            // fuel hit: flash, a short flame, and a modest mixed smoke plume
             heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
+            world_builder.spawn_flash(this.owner.world, this.owner.world_coords, heading, 2);
+            const fuel_flame = world_builder.spawn_object(this.owner.world, this.owner.world_coords, "small_fire", true);
+            fuel_flame.ai.alive_time_max = random.uniform(1.4, 2.0);
             for (offset of [[50, 0], [40, 15], [40, (-(15))]]) {
                 smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, offset);
-                world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 30);
+                world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 4);
+                world_builder.spawn_dark_smoke_cloud(this.owner.world, smoke_coords, heading, 1, 3, 5);
             }
             if (random.randint(0, 1) === 0) {
                 this.on_fire = true;
@@ -743,6 +769,11 @@ export class AIVehicle {
         //         
         this.handle_component_damage("random_crew_projectile", projectile);
         this.handle_component_damage("random_crew_projectile", projectile);
+        // HE already draws a full explosion from contact_effect. APHE needs
+        // its own flash and smoke so an internal burst reads on the hull.
+        if (penetration_calculator.is_internal_burst(projectile)) {
+            world_builder.spawn_internal_burst_visual(this.owner.world, projectile.world_coords);
+        }
     }
     // ---------------------------------------------------------------------------
     roll_ammo_detonation(projectile: any, has_racks: any, internal_burst: any) {
@@ -969,6 +1000,10 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     projectile_bounce(projectile: any) {
         // bounce/deflect a projectile
+        const diameter = visual_hit_diameter(projectile);
+        if (diameter > 20) {
+            world_builder.spawn_bounce_puff(this.owner.world, projectile.world_coords);
+        }
         if (random.randint(0, 3) === 3) {
             projectile.ai.flightTime = (projectile.ai.maxTime - random.uniform(0.2, 0.5));
             // Python % keeps the sign of the divisor, so a negative angle stays in [0, 360).
@@ -1110,7 +1145,8 @@ export class AIVehicle {
         } else {
             log.add_data("error", `ai_vehicle.projectile_collision unknown hit_height:${hit_height}`, true);
         }
-        world_builder.spawn_sparks(this.owner.world, projectile.world_coords, random.randint(1, 2));
+        const diameter = visual_hit_diameter(projectile);
+        world_builder.spawn_caliber_hit_feedback(this.owner.world, projectile.world_coords, diameter);
     }
     // ---------------------------------------------------------------------------
     projectile_hit_passenger_compartment(projectile: any, side: any, relative_angle: any) {
@@ -1853,22 +1889,46 @@ export class AIVehicle {
     // ---------------------------------------------------------------------------
     update_vehicle_fire() {
         let heading: any;
-        let offset: any;
-        let smoke_coords: any;
         let chance: any;
         let flame_radius: any;
         let flame_amount: any;
         let coords: any;
+        let smoke_count: any;
+        let fire_count: any;
+        let i: any;
+        let smoke_coords: any;
+        let flame: any;
+        let puff: any;
+
+        // steady visual stream, timer-gated so it never floods per frame
+        if ((this.owner.world.world_seconds - this.last_visual_fire_time) >= this.visual_fire_interval) {
+            this.last_visual_fire_time = this.owner.world.world_seconds;
+            heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
+            smoke_count = random.randint(3, 5);
+            for (i = 0; i < smoke_count; i++) {
+                smoke_coords = math_2d.randomize_coordinates(this.owner.world_coords, random.randint(4, 12));
+                puff = world_builder.spawn_object(this.owner.world, smoke_coords, "dark_smoke", true);
+                puff.heading = copy(heading);
+                puff.ai.speed = random.uniform(2, 4);
+                puff.ai.rotation_speed = random.randint(20, 40);
+                puff.ai.rotate_time_max = 6;
+                puff.ai.move_time_max = 5;
+                puff.ai.alive_time_max = random.uniform(4, 6);
+            }
+            fire_count = random.randint(1, 2);
+            for (i = 0; i < fire_count; i++) {
+                coords = math_2d.randomize_coordinates(this.owner.world_coords, random.randint(2, 8));
+                flame = world_builder.spawn_object(this.owner.world, coords, "small_fire", true);
+                flame.heading = copy(heading);
+                flame.ai.speed = random.uniform(1, 2);
+                flame.ai.alive_time_max = random.uniform(1.5, 2);
+                flame.ai.move_time_max = 1.5;
+            }
+        }
 
         if ((this.last_fire_check + this.fire_check_interval) < this.owner.world.world_seconds) {
             // reset time
             this.last_fire_check = this.owner.world.world_seconds;
-            // spawn heavy smoke when vehicle is on fire - multiple positions for volume
-            heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
-            for (offset of [[0, 0], [30, 20], [(-(30)), (-(20))], [20, 30], [(-(20)), (-(30))]]) {
-                smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, offset);
-                world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 25);
-            }
             chance = 0;
             if (this.fuel_leak) {
                 chance += 1;

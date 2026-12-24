@@ -68,7 +68,11 @@ export class AIProjectile {
             world_builder.spawn_sparks(this.owner.world, this.owner.world_coords, random.randint(1, 5));
         } else if (contact_effect === 'explosion') {
             // note all this info should be added to the projectile data
-            this.owner.world.create_explosion(this.owner.world_coords, explosion_radius, shrapnel_count, this.shooter, this.weapon, 0.5, 1);
+            const visual_caliber = penetration_calculator.projectile_diameter(this.owner);
+            this.owner.world.create_explosion(
+                this.owner.world_coords, explosion_radius, shrapnel_count,
+                this.shooter, this.weapon, 0.5, 1, null, null, 0, visual_caliber,
+            );
         } else {
             console.log('ERROR - projectile ai contact_effect not recognized: ', contact_effect);
         }

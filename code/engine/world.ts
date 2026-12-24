@@ -524,6 +524,7 @@ export class World {
         fragment_range: any = null,
         lethal_radius: any = null,
         edge_power: any = 0,
+        visual_caliber: any = 0,
     ): void {
         // create a explosion that deals damage
         // originator - the ai_human that fired the weapon
@@ -579,8 +580,12 @@ export class World {
         // spawn effects
         world_builder.spawn_object(this, world_coords, "dirt", true);
         world_builder.spawn_explosion_and_fire(
-            this, world_coords, fire_duration, smoke_duration
+            this, world_coords, fire_duration, smoke_duration,
+            explosion_radius, visual_caliber,
         );
+        if (world_builder.explosion_visual_tier(explosion_radius, visual_caliber) === "large") {
+            world_builder.spawn_scorch_marks(this, world_coords, 2);
+        }
     }
 
     // ------------------------------------------------------------------------------

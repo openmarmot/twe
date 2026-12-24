@@ -435,6 +435,11 @@ export class AITurret {
             if (struck === false) {
                 result = join(result, "crew missed");
             }
+            if (penetration_calculator.is_internal_burst(projectile)) {
+                world_builder.spawn_internal_burst_visual(
+                    this.owner.world, projectile.world_coords
+                );
+            }
         } else if (this.remote_operated || this.vehicle === null) {
             // pass
         } else if (this.strike_turret_crew(projectile)) {
