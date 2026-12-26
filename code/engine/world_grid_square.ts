@@ -10,6 +10,7 @@
 import * as math_2d from "./math_2d.js";
 import * as log from "./log.js";
 import { py_int, PyError } from "../ts_compat/python_semantics.js";
+import { is_tree_identity, tree_terrain_radius } from "./tree_identities.js";
 
 void math_2d;
 
@@ -151,8 +152,8 @@ export class WorldGridSquare {
         for (const wo of this.wo_objects) {
             if (wo.world_builder_identity === "terrain_green") {
                 vegetation.push(wo.world_coords);
-            } else if (wo.world_builder_identity === "pinus_sylvestris") {
-                trees.push(wo.world_coords);
+            } else if (is_tree_identity(wo.world_builder_identity)) {
+                trees.push(wo);
             } else if (wo.world_builder_identity === "road_300") {
                 roads.push(wo.world_coords);
             }
@@ -162,8 +163,12 @@ export class WorldGridSquare {
             this.set_terrain_in_radius(coord, 100, 1);
         }
 
-        for (const coord of trees) {
-            this.set_terrain_in_radius(coord, 50, 2);
+        for (const tree of trees) {
+            this.set_terrain_in_radius(
+                tree.world_coords,
+                tree_terrain_radius(tree.world_builder_identity),
+                2,
+            );
         }
 
         for (const coord of roads) {

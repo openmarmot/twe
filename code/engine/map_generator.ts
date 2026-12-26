@@ -15,6 +15,7 @@ import { MapObject } from "./map_object.js";
 import * as math_2d from "./math_2d.js";
 import * as world_builder from "./world_builder.js";
 import * as log from "./log.js";
+import { tree_terrain_radius } from "./tree_identities.js";
 
 // ------------------------------------------------------------------------------
 export function generate_civilians(map_objects: any[]): any[] {
@@ -559,6 +560,58 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
         return false;
     }
 
+    function tree_sep_for(identity: string, base_sep: number): number {
+        // oak crowns are wider, so keep extra space around them
+        if (identity === "quercus_robur" || identity === "quercus_robur_dead") {
+            return Math.max(base_sep * 1.55, tree_terrain_radius(identity) * 2.1);
+        }
+        return base_sep;
+    }
+
+    function too_close_tree(placed: any[], x: number, y: number, identity: string, base_sep: number): boolean {
+        const my_sep = tree_sep_for(identity, base_sep);
+        for (let i = 0; i < placed.length; i++) {
+            const other = placed[i];
+            const need = Math.max(my_sep, other[2]);
+            const dx = other[0] - x;
+            const dy = other[1] - y;
+            if (dx * dx + dy * dy < need * need) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function pick_stand_kind(): string {
+        return random.choices(["conifer", "deciduous", "mixed"], [0.42, 0.36, 0.22])[0];
+    }
+
+    function pick_tree_identity(stand: string): string {
+        // small battlefield share of bare / shell-damaged trees
+        if (random.random() < 0.07) {
+            return random.choices(
+                ["pinus_sylvestris_dead", "quercus_robur_dead"],
+                [0.58, 0.42],
+            )[0];
+        }
+        if (stand === "conifer") {
+            return random.choices(
+                ["pinus_sylvestris", "picea_abies", "betula_pendula", "populus_tremula"],
+                [0.46, 0.38, 0.10, 0.06],
+            )[0];
+        }
+        if (stand === "deciduous") {
+            return random.choices(
+                ["betula_pendula", "populus_tremula", "quercus_robur", "pinus_sylvestris", "picea_abies"],
+                [0.34, 0.26, 0.24, 0.10, 0.06],
+            )[0];
+        }
+        return random.choices(
+            ["pinus_sylvestris", "picea_abies", "betula_pendula", "populus_tremula", "quercus_robur"],
+            [0.26, 0.18, 0.22, 0.18, 0.16],
+        )[0];
+    }
+
     // --- 1. Small meadow clumps (never place solo terrain_green) ---
     // terrain_green has a square sprite that looks bad in isolation; always
     // place it in tight clumps so the pattern blends.
@@ -661,12 +714,13 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
         const axes = _blob_axes(size, shape);
         const major = axes[0];
         const minor = axes[1];
+        const stand = pick_stand_kind();
 
         // trees
         const area_scale = (major * minor) / (520.0 * 520.0);
         const n_trees = Math.max(2, py_int(random.randint(6, 22) * t_scale * math.sqrt(Math.max(0.25, area_scale))));
         const t_margin = 30;
-        const trees: number[][] = [];
+        const trees: any[] = [];
         let ta = 0;
         const tmax = n_trees * 70;
         while (trees.length < n_trees && ta < tmax) {
@@ -679,17 +733,20 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
             if (!_clear(tx, ty, t_margin)) {
                 continue;
             }
-            if (too_close(trees, tx, ty, t_sep)) {
+            const identity = pick_tree_identity(stand);
+            if (too_close_tree(trees, tx, ty, identity, t_sep)) {
                 continue;
             }
-            trees.push([tx, ty]);
+            trees.push([tx, ty, tree_sep_for(identity, t_sep), identity]);
         }
         for (let ti = 0; ti < trees.length; ti++) {
             const tc = trees[ti];
             const rot = random.randint(0, 359);
-            vegetation.push(new MapObject("pinus_sylvestris", "pinus_sylvestris", tc, rot, []));
+            const identity = tc[3];
+            vegetation.push(new MapObject(identity, identity, [tc[0], tc[1]], rot, []));
             // small under-tree clump (never a single square)
-            if (random.random() < under_p) {
+            const dead = identity === "pinus_sylvestris_dead" || identity === "quercus_robur_dead";
+            if (!dead && random.random() < under_p) {
                 const clump = random.randint(3, 6);
                 for (let _i = 0; _i < clump; _i++) {
                     const ox = random.randint(-30, 30);
@@ -768,7 +825,7 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
     const SCAT_TARGET = random.randint(90, 240);
     const SCAT_SEP = 225;
     const SCAT_MARGIN = 48;
-    const scats: number[][] = [];
+    const scats: any[] = [];
     let sa = 0;
     const smax = SCAT_TARGET * 55;
     while (scats.length < SCAT_TARGET && sa < smax) {
@@ -778,17 +835,20 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
         if (!_clear(sx, sy, SCAT_MARGIN)) {
             continue;
         }
-        if (too_close(scats, sx, sy, SCAT_SEP)) {
+        const identity = pick_tree_identity("mixed");
+        if (too_close_tree(scats, sx, sy, identity, SCAT_SEP)) {
             continue;
         }
-        scats.push([sx, sy]);
+        scats.push([sx, sy, tree_sep_for(identity, SCAT_SEP), identity]);
     }
     for (let sci = 0; sci < scats.length; sci++) {
         const sc = scats[sci];
         const rot = random.randint(0, 359);
-        vegetation.push(new MapObject("pinus_sylvestris", "pinus_sylvestris", sc, rot, []));
+        const identity = sc[3];
+        vegetation.push(new MapObject(identity, identity, [sc[0], sc[1]], rot, []));
         // small under-tree clump (never a single square)
-        if (random.random() < 0.28) {
+        const dead = identity === "pinus_sylvestris_dead" || identity === "quercus_robur_dead";
+        if (!dead && random.random() < 0.28) {
             const clump = random.randint(3, 5);
             for (let _i = 0; _i < clump; _i++) {
                 vegetation.push(new MapObject(

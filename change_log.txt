@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 26 2026
+- added four live Eastern Front trees (silver birch, Norway spruce, pedunculate oak, Eurasian aspen) and two bare shell-damaged trees (dead oak, dead pine). forest patches now mix conifer stands and deciduous groves, with a small share of dead trees
+
+-------------------------------
 December 24 2026
 - turret hits are now determined by location rather than random chance
 
