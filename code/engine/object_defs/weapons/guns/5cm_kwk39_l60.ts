@@ -19,7 +19,8 @@ export const create = register_object("5cm_kwk39_l60")(function create(world: an
     z.ai.magazine = world_builder.spawn_object(
         world, world_coords, "5cm_kwk39_l60_magazine", false
     );
-    z.ai.rate_of_fire = 0.13;
+    z.ai.rate_of_fire = 1;
+    z.ai.reload_speed = 15;
     z.ai.range = 4000;
     z.ai.type = "cannon";
     z.ai.use_antitank = true;
