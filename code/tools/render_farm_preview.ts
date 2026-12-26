@@ -279,13 +279,13 @@ function sprite_loader(): (name: string) => Img | null {
 }
 
 function image_name(identity: string): string {
-    if (identity === "warehouse") {
-        return "warehouse-outside";
-    }
     if (
         identity === "wooden_cottage" || identity === "village_house"
         || identity === "barn" || identity === "townhouse_l"
         || identity === "village_church" || identity === "ruined_house"
+        || identity === "factory_hall" || identity === "machine_shop"
+        || identity === "freight_depot" || identity === "grain_mill"
+        || identity === "ruined_factory"
     ) {
         return identity + "_outside";
     }
@@ -377,8 +377,10 @@ function render_overview(
         "country_track", "country_track_t", "country_track_cross", "country_track_end",
         "country_track_join",
         "wooden_fence", "haystack",
-        "warehouse", "wooden_cottage", "village_house", "barn",
+        "wooden_cottage", "village_house", "barn",
         "townhouse_l", "village_church", "ruined_house",
+        "factory_hall", "machine_shop", "freight_depot",
+        "grain_mill", "ruined_factory",
         "betula_pendula", "populus_tremula", "pinus_sylvestris", "picea_abies",
         "quercus_robur", "quercus_robur_dead", "pinus_sylvestris_dead",
     ];

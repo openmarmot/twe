@@ -133,7 +133,8 @@ test("street villages spawn the new buildings and keep one church at most", () =
             if (id === "village_church") {
                 churches += 1;
             }
-            if (map_generator.is_house_identity(id) || id === "warehouse") {
+            if (map_generator.is_house_identity(id)
+                || map_generator.is_industrial_identity(id)) {
                 houses += 1;
             }
         }

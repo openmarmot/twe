@@ -37,7 +37,6 @@ const WINDBREAK_TREES = [
 ];
 
 const BUILDING_IDS = [
-    "warehouse",
     "hangar",
     "wooden_cottage",
     "village_house",
@@ -45,6 +44,11 @@ const BUILDING_IDS = [
     "townhouse_l",
     "village_church",
     "ruined_house",
+    "factory_hall",
+    "machine_shop",
+    "freight_depot",
+    "grain_mill",
+    "ruined_factory",
 ];
 
 function is_building_identity(identity: any): boolean {

@@ -42,14 +42,30 @@ export const HOUSE_IDENTITIES = [
     "ruined_house",
 ];
 
+export const INDUSTRIAL_IDENTITIES = [
+    "factory_hall",
+    "machine_shop",
+    "freight_depot",
+    "grain_mill",
+    "ruined_factory",
+];
+
 export function is_house_identity(identity: any): boolean {
     return HOUSE_IDENTITIES.indexOf(identity) !== -1;
 }
 
+export function is_industrial_identity(identity: any): boolean {
+    return INDUSTRIAL_IDENTITIES.indexOf(identity) !== -1;
+}
+
 export function is_building_identity(identity: any): boolean {
     return is_house_identity(identity)
-        || identity === "warehouse"
+        || is_industrial_identity(identity)
         || identity === "hangar";
+}
+
+function pick_industrial(): string {
+    return random.choice(INDUSTRIAL_IDENTITIES);
 }
 
 function pick_street_house(): string {
@@ -87,7 +103,7 @@ export function generate_civilians(map_objects: any[], corridors: any[] = []): a
 
     for (let bi = 0; bi < map_objects.length; bi++) {
         const b = map_objects[bi];
-        if (b.world_builder_identity === "warehouse") {
+        if (is_industrial_identity(b.world_builder_identity)) {
             const count = random.randint(0, 10);
             for (let _i = 0; _i < count; _i++) {
                 const coords = [b.world_coords[0] + random.randint(-20, 20), b.world_coords[1] + random.randint(-20, 20)];
@@ -154,7 +170,7 @@ export function generate_clutter(map_objects: any[], corridors: any[] = []): any
         const b = map_objects[bi];
 
         // industrial clutter
-        if (b.world_builder_identity === "warehouse") {
+        if (is_industrial_identity(b.world_builder_identity)) {
 
             // - add crate with specific locations -
             const locations = []; // [position,rotation]
@@ -267,6 +283,7 @@ export function generate_map(map_areas: any[]): any[] {
 
     const coord_list = math_2d.get_random_constrained_coords_v2([0, 0], 8000, 5000, map_areas.length, [], 0);
     const towns = [];
+    const rail_yards = [];
     for (let ai = 0; ai < map_areas.length; ai++) {
         const map_area = map_areas[ai];
         if (map_area === "airport") {
@@ -278,6 +295,9 @@ export function generate_map(map_areas: any[]): any[] {
             const generated = generate_map_area_rail_yard(py_list_pop(coord_list), "rail_yard");
             for (let i = 0; i < generated.length; i++) {
                 map_objects.push(generated[i]);
+                if (generated[i].world_builder_identity === "world_area_rail_yard") {
+                    rail_yards.push(generated[i]);
+                }
             }
         } else if (map_area === "town") {
             const generated = generate_map_area_town(py_list_pop(coord_list), "town");
@@ -303,10 +323,27 @@ export function generate_map(map_areas: any[]): any[] {
 
     for (let ti = 0; ti < network.streets.length; ti++) {
         const buildings = generate_street_village(
-            towns[ti], corridors, map_objects, network.streets[ti]
+            towns[ti], corridors, map_objects, network.streets[ti], airport_boxes
         );
         for (let i = 0; i < buildings.length; i++) {
             map_objects.push(buildings[i]);
+        }
+    }
+
+    for (let yi = 0; yi < rail_yards.length; yi++) {
+        const yard_buildings = generate_rail_yard_industry(
+            rail_yards[yi], corridors, map_objects, airport_boxes
+        );
+        for (let i = 0; i < yard_buildings.length; i++) {
+            map_objects.push(yard_buildings[i]);
+        }
+    }
+    for (let ti = 0; ti < towns.length; ti++) {
+        const outskirts = generate_town_industry(
+            towns[ti], corridors, map_objects, airport_boxes
+        );
+        for (let i = 0; i < outskirts.length; i++) {
+            map_objects.push(outskirts[i]);
         }
     }
 
@@ -364,7 +401,7 @@ export function generate_map_area_airport(world_coords: any, name: any): any[] {
 // ------------------------------------------------------------------------------
 export function generate_map_area_rail_yard(world_coords: any, name: any): any[] {
     // generate rail yard map area
-    log.add_data("warn", "map_generator.generate_map_area_rail_yard: not implemented", true);
+    // industrial buildings are placed after the road graph so lots stay clear
     const map_objects = [];
 
     // add a world_area map object so the tactical ai can recognize it, and so it shows up on maps
@@ -543,7 +580,7 @@ function collect_airport_boxes(map_objects: any[]): AirportBox[] {
 }
 
 function face_road_rotation(from: number[], to: number[]): number {
-    // warehouse/house sprites face +Y at rotation 0, opposite the unit heading.
+    // building/house sprites face +Y at rotation 0, opposite the unit heading.
     return math_2d.get_normalized_angle(math_2d.get_rotation(from, to) + 180);
 }
 
@@ -614,6 +651,52 @@ function fill_from_slots(
     return placed_count;
 }
 
+function fill_mixed_industrial_slots(
+    slots: any[], count: number, corridors: any[], placed: any[],
+    buildings: any[], airport_boxes: AirportBox[]
+): number {
+    let placed_count = 0;
+    for (let i = 0; i < slots.length && placed_count < count; i++) {
+        const slot = slots[i];
+        const identity = pick_industrial();
+        const placed_one = try_place_industrial(
+            identity, slot.coords, slot.rotation, corridors, placed, airport_boxes
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+    return placed_count;
+}
+
+function fill_industrial_town_cluster(
+    town: number[], count: number, already: number, corridors: any[],
+    placed: any[], buildings: any[], airport_boxes: AirportBox[]
+): void {
+    let placed_count = already;
+    let attempts = 0;
+    const max_attempts = count * 40;
+    while (placed_count < count && attempts < max_attempts) {
+        attempts += 1;
+        const ang = random.uniform(0, Math.PI * 2);
+        const rad = random.uniform(280, 1700);
+        const coords = [
+            town[0] + Math.cos(ang) * rad,
+            town[1] + Math.sin(ang) * rad,
+        ];
+        const rotation = random.choice([0, 90, 180, 270]);
+        const identity = pick_industrial();
+        const placed_one = try_place_industrial(
+            identity, coords, rotation, corridors, placed, airport_boxes
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+}
+
 function fill_mixed_houses(
     slots: any[], count: number, corridors: any[], placed: any[],
     buildings: any[], farm: boolean
@@ -660,34 +743,9 @@ function fill_house_cluster(
     }
 }
 
-function fill_cluster(
-    identity: string, name: string, town: number[], count: number,
-    already: number, corridors: any[], placed: any[], buildings: any[]
-): void {
-    let placed_count = already;
-    let attempts = 0;
-    const max_attempts = count * 40;
-    while (placed_count < count && attempts < max_attempts) {
-        attempts += 1;
-        const ang = random.uniform(0, Math.PI * 2);
-        const rad = random.uniform(280, 1700);
-        const coords = [
-            town[0] + Math.cos(ang) * rad,
-            town[1] + Math.sin(ang) * rad,
-        ];
-        const rotation = random.choice([0, 90, 180, 270]);
-        const placed_one = try_place_building(
-            identity, name, coords, rotation, corridors, placed
-        );
-        if (placed_one !== null) {
-            buildings.push(placed_one);
-            placed_count += 1;
-        }
-    }
-}
-
 export function generate_street_village(
-    town: any, corridors: any[], existing: any[], street: any = null
+    town: any, corridors: any[], existing: any[], street: any = null,
+    airport_boxes: AirportBox[] = []
 ): any[] {
     const placed = [];
     for (let i = 0; i < existing.length; i++) {
@@ -703,14 +761,14 @@ export function generate_street_village(
     const main_half = road_corridor_half(ROAD_TYPES["main_road"]);
     const street_half = road_corridor_half(ROAD_TYPES["dirt_road"]);
     const track_half = road_corridor_half(ROAD_TYPES["country_track"]);
-    const count_warehouse = random.randint(2, 5);
+    const count_industrial = random.randint(2, 5);
     const count_building = random.randint(6, 14);
 
-    const warehouse_half = BUILDING_SPRITE_HALF["warehouse"];
+    const industrial_half = BUILDING_SPRITE_HALF["factory_hall"];
     const house_half = BUILDING_SPRITE_HALF["barn"];
-    const warehouse_setback_main = main_half + warehouse_half + 24;
+    const industrial_setback_main = main_half + industrial_half + 24;
     const house_setback_main = main_half + house_half + 24;
-    const warehouse_setback_street = street_half + warehouse_half + 24;
+    const industrial_setback_street = street_half + industrial_half + 24;
     const house_setback_street = street_half + house_half + 24;
     const house_setback_track = track_half + house_half + 18;
 
@@ -723,28 +781,28 @@ export function generate_street_village(
         }
     }
 
-    const warehouse_slots = [];
+    const industrial_slots = [];
     if (street !== null && street.highway !== undefined
         && street.highway.length >= 2) {
         add_poly_slots(
-            warehouse_slots, street.highway, 820, warehouse_setback_main,
+            industrial_slots, street.highway, 820, industrial_setback_main,
             sides, town_xy, 2400
         );
     }
     for (let pi = 0; pi < street_polys.length; pi++) {
         add_poly_slots(
-            warehouse_slots, street_polys[pi], 860, warehouse_setback_street,
+            industrial_slots, street_polys[pi], 860, industrial_setback_street,
             sides, town_xy, 2100
         );
     }
-    shuffle_slots(warehouse_slots);
-    const warehouses_placed = fill_from_slots(
-        "warehouse", "old warehouse", warehouse_slots, count_warehouse,
-        corridors, placed, buildings
+    shuffle_slots(industrial_slots);
+    const industrial_placed = fill_mixed_industrial_slots(
+        industrial_slots, count_industrial, corridors, placed, buildings,
+        airport_boxes
     );
-    fill_cluster(
-        "warehouse", "old warehouse", town_xy, count_warehouse,
-        warehouses_placed, corridors, placed, buildings
+    fill_industrial_town_cluster(
+        town_xy, count_industrial, industrial_placed, corridors, placed, buildings,
+        airport_boxes
     );
 
     const house_slots = [];
@@ -820,6 +878,114 @@ export function generate_street_village(
     return buildings;
 }
 
+function building_hits_airport_box(candidate: any, boxes: AirportBox[]): boolean {
+    const half = building_half_extent(candidate.world_builder_identity);
+    const pad = half * 1.45 + 40;
+    return town_hits_airport(
+        candidate.world_coords[0], candidate.world_coords[1], boxes, pad
+    );
+}
+
+function industrial_lot_clear(
+    candidate: any, corridors: any[], placed: any[], airport_boxes: AirportBox[]
+): boolean {
+    if (!lot_clear(candidate, corridors, placed)) {
+        return false;
+    }
+    if (building_hits_airport_box(candidate, airport_boxes)) {
+        return false;
+    }
+    return true;
+}
+
+function try_place_industrial(
+    identity: string, coords: number[], rotation: number,
+    corridors: any[], placed: any[], airport_boxes: AirportBox[]
+): any {
+    const candidate = new MapObject(identity, identity, coords, rotation, []);
+    if (!industrial_lot_clear(candidate, corridors, placed, airport_boxes)) {
+        return null;
+    }
+    placed.push(candidate);
+    return candidate;
+}
+
+function collect_placed_buildings(existing: any[]): any[] {
+    const placed = [];
+    for (let i = 0; i < existing.length; i++) {
+        if (is_building_identity(existing[i].world_builder_identity)) {
+            placed.push(existing[i]);
+        }
+    }
+    return placed;
+}
+
+function fill_industrial_ring(
+    origin: number[], identities: string[], min_rad: number, max_rad: number,
+    corridors: any[], placed: any[], buildings: any[], airport_boxes: AirportBox[]
+): void {
+    for (let i = 0; i < identities.length; i++) {
+        const identity = identities[i];
+        let placed_one = null;
+        let attempts = 0;
+        while (placed_one === null && attempts < 80) {
+            attempts += 1;
+            const ang = random.uniform(0, Math.PI * 2);
+            const rad = random.uniform(min_rad, max_rad);
+            const coords = [
+                origin[0] + Math.cos(ang) * rad,
+                origin[1] + Math.sin(ang) * rad,
+            ];
+            const rotation = random.choice([0, 90, 180, 270]);
+            placed_one = try_place_industrial(
+                identity, coords, rotation, corridors, placed, airport_boxes
+            );
+        }
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+        }
+    }
+}
+
+export function generate_rail_yard_industry(
+    yard: any, corridors: any[], existing: any[], airport_boxes: AirportBox[]
+): any[] {
+    const placed = collect_placed_buildings(existing);
+    const buildings = [];
+    const origin = [yard.world_coords[0], yard.world_coords[1]];
+    const identities = INDUSTRIAL_IDENTITIES.slice();
+    random.shuffle(identities);
+    fill_industrial_ring(
+        origin, identities, 520, 1700, corridors, placed, buildings, airport_boxes
+    );
+    const extra = random.randint(1, 3);
+    const extras = [];
+    for (let i = 0; i < extra; i++) {
+        extras.push(pick_industrial());
+    }
+    fill_industrial_ring(
+        origin, extras, 700, 2100, corridors, placed, buildings, airport_boxes
+    );
+    return buildings;
+}
+
+export function generate_town_industry(
+    town: any, corridors: any[], existing: any[], airport_boxes: AirportBox[]
+): any[] {
+    const placed = collect_placed_buildings(existing);
+    const buildings = [];
+    const origin = [town.world_coords[0], town.world_coords[1]];
+    const count = random.randint(1, 3);
+    const identities = [];
+    for (let i = 0; i < count; i++) {
+        identities.push(pick_industrial());
+    }
+    fill_industrial_ring(
+        origin, identities, 1500, 2500, corridors, placed, buildings, airport_boxes
+    );
+    return buildings;
+}
+
 // ------------------------------------------------------------------------------
 export function generate_vegetation(
     map_objects: any[], world_size: number, corridors: any[] = []
@@ -846,13 +1012,17 @@ export function generate_vegetation(
     const exclusions = []; // (x, y, rad)
     const building_clear: Record<string, number> = {
         "hangar": 620,
-        "warehouse": 265,
         "wooden_cottage": 140,
         "village_house": 180,
         "barn": 240,
         "townhouse_l": 220,
         "village_church": 270,
         "ruined_house": 170,
+        "factory_hall": 350,
+        "machine_shop": 250,
+        "freight_depot": 310,
+        "grain_mill": 280,
+        "ruined_factory": 300,
         "concrete_square": 48,
         "field_plowed": 250,
         "field_stubble": 250,
