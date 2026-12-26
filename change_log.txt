@@ -6,6 +6,10 @@ December 26 2026
 - disabled mouse-wheel zoom while vehicle diagnostics is open
 - redesigned roads with main_road, dirt_road, and country_track. the highway stays straight edge to edge, town streets and rural lanes curve gently, mixed-width junctions taper into the wider road, towns line buildings along the streets, and airport runways stay intact
 - launcher links and the image tool form open in a new browser tab
+- Sd.Kfz. 234/1, 234/2, 251/22, and 251/23 squads have 4 crew. both Sd.Kfz. 251/21 squads have 5 crew, and the 251/21 has a fifth seat
+- Panzer IV Ausf G, Panzer IV Ausf H, and T-34-85 squads have 5 crew
+- 5 cm KwK 39 L/60 is a single-shot cannon: rate of fire 1, reload 15 s
+- Panzerfaust 100 penetration is 200 mm. Panzerfaust carrier diameter is 149 mm. Panzerschreck carrier diameter is 88 mm
 
 -------------------------------
 December 24 2026
