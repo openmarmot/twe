@@ -58,7 +58,7 @@
   <p class="sub">To Whatever End</p>
 
   <h2>Play</h2>
-  <p><a id="play" href="/play.html">Main menu</a></p>
+  <p><a id="play" href="/play.html" target="_blank" rel="noopener">Main menu</a></p>
   <p class="controls">
     <label for="screen-size">Screen size</label>
     <select id="screen-size">
@@ -84,28 +84,28 @@
     </select>
   </p>
   <ul id="quick">
-    <li><a data-option="1" href="/play.html?quick-battle=civilian&amp;option=1">1 — 5k point random battle</a></li>
-    <li><a data-option="2" href="/play.html?quick-battle=civilian&amp;option=2">2 — 10k point random battle</a></li>
-    <li><a data-option="3" href="/play.html?quick-battle=civilian&amp;option=3">3 — 20k point random battle</a></li>
-    <li><a data-option="4" href="/play.html?quick-battle=civilian&amp;option=4">4 — Reserved for testing, content will vary</a></li>
-    <li><a data-option="5" href="/play.html?quick-battle=civilian&amp;option=5">5 — 100v100 tank battle for benchmarking</a></li>
+    <li><a data-option="1" href="/play.html?quick-battle=civilian&amp;option=1" target="_blank" rel="noopener">1 — 5k point random battle</a></li>
+    <li><a data-option="2" href="/play.html?quick-battle=civilian&amp;option=2" target="_blank" rel="noopener">2 — 10k point random battle</a></li>
+    <li><a data-option="3" href="/play.html?quick-battle=civilian&amp;option=3" target="_blank" rel="noopener">3 — 20k point random battle</a></li>
+    <li><a data-option="4" href="/play.html?quick-battle=civilian&amp;option=4" target="_blank" rel="noopener">4 — Reserved for testing, content will vary</a></li>
+    <li><a data-option="5" href="/play.html?quick-battle=civilian&amp;option=5" target="_blank" rel="noopener">5 — 100v100 tank battle for benchmarking</a></li>
   </ul>
 
   <h2>AI test</h2>
   <p class="sub">Runs a quick battle, then leaves. The seconds value is also the battle option, so 3 seconds runs option 3.</p>
   <ul id="ai-test">
-    <li><a data-ai="civilian" data-seconds="3" href="/play.html?ai-test=civilian&amp;seconds=3">Civilian, 3 seconds</a></li>
-    <li><a data-ai="german" data-seconds="3" href="/play.html?ai-test=german&amp;seconds=3">German, 3 seconds</a></li>
+    <li><a data-ai="civilian" data-seconds="3" href="/play.html?ai-test=civilian&amp;seconds=3" target="_blank" rel="noopener">Civilian, 3 seconds</a></li>
+    <li><a data-ai="german" data-seconds="3" href="/play.html?ai-test=german&amp;seconds=3" target="_blank" rel="noopener">German, 3 seconds</a></li>
   </ul>
 
   <h2>Dev tools</h2>
   <ul>
-    <li><a href="/play.html?tool=squad_data_tool">Squad data</a></li>
-    <li><a href="/play.html?tool=projectile_data_tool">Projectile data</a></li>
+    <li><a href="/play.html?tool=squad_data_tool" target="_blank" rel="noopener">Squad data</a></li>
+    <li><a href="/play.html?tool=projectile_data_tool" target="_blank" rel="noopener">Projectile data</a></li>
   </ul>
 
   <h3>Image tool</h3>
-  <form id="image-tool" action="/play.html" method="get">
+  <form id="image-tool" action="/play.html" method="get" target="_blank" rel="noopener">
     <input type="hidden" name="tool" value="image_tool">
     <label for="object">Object</label>
     <input id="object" name="object" type="search" list="objects" value="german_stug_iii_ausf_g" autocomplete="off" required>
