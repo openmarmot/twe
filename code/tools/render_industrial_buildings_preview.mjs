@@ -305,14 +305,13 @@ function main() {
         sprites[name + "_inside"] = load("code/images/" + name + "_inside.png");
     }
     sprites.t34 = load("code/engine/object_defs/vehicles/soviet/soviet_t34_76/images/t34_chassis.png");
-    sprites.warehouse = load("code/images/warehouse-outside.png");
     sprites.main_road = load("code/images/main_road.png");
     sprites.dirt_road = load("code/images/dirt_road.png");
     sprites.tree = load("code/images/pinus_sylvestris.png");
 
     const sheet = new Sheet(2800, 5520);
     draw_text(sheet, "EASTERN FRONT INDUSTRIAL BUILDINGS  1X GAME SCALE", 40, 28, 3);
-    draw_text(sheet, "OUTSIDE / INSIDE    SCALE: T-34 AND WAREHOUSE", 40, 62, 2);
+    draw_text(sheet, "OUTSIDE / INSIDE    SCALE: T-34 CHASSIS", 40, 62, 2);
 
     let y = 100;
     for (let i = 0; i < buildings.length; i++) {
@@ -325,11 +324,9 @@ function main() {
         y += Math.max(out.h, inn.h) + 48;
     }
 
-    draw_text(sheet, "WAREHOUSE", 40, y, 2);
-    sheet.blit(sprites.warehouse, 40, y + 24);
-    draw_text(sheet, "T-34 CHASSIS", 40 + sprites.warehouse.w + 40, y, 2);
-    sheet.blit(sprites.t34, 40 + sprites.warehouse.w + 40, y + 24);
-    y += sprites.warehouse.h + 72;
+    draw_text(sheet, "T-34 CHASSIS", 40, y, 2);
+    sheet.blit(sprites.t34, 40, y + 24);
+    y += sprites.t34.h + 72;
 
     y += 24;
     draw_text(sheet, "INDUSTRIAL YARD VIGNETTE", 40, y, 3);
@@ -346,7 +343,6 @@ function main() {
     sheet.blit(sprites.tree, 1980, road_y - 280);
     sheet.blit(sprites["machine_shop_outside"], 80, road_y + 180);
     sheet.blit(sprites["ruined_factory_outside"], 620, road_y + 160);
-    sheet.blit(sprites.warehouse, 1280, road_y + 140);
     sheet.blit(sprites.t34, 2140, road_y + 40, 90);
 
     write_png(OUT, sheet.w, sheet.h, sheet.rgba);

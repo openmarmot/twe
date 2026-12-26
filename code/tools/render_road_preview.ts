@@ -265,13 +265,12 @@ function main(): void {
         "dirt_road", "dirt_road_t", "dirt_road_cross", "dirt_road_end", "dirt_road_join",
         "country_track", "country_track_t", "country_track_cross", "country_track_end",
         "country_track_join",
-        "warehouse", "wooden_cottage", "village_house", "barn",
+        "wooden_cottage", "village_house", "barn",
         "townhouse_l", "village_church", "ruined_house",
         "factory_hall", "machine_shop", "freight_depot",
         "grain_mill", "ruined_factory",
     ];
     const image_for: Record<string, string> = {
-        "warehouse": "warehouse-outside",
         "wooden_cottage": "wooden_cottage_outside",
         "village_house": "village_house_outside",
         "barn": "barn_outside",
@@ -333,7 +332,7 @@ function blit_panel(
     let max_y = -Infinity;
     for (let i = 0; i < map_objects.length; i++) {
         const id = map_objects[i].world_builder_identity;
-        if (id !== "world_area_town" && id !== "warehouse"
+        if (id !== "world_area_town"
             && id !== "wooden_cottage" && id !== "village_house"
             && id !== "barn" && id !== "townhouse_l"
             && id !== "village_church" && id !== "ruined_house"
@@ -369,13 +368,12 @@ function blit_panel(
         "dirt_road", "dirt_road_t", "dirt_road_cross", "dirt_road_end", "dirt_road_join",
         "country_track", "country_track_t", "country_track_cross", "country_track_end",
         "country_track_join",
-        "warehouse", "wooden_cottage", "village_house", "barn",
+        "wooden_cottage", "village_house", "barn",
         "townhouse_l", "village_church", "ruined_house",
         "factory_hall", "machine_shop", "freight_depot",
         "grain_mill", "ruined_factory",
     ];
     const image_for: Record<string, string> = {
-        "warehouse": "warehouse-outside",
         "wooden_cottage": "wooden_cottage_outside",
         "village_house": "village_house_outside",
         "barn": "barn_outside",
@@ -548,7 +546,7 @@ function blit_panel_at(
             if (y > main_max_y) main_max_y = y;
             continue;
         }
-        if (id !== "world_area_town" && id !== "warehouse"
+        if (id !== "world_area_town"
             && id !== "wooden_cottage" && id !== "village_house"
             && id !== "barn" && id !== "townhouse_l"
             && id !== "village_church" && id !== "ruined_house"
@@ -594,13 +592,12 @@ function blit_panel_at(
         "dirt_road", "dirt_road_t", "dirt_road_cross", "dirt_road_end", "dirt_road_join",
         "country_track", "country_track_t", "country_track_cross", "country_track_end",
         "country_track_join",
-        "warehouse", "wooden_cottage", "village_house", "barn",
+        "wooden_cottage", "village_house", "barn",
         "townhouse_l", "village_church", "ruined_house",
         "factory_hall", "machine_shop", "freight_depot",
         "grain_mill", "ruined_factory",
     ];
     const image_for: Record<string, string> = {
-        "warehouse": "warehouse-outside",
         "wooden_cottage": "wooden_cottage_outside",
         "village_house": "village_house_outside",
         "barn": "barn_outside",

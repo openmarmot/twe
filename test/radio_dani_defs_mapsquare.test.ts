@@ -106,7 +106,7 @@ test("bicycle pedals fuel is a list and a building collision spawns dirt", () =>
     const building = new AIBuilding({
         world: world,
         world_coords: [4, 8],
-        name: "warehouse",
+        name: "factory_hall",
     });
     building.event_collision({
         is_projectile: true,

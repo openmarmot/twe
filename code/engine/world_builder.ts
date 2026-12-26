@@ -43,7 +43,6 @@ import "./object_defs/batteries/battery_feldfunk_2v.js";
 import "./object_defs/batteries/battery_vehicle_24v.js";
 import "./object_defs/batteries/battery_vehicle_6v.js";
 import "./object_defs/buildings/hangar.js";
-import "./object_defs/buildings/warehouse.js";
 import "./object_defs/buildings/wooden_cottage.js";
 import "./object_defs/buildings/village_house.js";
 import "./object_defs/buildings/barn.js";
