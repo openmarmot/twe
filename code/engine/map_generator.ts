@@ -243,6 +243,7 @@ export function generate_map(map_areas: any[]): any[] {
 
     // road graph first, then buildings / vegetation / clutter share the corridors
     const airport_boxes = collect_airport_boxes(map_objects);
+    nudge_towns_clear_of_airports(towns, airport_boxes);
     const network = generate_road_network(towns, world_size, airport_boxes);
     for (let i = 0; i < network.map_objects.length; i++) {
         map_objects.push(network.map_objects[i]);
@@ -399,6 +400,59 @@ function try_place_building(
     return candidate;
 }
 
+function town_hits_airport(x: number, y: number, boxes: AirportBox[], pad: number): boolean {
+    for (let i = 0; i < boxes.length; i++) {
+        const box = boxes[i];
+        if (x >= box.min_x - pad && x <= box.max_x + pad
+            && y >= box.min_y - pad && y <= box.max_y + pad) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function nudge_towns_clear_of_airports(towns: any[], boxes: AirportBox[]): void {
+    // runway strips run thousands of units from the airport origin, so the
+    // 5000 town/airport spawn separation can still leave a town on the strip.
+    const pad = 1600;
+    for (let ti = 0; ti < towns.length; ti++) {
+        const town = towns[ti];
+        for (let pass = 0; pass < 8; pass++) {
+            let moved = false;
+            for (let bi = 0; bi < boxes.length; bi++) {
+                const box = boxes[bi];
+                const x = town.world_coords[0];
+                const y = town.world_coords[1];
+                if (!town_hits_airport(x, y, [box], pad)) {
+                    continue;
+                }
+                const left = box.min_x - pad - 40;
+                const right = box.max_x + pad + 40;
+                const down = box.min_y - pad - 40;
+                const up = box.max_y + pad + 40;
+                const d_left = Math.abs(x - left);
+                const d_right = Math.abs(right - x);
+                const d_down = Math.abs(y - down);
+                const d_up = Math.abs(up - y);
+                const nearest = Math.min(d_left, d_right, d_down, d_up);
+                if (nearest === d_left) {
+                    town.world_coords = [left, y];
+                } else if (nearest === d_right) {
+                    town.world_coords = [right, y];
+                } else if (nearest === d_down) {
+                    town.world_coords = [x, down];
+                } else {
+                    town.world_coords = [x, up];
+                }
+                moved = true;
+            }
+            if (!moved) {
+                break;
+            }
+        }
+    }
+}
+
 function collect_airport_boxes(map_objects: any[]): AirportBox[] {
     const boxes: AirportBox[] = [];
     const airports = [];
@@ -438,6 +492,99 @@ function face_road_rotation(from: number[], to: number[]): number {
     return math_2d.get_normalized_angle(math_2d.get_rotation(from, to) + 180);
 }
 
+function shuffle_slots(slots: any[]): void {
+    random.shuffle(slots);
+}
+
+function add_poly_slots(
+    slots: any[], poly: number[][], spacing: number, setback: number,
+    sides: string, town: number[], max_dist: number
+): void {
+    if (poly === null || poly.length < 2) {
+        return;
+    }
+    const samples = sample_polyline(poly, spacing);
+    for (let si = 0; si < samples.length; si++) {
+        const px = samples[si][0];
+        const py = samples[si][1];
+        const dx = px - town[0];
+        const dy = py - town[1];
+        if (dx * dx + dy * dy > max_dist * max_dist) {
+            continue;
+        }
+        if (random.random() < 0.18) {
+            continue;
+        }
+        const txv = samples[si][2];
+        const tyv = samples[si][3];
+        const tlen = Math.sqrt(txv * txv + tyv * tyv) || 1;
+        const nx = -tyv / tlen;
+        const ny = txv / tlen;
+        const along = random.uniform(-spacing * 0.22, spacing * 0.22);
+        const extra = random.uniform(0, 36);
+        const cx = px + (txv / tlen) * along;
+        const cy = py + (tyv / tlen) * along;
+        const left = [cx + nx * (setback + extra), cy + ny * (setback + extra)];
+        const right = [cx - nx * (setback + extra), cy - ny * (setback + extra)];
+        if (sides !== "right") {
+            slots.push({
+                coords: left,
+                rotation: face_road_rotation(left, [cx, cy]),
+            });
+        }
+        if (sides !== "left") {
+            slots.push({
+                coords: right,
+                rotation: face_road_rotation(right, [cx, cy]),
+            });
+        }
+    }
+}
+
+function fill_from_slots(
+    identity: string, name: string, slots: any[], count: number,
+    corridors: any[], placed: any[], buildings: any[]
+): number {
+    let placed_count = 0;
+    for (let i = 0; i < slots.length && placed_count < count; i++) {
+        const slot = slots[i];
+        const placed_one = try_place_building(
+            identity, name, slot.coords, slot.rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+    return placed_count;
+}
+
+function fill_cluster(
+    identity: string, name: string, town: number[], count: number,
+    already: number, corridors: any[], placed: any[], buildings: any[]
+): void {
+    let placed_count = already;
+    let attempts = 0;
+    const max_attempts = count * 40;
+    while (placed_count < count && attempts < max_attempts) {
+        attempts += 1;
+        const ang = random.uniform(0, Math.PI * 2);
+        const rad = random.uniform(280, 1700);
+        const coords = [
+            town[0] + Math.cos(ang) * rad,
+            town[1] + Math.sin(ang) * rad,
+        ];
+        const rotation = random.choice([0, 90, 180, 270]);
+        const placed_one = try_place_building(
+            identity, name, coords, rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+}
+
 export function generate_street_village(
     town: any, corridors: any[], existing: any[], street: any = null
 ): any[] {
@@ -451,8 +598,10 @@ export function generate_street_village(
     const buildings = [];
     const tx = town.world_coords[0];
     const ty = town.world_coords[1];
+    const town_xy = [tx, ty];
     const main_half = road_corridor_half(ROAD_TYPES["main_road"]);
     const street_half = road_corridor_half(ROAD_TYPES["dirt_road"]);
+    const track_half = road_corridor_half(ROAD_TYPES["country_track"]);
     const count_warehouse = random.randint(2, 5);
     const count_building = random.randint(6, 14);
 
@@ -462,106 +611,85 @@ export function generate_street_village(
     const house_setback_main = main_half + house_half + 24;
     const warehouse_setback_street = street_half + warehouse_half + 24;
     const house_setback_street = street_half + house_half + 24;
+    const house_setback_track = track_half + house_half + 18;
+
+    const sides = street !== null && street.sides !== undefined
+        ? street.sides : "both";
+    const street_polys = [];
+    if (street !== null && street.streets !== undefined) {
+        for (let i = 0; i < street.streets.length; i++) {
+            street_polys.push(street.streets[i]);
+        }
+    }
 
     const warehouse_slots = [];
-    // lots along the highway, both sides, skipping the crossroads
-    const along_main = [-2100, -1200, 1200, 2100];
-    for (let i = 0; i < along_main.length; i++) {
-        warehouse_slots.push({
-            coords: [tx + along_main[i], ty - warehouse_setback_main],
-            rotation: 0,
-        });
-        warehouse_slots.push({
-            coords: [tx + along_main[i], ty + warehouse_setback_main],
-            rotation: 180,
-        });
-    }
-    // lots along the curved town street
-    const street_polys = [];
-    if (street !== null) {
-        street_polys.push(street.north);
-        street_polys.push(street.south);
+    if (street !== null && street.highway !== undefined
+        && street.highway.length >= 2) {
+        add_poly_slots(
+            warehouse_slots, street.highway, 820, warehouse_setback_main,
+            sides, town_xy, 2400
+        );
     }
     for (let pi = 0; pi < street_polys.length; pi++) {
-        const samples = sample_polyline(street_polys[pi], 900);
-        for (let si = 0; si < samples.length; si++) {
-            const px = samples[si][0];
-            const py = samples[si][1];
-            const txv = samples[si][2];
-            const tyv = samples[si][3];
-            const tlen = Math.sqrt(txv * txv + tyv * tyv) || 1;
-            const nx = -tyv / tlen;
-            const ny = txv / tlen;
-            const left = [px + nx * warehouse_setback_street, py + ny * warehouse_setback_street];
-            const right = [px - nx * warehouse_setback_street, py - ny * warehouse_setback_street];
-            warehouse_slots.push({
-                coords: left,
-                rotation: face_road_rotation(left, [px, py]),
-            });
-            warehouse_slots.push({
-                coords: right,
-                rotation: face_road_rotation(right, [px, py]),
-            });
-        }
-    }
-
-    let warehouses_placed = 0;
-    for (let i = 0; i < warehouse_slots.length && warehouses_placed < count_warehouse; i++) {
-        const slot = warehouse_slots[i];
-        const placed_one = try_place_building(
-            "warehouse", "old warehouse", slot.coords, slot.rotation, corridors, placed
+        add_poly_slots(
+            warehouse_slots, street_polys[pi], 860, warehouse_setback_street,
+            sides, town_xy, 2100
         );
-        if (placed_one !== null) {
-            buildings.push(placed_one);
-            warehouses_placed += 1;
-        }
     }
+    shuffle_slots(warehouse_slots);
+    const warehouses_placed = fill_from_slots(
+        "warehouse", "old warehouse", warehouse_slots, count_warehouse,
+        corridors, placed, buildings
+    );
+    fill_cluster(
+        "warehouse", "old warehouse", town_xy, count_warehouse,
+        warehouses_placed, corridors, placed, buildings
+    );
 
     const house_slots = [];
-    const house_main = [-2400, -1650, -900, 900, 1650, 2400];
-    for (let i = 0; i < house_main.length; i++) {
-        house_slots.push({
-            coords: [tx + house_main[i], ty - house_setback_main],
-            rotation: 0,
-        });
-        house_slots.push({
-            coords: [tx + house_main[i], ty + house_setback_main],
-            rotation: 180,
-        });
+    if (street !== null && street.highway !== undefined
+        && street.highway.length >= 2) {
+        add_poly_slots(
+            house_slots, street.highway, random.uniform(240, 340),
+            house_setback_main, sides, town_xy, 2300
+        );
     }
     for (let pi = 0; pi < street_polys.length; pi++) {
-        const samples = sample_polyline(street_polys[pi], 280);
-        for (let si = 0; si < samples.length; si++) {
-            const px = samples[si][0];
-            const py = samples[si][1];
-            const txv = samples[si][2];
-            const tyv = samples[si][3];
-            const tlen = Math.sqrt(txv * txv + tyv * tyv) || 1;
-            const nx = -tyv / tlen;
-            const ny = txv / tlen;
-            const left = [px + nx * house_setback_street, py + ny * house_setback_street];
-            const right = [px - nx * house_setback_street, py - ny * house_setback_street];
-            house_slots.push({
-                coords: left,
-                rotation: face_road_rotation(left, [px, py]),
-            });
-            house_slots.push({
-                coords: right,
-                rotation: face_road_rotation(right, [px, py]),
-            });
-        }
-    }
-
-    let houses_placed = 0;
-    for (let i = 0; i < house_slots.length && houses_placed < count_building; i++) {
-        const slot = house_slots[i];
-        const placed_one = try_place_building(
-            "square_building", "some sort of building", slot.coords, slot.rotation,
-            corridors, placed
+        add_poly_slots(
+            house_slots, street_polys[pi], random.uniform(230, 360),
+            house_setback_street, sides, town_xy, 2000
         );
-        if (placed_one !== null) {
-            buildings.push(placed_one);
-            houses_placed += 1;
+    }
+    shuffle_slots(house_slots);
+    const houses_placed = fill_from_slots(
+        "square_building", "some sort of building", house_slots, count_building,
+        corridors, placed, buildings
+    );
+    fill_cluster(
+        "square_building", "some sort of building", town_xy, count_building,
+        houses_placed, corridors, placed, buildings
+    );
+
+    if (street !== null && street.farms !== undefined) {
+        for (let fi = 0; fi < street.farms.length; fi++) {
+            const farm = street.farms[fi];
+            const farm_count = random.randint(1, 3);
+            const farm_slots = [];
+            for (let n = 0; n < 8; n++) {
+                const ang = random.uniform(0, Math.PI * 2);
+                const rad = house_setback_track + random.uniform(20, 160);
+                farm_slots.push({
+                    coords: [
+                        farm[0] + Math.cos(ang) * rad,
+                        farm[1] + Math.sin(ang) * rad,
+                    ],
+                    rotation: random.choice([0, 90, 180, 270]),
+                });
+            }
+            fill_from_slots(
+                "square_building", "some sort of building", farm_slots,
+                farm_count, corridors, placed, buildings
+            );
         }
     }
 

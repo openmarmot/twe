@@ -2,7 +2,8 @@
  * repo : https://github.com/openmarmot/twe
  *
  * notes : road graph used by map generation. main_road stays straight;
- * dirt_road and country_track use gentle polylines.
+ * dirt_road and country_track use gentle polylines. towns keep their
+ * scattered (x, y) and connect to the highway with dirt roads.
  */
 
 import * as random from "../ts_compat/random.js";
@@ -34,21 +35,28 @@ export type AirportBox = {
 export type TownStreet = {
     town_x: number;
     town_y: number;
-    north: number[][];
-    south: number[][];
-    track: number[][];
+    streets: number[][][];
+    tracks: number[][][];
+    farms: number[][];
+    highway: number[][];
+    on_main: boolean;
+    layout: string;
+    sides: string;
 };
 
 export type RoadNetwork = {
     segments: RoadSegment[];
     corridors: RoadCorridor[];
     map_objects: MapObject[];
+    main_axis: string;
+    main_offset: number;
     main_y: number;
     map_half: number;
     streets: TownStreet[];
 };
 
 const TILE_STEP = 210;
+const ON_MAIN_DIST = 340;
 
 function copy_coord(c: number[]): number[] {
     return [c[0], c[1]];
@@ -161,17 +169,55 @@ function make_curve(
     return points;
 }
 
+function densify_segment(start: number[], end: number[], step: number): number[][] {
+    const dist = math_2d.get_distance(start, end);
+    const points = [copy_coord(start)];
+    if (dist < 1) {
+        return points;
+    }
+    const count = Math.max(1, Math.ceil(dist / step));
+    for (let i = 1; i <= count; i++) {
+        const t = i / count;
+        points.push([
+            start[0] + (end[0] - start[0]) * t,
+            start[1] + (end[1] - start[1]) * t,
+        ]);
+    }
+    return points;
+}
+
 function box_hits_point(box: AirportBox, x: number, y: number, pad: number): boolean {
     return x >= box.min_x - pad && x <= box.max_x + pad
         && y >= box.min_y - pad && y <= box.max_y + pad;
 }
 
+function point_hits_airports(
+    x: number, y: number, boxes: AirportBox[], pad: number
+): boolean {
+    for (let b = 0; b < boxes.length; b++) {
+        if (box_hits_point(boxes[b], x, y, pad)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function polyline_hits_airports(
     points: number[][], boxes: AirportBox[], pad: number
 ): boolean {
+    if (boxes.length === 0 || points.length === 0) {
+        return false;
+    }
     for (let i = 0; i < points.length; i++) {
-        for (let b = 0; b < boxes.length; b++) {
-            if (box_hits_point(boxes[b], points[i][0], points[i][1], pad)) {
+        if (point_hits_airports(points[i][0], points[i][1], boxes, pad)) {
+            return true;
+        }
+        if (i === 0) {
+            continue;
+        }
+        const samples = densify_segment(points[i - 1], points[i], 70);
+        for (let s = 0; s < samples.length; s++) {
+            if (point_hits_airports(samples[s][0], samples[s][1], boxes, pad)) {
                 return true;
             }
         }
@@ -179,34 +225,88 @@ function polyline_hits_airports(
     return false;
 }
 
-function choose_main_y(towns: any[], boxes: AirportBox[], map_half: number): number {
-    let main_y = 0;
-    if (towns.length > 0) {
-        let y_sum = 0;
-        for (let i = 0; i < towns.length; i++) {
-            y_sum += towns[i].world_coords[1];
-        }
-        main_y = y_sum / towns.length;
+function clamp_offset(value: number, map_half: number): number {
+    if (value > map_half - 200) {
+        return map_half - 200;
     }
-    const pad = road_corridor_half(ROAD_TYPES["main_road"]) + 80;
-    for (let pass = 0; pass < 8; pass++) {
+    if (value < -map_half + 200) {
+        return -map_half + 200;
+    }
+    return value;
+}
+
+function choose_main_axis(towns: any[]): string {
+    if (towns.length <= 1) {
+        return random.choice(["horizontal", "vertical"]);
+    }
+    let min_x = towns[0].world_coords[0];
+    let max_x = min_x;
+    let min_y = towns[0].world_coords[1];
+    let max_y = min_y;
+    for (let i = 1; i < towns.length; i++) {
+        const x = towns[i].world_coords[0];
+        const y = towns[i].world_coords[1];
+        if (x < min_x) {
+            min_x = x;
+        }
+        if (x > max_x) {
+            max_x = x;
+        }
+        if (y < min_y) {
+            min_y = y;
+        }
+        if (y > max_y) {
+            max_y = y;
+        }
+    }
+    const span_x = max_x - min_x;
+    const span_y = max_y - min_y;
+    if (Math.abs(span_x - span_y) < 900 && random.random() < 0.45) {
+        return random.choice(["horizontal", "vertical"]);
+    }
+    if (span_y > span_x) {
+        return "vertical";
+    }
+    return "horizontal";
+}
+
+function choose_main_offset(
+    towns: any[], boxes: AirportBox[], map_half: number, axis: string
+): number {
+    let offset = 0;
+    if (towns.length === 1) {
+        const town = towns[0].world_coords;
+        const base = axis === "horizontal" ? town[1] : town[0];
+        if (random.random() < 0.55) {
+            offset = base;
+        } else {
+            offset = base + random.choice([-1, 1]) * random.uniform(700, 1800);
+        }
+    } else if (towns.length > 1) {
+        let sum = 0;
+        for (let i = 0; i < towns.length; i++) {
+            sum += axis === "horizontal"
+                ? towns[i].world_coords[1]
+                : towns[i].world_coords[0];
+        }
+        offset = sum / towns.length;
+    }
+    const pad = road_corridor_half(ROAD_TYPES["main_road"]) + 160;
+    for (let pass = 0; pass < 10; pass++) {
         let moved = false;
         for (let i = 0; i < boxes.length; i++) {
             const box = boxes[i];
-            if (main_y >= box.min_y - pad && main_y <= box.max_y + pad) {
-                const up = box.min_y - pad - 40;
-                const down = box.max_y + pad + 40;
-                if (Math.abs(main_y - up) <= Math.abs(down - main_y)) {
-                    main_y = up;
+            const lo = axis === "horizontal" ? box.min_y : box.min_x;
+            const hi = axis === "horizontal" ? box.max_y : box.max_x;
+            if (offset >= lo - pad && offset <= hi + pad) {
+                const up = lo - pad - 40;
+                const down = hi + pad + 40;
+                if (Math.abs(offset - up) <= Math.abs(down - offset)) {
+                    offset = up;
                 } else {
-                    main_y = down;
+                    offset = down;
                 }
-                if (main_y > map_half - 200) {
-                    main_y = map_half - 200;
-                }
-                if (main_y < -map_half + 200) {
-                    main_y = -map_half + 200;
-                }
+                offset = clamp_offset(offset, map_half);
                 moved = true;
             }
         }
@@ -214,7 +314,82 @@ function choose_main_y(towns: any[], boxes: AirportBox[], map_half: number): num
             break;
         }
     }
-    return main_y;
+    return clamp_offset(offset, map_half);
+}
+
+function closest_on_main(
+    tx: number, ty: number, axis: string, offset: number, map_half: number
+): number[] {
+    if (axis === "horizontal") {
+        let x = tx;
+        if (x > map_half) {
+            x = map_half;
+        }
+        if (x < -map_half) {
+            x = -map_half;
+        }
+        return [x, offset];
+    }
+    let y = ty;
+    if (y > map_half) {
+        y = map_half;
+    }
+    if (y < -map_half) {
+        y = -map_half;
+    }
+    return [offset, y];
+}
+
+function dist_to_main(
+    tx: number, ty: number, axis: string, offset: number
+): number {
+    if (axis === "horizontal") {
+        return Math.abs(ty - offset);
+    }
+    return Math.abs(tx - offset);
+}
+
+function slide_join_along_main(
+    join: number[], axis: string, boxes: AirportBox[], pad: number, map_half: number
+): number[] {
+    if (!point_hits_airports(join[0], join[1], boxes, pad)) {
+        return copy_coord(join);
+    }
+    for (let step = 200; step <= 8000; step += 200) {
+        for (let s = 0; s < 2; s++) {
+            const dir = s === 0 ? 1 : -1;
+            const cand = copy_coord(join);
+            if (axis === "horizontal") {
+                cand[0] = join[0] + dir * step;
+                if (cand[0] > map_half - 80 || cand[0] < -map_half + 80) {
+                    continue;
+                }
+            } else {
+                cand[1] = join[1] + dir * step;
+                if (cand[1] > map_half - 80 || cand[1] < -map_half + 80) {
+                    continue;
+                }
+            }
+            if (!point_hits_airports(cand[0], cand[1], boxes, pad)) {
+                return cand;
+            }
+        }
+    }
+    return copy_coord(join);
+}
+
+function offset_from_main_edge(
+    join: number[], town: number[], axis: string, inset: number
+): number[] {
+    const edge = copy_coord(join);
+    if (axis === "horizontal") {
+        const side = town[1] >= join[1] ? 1 : -1;
+        edge[1] = join[1] + side * inset;
+    } else {
+        const side = town[0] >= join[0] ? 1 : -1;
+        edge[0] = join[0] + side * inset;
+    }
+    return edge;
 }
 
 function lay_straight_axis(
@@ -300,7 +475,237 @@ function safe_curve(
             return points;
         }
     }
-    return [copy_coord(start), copy_coord(end)];
+    const straight = densify_segment(start, end, 80);
+    if (!polyline_hits_airports(straight, boxes, pad)) {
+        return [copy_coord(start), copy_coord(end)];
+    }
+    return [];
+}
+
+function box_waypoints(box: AirportBox, pad: number): number[][] {
+    const extra = pad + 220;
+    const min_x = box.min_x - extra;
+    const max_x = box.max_x + extra;
+    const min_y = box.min_y - extra;
+    const max_y = box.max_y + extra;
+    const mid_x = (box.min_x + box.max_x) / 2;
+    const mid_y = (box.min_y + box.max_y) / 2;
+    return [
+        [min_x, min_y], [max_x, min_y], [min_x, max_y], [max_x, max_y],
+        [mid_x, min_y], [mid_x, max_y], [min_x, mid_y], [max_x, mid_y],
+    ];
+}
+
+function path_clear(
+    points: number[][], boxes: AirportBox[], pad: number
+): boolean {
+    return points.length >= 2 && !polyline_hits_airports(points, boxes, pad);
+}
+
+function concat_paths(a: number[][], b: number[][]): number[][] {
+    const out = [];
+    for (let i = 0; i < a.length; i++) {
+        out.push(copy_coord(a[i]));
+    }
+    for (let i = 1; i < b.length; i++) {
+        out.push(copy_coord(b[i]));
+    }
+    return out;
+}
+
+function route_leg(
+    start: number[], end: number[], amplitude: number, waves: number,
+    boxes: AirportBox[], pad: number
+): number[][] {
+    const curved = safe_curve(start, end, amplitude, waves, boxes, pad);
+    if (curved.length >= 2) {
+        return curved;
+    }
+    return [];
+}
+
+function route_around_airports(
+    start: number[], end: number[], amplitude: number, waves: number,
+    boxes: AirportBox[], pad: number
+): number[][] {
+    const direct = route_leg(start, end, amplitude, waves, boxes, pad);
+    if (direct.length >= 2) {
+        return direct;
+    }
+    let best: number[][] = [];
+    let best_len = Infinity;
+    for (let b = 0; b < boxes.length; b++) {
+        const wps = box_waypoints(boxes[b], pad);
+        for (let w = 0; w < wps.length; w++) {
+            const wp = wps[w];
+            if (point_hits_airports(wp[0], wp[1], boxes, pad)) {
+                continue;
+            }
+            const leg_a = route_leg(start, wp, amplitude * 0.6, waves, boxes, pad);
+            const leg_b = route_leg(wp, end, amplitude * 0.6, waves, boxes, pad);
+            if (leg_a.length < 2 || leg_b.length < 2) {
+                continue;
+            }
+            const path = concat_paths(leg_a, leg_b);
+            if (!path_clear(path, boxes, pad)) {
+                continue;
+            }
+            const length = polyline_length(path);
+            if (length < best_len) {
+                best = path;
+                best_len = length;
+            }
+        }
+    }
+    if (best.length >= 2) {
+        return best;
+    }
+    for (let b = 0; b < boxes.length; b++) {
+        const wps = box_waypoints(boxes[b], pad);
+        for (let i = 0; i < wps.length; i++) {
+            for (let j = i + 1; j < wps.length; j++) {
+                const a = wps[i];
+                const c = wps[j];
+                if (point_hits_airports(a[0], a[1], boxes, pad)
+                    || point_hits_airports(c[0], c[1], boxes, pad)) {
+                    continue;
+                }
+                const leg_a = route_leg(start, a, amplitude * 0.45, 1.2, boxes, pad);
+                const leg_b = route_leg(a, c, amplitude * 0.45, 1.2, boxes, pad);
+                const leg_c = route_leg(c, end, amplitude * 0.45, 1.2, boxes, pad);
+                if (leg_a.length < 2 || leg_b.length < 2 || leg_c.length < 2) {
+                    continue;
+                }
+                const path = concat_paths(concat_paths(leg_a, leg_b), leg_c);
+                if (!path_clear(path, boxes, pad)) {
+                    continue;
+                }
+                const length = polyline_length(path);
+                if (length < best_len) {
+                    best = path;
+                    best_len = length;
+                }
+            }
+        }
+    }
+    if (best.length >= 2) {
+        return best;
+    }
+    return [];
+}
+
+function heading_unit(from: number[], to: number[]): number[] {
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1e-6) {
+        return [1, 0];
+    }
+    return [dx / len, dy / len];
+}
+
+function rotate_unit(u: number[], radians: number): number[] {
+    const c = Math.cos(radians);
+    const s = Math.sin(radians);
+    return [u[0] * c - u[1] * s, u[0] * s + u[1] * c];
+}
+
+function add_dirt_road(
+    network: RoadNetwork, points: number[][],
+    cap_start: boolean, cap_end: boolean,
+    join_start: boolean, join_end: boolean
+): void {
+    if (points.length < 2) {
+        return;
+    }
+    add_polyline_segments(network, points, "dirt_road");
+    lay_polyline(
+        network.map_objects, points, "dirt_road",
+        cap_start, cap_end, join_start, join_end
+    );
+}
+
+function add_country_track(
+    network: RoadNetwork, points: number[][]
+): void {
+    if (points.length < 2) {
+        return;
+    }
+    add_polyline_segments(network, points, "country_track");
+    lay_polyline(
+        network.map_objects, points, "country_track",
+        false, true, true, false
+    );
+}
+
+function local_street_axis(
+    town: number[], connector: number[][] | null, axis: string
+): number[] {
+    let base = [1, 0];
+    if (connector !== null && connector.length >= 2) {
+        const heading = heading_unit(
+            connector[connector.length - 2], connector[connector.length - 1]
+        );
+        base = [-heading[1], heading[0]];
+    } else if (axis === "vertical") {
+        base = [0, 1];
+    }
+    const jitter = random.uniform(-0.28, 0.28);
+    return rotate_unit(base, jitter);
+}
+
+function make_town_street(
+    town: number[], dir: number[], half_len: number,
+    boxes: AirportBox[], pad: number
+): number[][] {
+    const start = [
+        town[0] - dir[0] * half_len,
+        town[1] - dir[1] * half_len,
+    ];
+    const end = [
+        town[0] + dir[0] * half_len,
+        town[1] + dir[1] * half_len,
+    ];
+    return route_around_airports(start, end, 90, 1.5, boxes, pad);
+}
+
+function make_branch_street(
+    town: number[], dir: number[], length: number,
+    boxes: AirportBox[], pad: number
+): number[][] {
+    const end = [
+        town[0] + dir[0] * length,
+        town[1] + dir[1] * length,
+    ];
+    return route_around_airports(town, end, 70, 1.4, boxes, pad);
+}
+
+function highway_stretch(
+    town: number[], axis: string, offset: number, map_half: number
+): number[][] {
+    const join = closest_on_main(town[0], town[1], axis, offset, map_half);
+    const reach = 2200;
+    if (axis === "horizontal") {
+        const x0 = Math.max(-map_half, join[0] - reach);
+        const x1 = Math.min(map_half, join[0] + reach);
+        return [[x0, offset], [x1, offset]];
+    }
+    const y0 = Math.max(-map_half, join[1] - reach);
+    const y1 = Math.min(map_half, join[1] + reach);
+    return [[offset, y0], [offset, y1]];
+}
+
+function pick_track_anchor(streets: number[][][], town: number[]): number[] {
+    if (streets.length === 0) {
+        return copy_coord(town);
+    }
+    const street = random.choice(streets);
+    const length = polyline_length(street);
+    if (length < 80) {
+        return copy_coord(town);
+    }
+    const dist = random.uniform(length * 0.25, length * 0.8);
+    return point_along(street, dist);
 }
 
 export function generate_road_network(
@@ -310,77 +715,186 @@ export function generate_road_network(
         segments: [],
         corridors: [],
         map_objects: [],
+        main_axis: "horizontal",
+        main_offset: 0,
         main_y: 0,
         map_half: map_half,
         streets: [],
     };
 
-    const main_y = choose_main_y(towns, airport_boxes, map_half);
-    network.main_y = main_y;
-    add_segment(
-        network,
-        [-map_half, main_y],
-        [map_half, main_y],
-        "main_road"
-    );
-    lay_straight_axis(
-        network.map_objects,
-        [-map_half, main_y],
-        [map_half, main_y],
-        "main_road"
-    );
+    const axis = choose_main_axis(towns);
+    const offset = choose_main_offset(towns, airport_boxes, map_half, axis);
+    network.main_axis = axis;
+    network.main_offset = offset;
+    network.main_y = axis === "horizontal" ? offset : 0;
 
-    const street_half = 1500;
+    let main_start;
+    let main_end;
+    if (axis === "horizontal") {
+        main_start = [-map_half, offset];
+        main_end = [map_half, offset];
+    } else {
+        main_start = [offset, -map_half];
+        main_end = [offset, map_half];
+    }
+    add_segment(network, main_start, main_end, "main_road");
+    lay_straight_axis(network.map_objects, main_start, main_end, "main_road");
+
     const main_half = road_half_width(ROAD_TYPES["main_road"]);
     const dirt_half = road_half_width(ROAD_TYPES["dirt_road"]);
-    const dirt_pad = road_corridor_half(ROAD_TYPES["dirt_road"]);
-    const track_pad = road_corridor_half(ROAD_TYPES["country_track"]);
+    const dirt_pad = road_corridor_half(ROAD_TYPES["dirt_road"]) + 90;
+    const track_pad = road_corridor_half(ROAD_TYPES["country_track"]) + 90;
+    const join_inset = main_half - 42;
 
     for (let ti = 0; ti < towns.length; ti++) {
         const town = towns[ti];
-        let tx = town.world_coords[0];
-        town.world_coords = [tx, main_y];
-        for (let b = 0; b < airport_boxes.length; b++) {
-            if (box_hits_point(airport_boxes[b], tx, main_y, 900)) {
-                tx = airport_boxes[b].max_x + 1200;
-                town.world_coords = [tx, main_y];
+        const tx = town.world_coords[0];
+        const ty = town.world_coords[1];
+        const town_xy = [tx, ty];
+        const streets: number[][][] = [];
+        const tracks: number[][][] = [];
+        const farms: number[][] = [];
+        const layout = random.choice([
+            "through", "t_junction", "crossroads", "cluster",
+        ]);
+        const sides = random.choice(["both", "both", "left", "right"]);
+        const on_main = dist_to_main(tx, ty, axis, offset) <= ON_MAIN_DIST;
+        let connector: number[][] | null = null;
+
+        if (!on_main) {
+            let join = closest_on_main(tx, ty, axis, offset, map_half);
+            join = slide_join_along_main(
+                join, axis, airport_boxes, dirt_pad + 40, map_half
+            );
+            const edge = offset_from_main_edge(join, town_xy, axis, join_inset);
+            connector = route_around_airports(
+                edge, town_xy, 140, 1.5, airport_boxes, dirt_pad
+            );
+            if (connector.length >= 2) {
+                add_dirt_road(network, connector, false, false, true, true);
+                streets.push(connector);
             }
         }
 
-        const north = safe_curve(
-            [tx, main_y - street_half],
-            [tx, main_y - main_half + 42],
-            110,
-            1.6,
-            airport_boxes,
-            dirt_pad
+        const street_dir = local_street_axis(town_xy, connector, axis);
+        const perp = [-street_dir[1], street_dir[0]];
+        let half_len = random.uniform(1250, 1850);
+        if (layout === "cluster") {
+            half_len = random.uniform(720, 1150);
+        }
+        let through = make_town_street(
+            town_xy, street_dir, half_len, airport_boxes, dirt_pad
         );
-        const south = safe_curve(
-            [tx, main_y + main_half - 42],
-            [tx, main_y + street_half],
-            110,
-            1.6,
-            airport_boxes,
-            dirt_pad
-        );
-        add_polyline_segments(network, north, "dirt_road");
-        add_polyline_segments(network, south, "dirt_road");
-        lay_polyline(network.map_objects, north, "dirt_road", true, false, false, true);
-        lay_polyline(network.map_objects, south, "dirt_road", false, true, true, false);
+        if (through.length < 2) {
+            through = make_town_street(
+                town_xy, street_dir, 640, airport_boxes, dirt_pad
+            );
+        }
+        if (through.length >= 2) {
+            add_dirt_road(
+                network, through, true, true, false, false
+            );
+            streets.push(through);
+        }
 
-        const track_anchor = point_along(south, Math.min(780, polyline_length(south) * 0.55));
-        const track_start = [track_anchor[0] + dirt_half - 28, track_anchor[1]];
-        const track_end = [track_start[0] + 860, track_start[1] + random.uniform(-90, 90)];
-        const track = safe_curve(track_start, track_end, 70, 1.4, airport_boxes, track_pad);
-        add_polyline_segments(network, track, "country_track");
-        lay_polyline(network.map_objects, track, "country_track", false, true, true, false);
+        if (layout === "t_junction" || layout === "crossroads") {
+            const branch_len = random.uniform(780, 1450);
+            const side = random.choice([-1, 1]);
+            const branch_dir = [perp[0] * side, perp[1] * side];
+            if (layout === "crossroads") {
+                const cross = make_town_street(
+                    town_xy, perp, branch_len, airport_boxes, dirt_pad
+                );
+                if (cross.length >= 2) {
+                    add_dirt_road(network, cross, true, true, false, false);
+                    streets.push(cross);
+                }
+            } else {
+                const branch = make_branch_street(
+                    town_xy, branch_dir, branch_len, airport_boxes, dirt_pad
+                );
+                if (branch.length >= 2) {
+                    add_dirt_road(network, branch, false, true, true, false);
+                    streets.push(branch);
+                }
+            }
+        }
+
+        if (on_main && dist_to_main(tx, ty, axis, offset) > 80) {
+            let join = closest_on_main(tx, ty, axis, offset, map_half);
+            join = slide_join_along_main(
+                join, axis, airport_boxes, dirt_pad + 40, map_half
+            );
+            const edge = offset_from_main_edge(join, town_xy, axis, join_inset);
+            const stub = route_around_airports(
+                edge, town_xy, 60, 1.2, airport_boxes, dirt_pad
+            );
+            if (stub.length >= 2) {
+                add_dirt_road(network, stub, false, false, true, true);
+                streets.push(stub);
+            }
+        }
+
+        if (streets.length === 0) {
+            const fallback = make_town_street(
+                town_xy, street_dir, 520, airport_boxes, dirt_pad
+            );
+            if (fallback.length >= 2) {
+                add_dirt_road(network, fallback, true, true, false, false);
+                streets.push(fallback);
+            }
+        }
+
+        const track_count = random.randint(0, 2);
+        const cardinals = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        random.shuffle(cardinals);
+        for (let k = 0; k < track_count; k++) {
+            let placed = false;
+            for (let d = 0; d < cardinals.length && !placed; d++) {
+                const dir = cardinals[(k + d) % cardinals.length];
+                const anchor = pick_track_anchor(streets, town_xy);
+                const start = [
+                    anchor[0] + dir[0] * (dirt_half - 28),
+                    anchor[1] + dir[1] * (dirt_half - 28),
+                ];
+                const length = random.uniform(520, 1480);
+                const end = [
+                    start[0] + dir[0] * length + random.uniform(-80, 80),
+                    start[1] + dir[1] * length + random.uniform(-80, 80),
+                ];
+                const track = route_around_airports(
+                    start, end, 70, 1.4, airport_boxes, track_pad
+                );
+                if (track.length < 2 || polyline_hits_airports(
+                    track, airport_boxes, track_pad
+                )) {
+                    continue;
+                }
+                add_country_track(network, track);
+                tracks.push(track);
+                if (length > 760 && random.random() < 0.5) {
+                    const tip = track[track.length - 1];
+                    farms.push([
+                        tip[0] + dir[0] * 180 + random.uniform(-40, 40),
+                        tip[1] + dir[1] * 180 + random.uniform(-40, 40),
+                    ]);
+                }
+                placed = true;
+            }
+        }
 
         network.streets.push({
             town_x: tx,
-            town_y: main_y,
-            north: north,
-            south: south,
-            track: track,
+            town_y: ty,
+            streets: streets,
+            tracks: tracks,
+            farms: farms,
+            highway: on_main
+                ? highway_stretch(town_xy, axis, offset, map_half)
+                : [],
+            on_main: on_main,
+            layout: layout,
+            sides: sides,
         });
     }
 
