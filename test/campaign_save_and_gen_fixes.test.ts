@@ -372,16 +372,9 @@ test("none and contested defenders are handled, single factions still hold areas
     assert.deepEqual(expected, ["contested", "german", "none", "soviet"]);
 });
 
-test("generate_map_area_rail_yard logs its own name", () => {
-    const log_at = log.data_log.length;
+test("generate_map_area_rail_yard creates a rail yard world area", () => {
     const objects = map_generator.generate_map_area_rail_yard([10, 20], "rail_yard");
     assert.ok(objects.length >= 1);
-    const added = [];
-    for (let i = log_at; i < log.data_log.length; i++) {
-        added.push(log.data_log[i]["data"]);
-    }
-    assert.ok(added.indexOf("map_generator.generate_map_area_rail_yard: not implemented") !== -1);
-    for (let i = 0; i < added.length; i++) {
-        assert.equal(added[i].indexOf("world_builder.generate_world_area_rail_yard"), -1);
-    }
+    assert.equal(objects[0].world_builder_identity, "world_area_rail_yard");
+    assert.deepEqual(objects[0].world_coords, [10, 20]);
 });

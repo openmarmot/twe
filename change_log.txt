@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 26 2026
+- added five Eastern Front industrial buildings: factory_hall, machine_shop, freight_depot, grain_mill, and ruined_factory, placed around rail yards and town outskirts
 - replaced square_building with six Eastern Front village buildings: wooden_cottage, village_house, barn, townhouse_l, village_church, and ruined_house, with street-village map generation and debug spawn entries
 - main_road axis and offset now vary by map archetype, towns join a highway-anchored dirt_road graph with town-to-town backroads, and nearby local streets T-junction the highway instead of leaving a stub across it
 - towns stay at their scattered map positions and connect to a varied main_road / dirt_road network instead of lining up on one highway

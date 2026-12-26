@@ -36,6 +36,38 @@ export function add_rect_wall_circles(
     push_span(half_w - inset, -half_h + inset, half_w - inset, half_h - inset, false);
 }
 
+export function add_circle_wall_circles(
+    z: any,
+    cx: number,
+    cy: number,
+    ring_radius: number,
+    radius: number,
+    gap_angle: number | null,
+    gap_half: number,
+): void {
+    const spacing = radius * 1.35;
+    const steps = Math.max(8, Math.round((Math.PI * 2 * ring_radius) / spacing));
+    for (let i = 0; i < steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        if (gap_angle !== null) {
+            let diff = ang - gap_angle;
+            while (diff > Math.PI) {
+                diff -= Math.PI * 2;
+            }
+            while (diff < -Math.PI) {
+                diff += Math.PI * 2;
+            }
+            if (Math.abs(diff) < gap_half) {
+                continue;
+            }
+        }
+        z.bounding_circles.push([
+            [cx + Math.cos(ang) * ring_radius, cy + Math.sin(ang) * ring_radius],
+            radius,
+        ]);
+    }
+}
+
 export function add_polyline_circles(
     z: any,
     points: number[][],

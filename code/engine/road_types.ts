@@ -210,6 +210,11 @@ export const BUILDING_SPRITE_HALF: Record<string, number> = {
     "townhouse_l": 198,
     "village_church": 248,
     "ruined_house": 155,
+    "factory_hall": 323,
+    "machine_shop": 224,
+    "freight_depot": 288,
+    "grain_mill": 256,
+    "ruined_factory": 272,
 };
 
 export function building_half_extent(identity: string): number {
