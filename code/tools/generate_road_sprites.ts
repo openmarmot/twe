@@ -26,6 +26,8 @@ type RoadPaint = {
     grain: number;
     rut_half: number;
     rut_offset: number;
+    rut_wear: number;
+    center_mix: number;
 };
 
 const PAINTS: RoadPaint[] = [
@@ -38,6 +40,8 @@ const PAINTS: RoadPaint[] = [
         grain: 9,
         rut_half: 7,
         rut_offset: 28,
+        rut_wear: 0.72,
+        center_mix: 0,
     },
     {
         id: "dirt_road",
@@ -48,16 +52,21 @@ const PAINTS: RoadPaint[] = [
         grain: 11,
         rut_half: 8,
         rut_offset: 24,
+        rut_wear: 0.72,
+        center_mix: 0,
     },
     {
+        // Worn two-track cart path. Dusty earth close to ground (128, 102, 77).
         id: "country_track",
         width: 86,
-        surface: [118, 108, 74],
-        rut: [108, 86, 62],
-        center: [112, 114, 78],
-        grain: 13,
-        rut_half: 9,
-        rut_offset: 22,
+        surface: [127, 102, 77],
+        rut: [105, 82, 60],
+        center: [134, 110, 85],
+        grain: 8,
+        rut_half: 6,
+        rut_offset: 19,
+        rut_wear: 0.58,
+        center_mix: 0.40,
     },
 ];
 
@@ -131,16 +140,16 @@ function paint_surface(
     if (rut_d < paint.rut_half + 3) {
         const t = 1 - Math.min(1, rut_d / (paint.rut_half + 3));
         const wear = t * t;
-        r = mix(r, paint.rut[0], wear * 0.72);
-        gc = mix(gc, paint.rut[1], wear * 0.72);
-        b = mix(b, paint.rut[2], wear * 0.72);
+        r = mix(r, paint.rut[0], wear * paint.rut_wear);
+        gc = mix(gc, paint.rut[1], wear * paint.rut_wear);
+        b = mix(b, paint.rut[2], wear * paint.rut_wear);
     }
 
     if (paint.center !== null && Math.abs(across) < paint.rut_offset - paint.rut_half) {
-        const grass = 0.45 + 0.35 * n;
-        r = mix(r, paint.center[0], grass);
-        gc = mix(gc, paint.center[1], grass);
-        b = mix(b, paint.center[2], grass);
+        const packed = paint.center_mix + 0.12 * n;
+        r = mix(r, paint.center[0], packed);
+        gc = mix(gc, paint.center[1], packed);
+        b = mix(b, paint.center[2], packed);
     }
 
     return [r, gc, b];
