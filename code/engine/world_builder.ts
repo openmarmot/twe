@@ -145,7 +145,7 @@ import "./object_defs/terrain/dani.js";
 import "./object_defs/terrain/grid_50_foot.js";
 import "./object_defs/terrain/ground_cover.js";
 import "./object_defs/terrain/pinus_sylvestris.js";
-import "./object_defs/terrain/road_300.js";
+import "./object_defs/terrain/roads.js";
 import "./object_defs/terrain/terrain_green.js";
 import "./object_defs/terrain/terrain_mottled_transparent.js";
 import "./object_defs/terrain/wood_log.js";

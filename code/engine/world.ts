@@ -77,7 +77,18 @@ function format_float_list(coords: any): string {
 // the map. projectiles and effects are excluded by their flags instead.
 const MAP_FIXTURE_IDENTITIES = new Set([
     "pinus_sylvestris",
-    "road_300",
+    "main_road",
+    "main_road_t",
+    "main_road_cross",
+    "main_road_end",
+    "dirt_road",
+    "dirt_road_t",
+    "dirt_road_cross",
+    "dirt_road_end",
+    "country_track",
+    "country_track_t",
+    "country_track_cross",
+    "country_track_end",
     "concrete_square",
     "grid_50_foot",
 ]);
