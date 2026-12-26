@@ -1219,6 +1219,8 @@ function apply_window_style(): void {
     }
     visible_canvas.style.display = "block";
     visible_canvas.style.background = "#000";
+    visible_canvas.style.outline = "none";
+    visible_canvas.style.border = "none";
 }
 
 function ensure_visible(width: number, height: number): void {
