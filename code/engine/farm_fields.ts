@@ -9,6 +9,7 @@ import * as random from "../ts_compat/random.js";
 
 import { MapObject } from "./map_object.js";
 import {
+    FENCE_LENGTH,
     FIELD_OPAQUE_HALF,
     FIELD_TILE_STEP,
 } from "./farm_identities.js";
@@ -353,11 +354,44 @@ function edge_point(plot: FieldPlot, edge: number, t: number, outset: number): n
     return local_to_world(plot.cx, plot.cy, plot.rotation, lx, ly);
 }
 
-function edge_rotation(plot: FieldPlot, edge: number): number {
+export function wooden_fence_world_axis(rotation: number): number[] {
+    // wooden_fence.png is FENCE_LENGTH x FENCE_WIDTH with the rail along +X
+    // at rotation 0. pygame.transform.rotozoom(+angle) rotates CCW in y-down
+    // world space, matching graphics_2d_pygame.reset_pygame_image.
+    const rad = rotation * Math.PI / 180;
+    return [Math.cos(rad), -Math.sin(rad)];
+}
+
+export function field_edge_world_axis(plot_rotation: number, edge: number): number[] {
+    const dummy: FieldPlot = {
+        cx: 0,
+        cy: 0,
+        rotation: plot_rotation,
+        half_w: 100,
+        half_h: 80,
+        identity: "field_stubble",
+        road_facing: edge,
+    };
+    const a = edge_point(dummy, edge, 0, 0);
+    const b = edge_point(dummy, edge, 1, 0);
+    return [b[0] - a[0], b[1] - a[1]];
+}
+
+export function wooden_fence_rotation_for_edge(
+    plot_rotation: number, edge: number
+): number {
+    // Edges 0/2 run along local X. local_to_world maps local X onto world Y
+    // at plot rotation 0, so those edges are vertical and need +90 so the
+    // horizontal fence sprite follows the edge. Edges 1/3 run along local Y,
+    // which is world X at plot rotation 0, so the sprite stays at plot rotation.
     if (edge === 0 || edge === 2) {
-        return plot.rotation;
+        return plot_rotation + 90;
     }
-    return plot.rotation + 90;
+    return plot_rotation;
+}
+
+function edge_rotation(plot: FieldPlot, edge: number): number {
+    return wooden_fence_rotation_for_edge(plot.rotation, edge);
 }
 
 function prop_clear(
@@ -419,8 +453,7 @@ function add_fences(
     }
     const edge = plot.road_facing >= 0 ? plot.road_facing : random.randint(0, 3);
     const length = (edge === 0 || edge === 2) ? plot.half_w * 2 : plot.half_h * 2;
-    const spacing = 112;
-    const n = Math.max(2, Math.floor(length / spacing));
+    const n = Math.max(2, Math.ceil(length / FENCE_LENGTH));
     const rot = edge_rotation(plot, edge);
     for (let i = 0; i < n; i++) {
         const t = (i + 0.5) / n;

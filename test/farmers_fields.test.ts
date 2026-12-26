@@ -20,9 +20,13 @@ import {
 } from "../code/engine/farm_identities.js";
 import {
     farm_object_hits_building,
+    field_edge_world_axis,
     field_tile_corners,
     rect_overlaps_any_corridor,
+    wooden_fence_rotation_for_edge,
+    wooden_fence_world_axis,
 } from "../code/engine/farm_fields.js";
+import * as math_2d from "../code/engine/math_2d.js";
 import {
     building_half_extent,
     corridors_from_map_objects,
@@ -101,6 +105,15 @@ test("farm field, fence, and haystack objects instantiate as ground or cover pro
         png_size(path.join(ROOT, "code", "images", "wooden_fence.png")),
         [FENCE_LENGTH, FENCE_WIDTH],
     );
+    const left = math_2d.calculate_relative_position(
+        [0, 0], 0, fence.bounding_circles[0][0]
+    );
+    const right = math_2d.calculate_relative_position(
+        [0, 0], 0, fence.bounding_circles[2][0]
+    );
+    assert.ok(Math.abs(left[1]) < 1e-6 && Math.abs(right[1]) < 1e-6);
+    assert.ok(Math.abs(left[0]) > 20 && Math.abs(right[0]) > 20);
+    assert.ok(left[0] * right[0] < 0);
 
     const hay = world_builder.spawn_object(world, [0, 0], "haystack", false);
     assert.ok(hay);
@@ -128,6 +141,112 @@ test("farm field, fence, and haystack objects instantiate as ground or cover pro
     });
     square.compute_terrain_values();
     assert.equal(square.get_terrain_type([200, 200]), 1);
+});
+
+function axis_parallel(a: number[], b: number[]): boolean {
+    const al = Math.hypot(a[0], a[1]);
+    const bl = Math.hypot(b[0], b[1]);
+    if (al < 1e-6 || bl < 1e-6) {
+        return false;
+    }
+    const cross = Math.abs(a[0] * b[1] - a[1] * b[0]) / (al * bl);
+    return cross < 0.08;
+}
+
+test("wooden_fence rotations follow pygame CCW axes and run parallel to field edges", () => {
+    const axis0 = wooden_fence_world_axis(0);
+    const axis90 = wooden_fence_world_axis(90);
+    assert.ok(Math.abs(axis0[0] - 1) < 1e-9 && Math.abs(axis0[1]) < 1e-9);
+    assert.ok(Math.abs(axis90[0]) < 1e-9 && Math.abs(axis90[1] + 1) < 1e-9);
+    const plot_rotations = [0, 18, 72, 90, 108, 162, 270];
+    for (let r = 0; r < plot_rotations.length; r++) {
+        const plot_rotation = plot_rotations[r];
+        for (let edge = 0; edge < 4; edge++) {
+            const fence_rotation = wooden_fence_rotation_for_edge(plot_rotation, edge);
+            const fence_axis = wooden_fence_world_axis(fence_rotation);
+            const edge_axis = field_edge_world_axis(plot_rotation, edge);
+            assert.equal(
+                axis_parallel(fence_axis, edge_axis),
+                true,
+                "fence on edge " + edge + " at plot rotation " + plot_rotation
+                    + " is perpendicular to the field edge",
+            );
+            const perp = [-edge_axis[1], edge_axis[0]];
+            assert.equal(
+                axis_parallel(fence_axis, perp),
+                false,
+                "fence on edge " + edge + " at plot rotation " + plot_rotation
+                    + " still matches the perpendicular",
+            );
+        }
+    }
+});
+
+test("generated wooden_fence segments stay parallel to nearby field edges and meet end-to-end", () => {
+    let checked_fences = 0;
+    let checked_pairs = 0;
+    for (let n = 0; n < 8; n++) {
+        const objects = map_generator.generate_map(["town", "town"]);
+        const fields = [];
+        const fences = [];
+        for (let i = 0; i < objects.length; i++) {
+            const id = objects[i].world_builder_identity;
+            if (is_field_identity(id)) {
+                fields.push(objects[i]);
+            } else if (id === "wooden_fence") {
+                fences.push(objects[i]);
+            }
+        }
+        assert.ok(fences.length > 0, "map " + n + " has no wooden fences");
+        for (let i = 0; i < fences.length; i++) {
+            const fence = fences[i];
+            let nearest = null;
+            let nearest_d = Infinity;
+            for (let f = 0; f < fields.length; f++) {
+                const dx = fence.world_coords[0] - fields[f].world_coords[0];
+                const dy = fence.world_coords[1] - fields[f].world_coords[1];
+                const d = dx * dx + dy * dy;
+                if (d < nearest_d) {
+                    nearest_d = d;
+                    nearest = fields[f];
+                }
+            }
+            assert.ok(nearest !== null, "fence has no nearby field on map " + n);
+            const plot_rotation = Number(nearest.rotation);
+            const fence_axis = wooden_fence_world_axis(Number(fence.rotation));
+            const edge_a = field_edge_world_axis(plot_rotation, 0);
+            const edge_b = field_edge_world_axis(plot_rotation, 1);
+            assert.equal(
+                axis_parallel(fence_axis, edge_a) || axis_parallel(fence_axis, edge_b),
+                true,
+                "generated fence is perpendicular to its field on map " + n,
+            );
+            checked_fences += 1;
+        }
+        for (let i = 0; i < fences.length; i++) {
+            for (let j = i + 1; j < fences.length; j++) {
+                const dx = fences[j].world_coords[0] - fences[i].world_coords[0];
+                const dy = fences[j].world_coords[1] - fences[i].world_coords[1];
+                const dist = Math.hypot(dx, dy);
+                if (dist < 8 || dist > FENCE_LENGTH + 8) {
+                    continue;
+                }
+                const axis = wooden_fence_world_axis(Number(fences[i].rotation));
+                assert.equal(
+                    axis_parallel([dx, dy], axis),
+                    true,
+                    "adjacent fence segments are not end-to-end on map " + n,
+                );
+                assert.ok(
+                    dist <= FENCE_LENGTH + 1.5,
+                    "adjacent fence segments leave a gap on map " + n + ": " + dist,
+                );
+                checked_pairs += 1;
+            }
+        }
+    }
+    assert.ok(checked_fences > 20, "too few generated fences to check rotation");
+    assert.ok(checked_pairs > 8, "too few adjacent fence pairs to check spacing");
 });
 
 test("generated maps include fields, windbreaks, fences, and haystacks", () => {
