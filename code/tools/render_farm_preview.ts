@@ -13,7 +13,16 @@ import { fileURLToPath } from "node:url";
 
 import * as map_generator from "../engine/map_generator.js";
 import * as random from "../ts_compat/random.js";
-import { FIELD_TILE_STEP, is_field_identity } from "../engine/farm_identities.js";
+import {
+    FENCE_LENGTH,
+    FIELD_TILE_SIZE,
+    FIELD_TILE_STEP,
+    is_field_identity,
+} from "../engine/farm_identities.js";
+import {
+    wooden_fence_rotation_for_edge,
+    wooden_fence_world_axis,
+} from "../engine/farm_fields.js";
 
 type Img = { w: number; h: number; rgba: Buffer };
 
@@ -170,6 +179,8 @@ function fill_ground(dest: Img): void {
 function blit_rotated(
     dest: Img, src: Img, cx: number, cy: number, rotation: number, scale: number
 ): void {
+    // Match pygame.transform.rotozoom(+rotation): CCW in y-down space.
+    // A +X sprite axis maps to [cos(rotation), -sin(rotation)].
     const rad = rotation * Math.PI / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -308,10 +319,10 @@ function render_closeup(dest: Img, sprite: (name: string) => Img | null): void {
     const fence = sprite("wooden_fence");
     if (fence !== null) {
         for (let i = 0; i < 6; i++) {
-            blit_rotated(dest, fence, 180 + i * 112, 820, 0, 1);
+            blit_rotated(dest, fence, 180 + i * FENCE_LENGTH, 820, 0, 1);
         }
         for (let i = 0; i < 4; i++) {
-            blit_rotated(dest, fence, 980, 180 + i * 112, 90, 1);
+            blit_rotated(dest, fence, 980, 180 + i * FENCE_LENGTH, 90, 1);
         }
     }
     const hay = sprite("haystack");
@@ -405,6 +416,73 @@ function render_overview(
     }
 }
 
+function render_fence_preview(sprite: (name: string) => Img | null): void {
+    const dest: Img = {
+        w: 1180,
+        h: 1040,
+        rgba: Buffer.alloc(1180 * 1040 * 4),
+    };
+    fill_ground(dest);
+    const field = sprite("field_stubble");
+    const fence = sprite("wooden_fence");
+    const origin_x = 220;
+    const origin_y = 200;
+    const field_bottom = origin_y + FIELD_TILE_STEP + FIELD_TILE_SIZE / 2;
+    const field_right = origin_x + FIELD_TILE_STEP + FIELD_TILE_SIZE / 2;
+    if (field !== null) {
+        for (let iy = 0; iy < 2; iy++) {
+            for (let ix = 0; ix < 2; ix++) {
+                blit_rotated(
+                    dest, field,
+                    origin_x + ix * FIELD_TILE_STEP,
+                    origin_y + iy * FIELD_TILE_STEP,
+                    0, 1
+                );
+            }
+        }
+    }
+    if (fence !== null) {
+        const plot_rotation = 0;
+        // At plot rotation 0, local_to_world puts edges 1/3 along world X
+        // and edges 0/2 along world Y.
+        const south_rot = wooden_fence_rotation_for_edge(plot_rotation, 1);
+        const edge_y = field_bottom + 16;
+        const start_x = origin_x - FIELD_TILE_SIZE / 2;
+        for (let i = 0; i < 6; i++) {
+            blit_rotated(
+                dest, fence,
+                start_x + (i + 0.5) * FENCE_LENGTH,
+                edge_y,
+                south_rot, 1
+            );
+        }
+        const east_rot = wooden_fence_rotation_for_edge(plot_rotation, 2);
+        const edge_x = field_right + 16;
+        const east_start_y = origin_y - FIELD_TILE_SIZE / 2;
+        for (let i = 0; i < 6; i++) {
+            blit_rotated(
+                dest, fence,
+                edge_x,
+                east_start_y + (i + 0.5) * FENCE_LENGTH,
+                east_rot, 1
+            );
+        }
+        // 4x inset so the top-down rail, posts, and shadow are readable.
+        blit_rotated(dest, fence, 250, 56, 0, 4);
+        blit_rotated(dest, fence, 250 + FENCE_LENGTH * 4, 56, 0, 4);
+        blit_rotated(dest, fence, 1040, 280, 90, 4);
+    }
+    blit_rotated(dest, make_t34(), 360, field_bottom + 88, 8, 1);
+    const hay = sprite("haystack");
+    if (hay !== null) {
+        blit_rotated(dest, hay, 620, field_bottom + 94, 18, 1);
+    }
+    const out = "/opt/cursor/artifacts/wooden_fence_preview.png";
+    fs.mkdirSync("/opt/cursor/artifacts", { recursive: true });
+    fs.writeFileSync(out, encode_png(dest));
+    console.log("wrote " + out);
+}
+
 function main(): void {
     const sprite = sprite_loader();
     const dest: Img = {
@@ -426,6 +504,7 @@ function main(): void {
     fs.mkdirSync("/opt/cursor/artifacts", { recursive: true });
     fs.writeFileSync(OUT, encode_png(dest));
     console.log("wrote " + OUT);
+    render_fence_preview(sprite);
 }
 
 main();

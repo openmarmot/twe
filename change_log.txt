@@ -3,6 +3,7 @@ TWE Project : Change Log
 -------------------------------
 December 26 2026
 - country_track is a worn dusty-earth cart path with umber wheel ruts and a dry tan center, so it blends with the brown ground instead of reading as a green strip
+- wooden_fence segments now run end-to-end along farmers' field edges, and the sprite is a top-down rail with post tops and a ground shadow
 - five Eastern Front industrial buildings replace the original warehouse: factory_hall, machine_shop, freight_depot, grain_mill, and ruined_factory, placed around rail yards and town outskirts
 - added procedural Eastern Front farmers' fields, windbreak tree lines, wooden fences, and haystacks so open countryside between towns has patchwork plots and concealment lines
 - replaced square_building with six Eastern Front village buildings: wooden_cottage, village_house, barn, townhouse_l, village_church, and ruined_house, with street-village map generation and debug spawn entries

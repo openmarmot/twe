@@ -18,8 +18,11 @@ export const create = register_object("wooden_fence")(function create(world: any
     z.no_update = true;
     z.collision = true;
     z.collision_radius = 18;
-    z.bounding_circles.push([[-42.0, 0.0], 12]);
+    // Local offsets go through math_2d.get_vector_rotation, which maps
+    // local +Y onto world +X at rotation 0. The sprite rail runs along
+    // world +X at rotation 0, so the collision circles follow local Y.
+    z.bounding_circles.push([[0.0, -42.0], 12]);
     z.bounding_circles.push([[0.0, 0.0], 12]);
-    z.bounding_circles.push([[42.0, 0.0], 12]);
+    z.bounding_circles.push([[0.0, 42.0], 12]);
     return z;
 });
