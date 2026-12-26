@@ -31,6 +31,7 @@ import {
     road_corridor_half,
 } from "./road_types.js";
 import { tree_terrain_radius } from "./tree_identities.js";
+import { generate_farm_fields } from "./farm_fields.js";
 
 export const HOUSE_IDENTITIES = [
     "wooden_cottage",
@@ -322,7 +323,7 @@ export function generate_map(map_areas: any[]): any[] {
 
     for (let ti = 0; ti < network.streets.length; ti++) {
         const buildings = generate_street_village(
-            towns[ti], corridors, map_objects, network.streets[ti]
+            towns[ti], corridors, map_objects, network.streets[ti], airport_boxes
         );
         for (let i = 0; i < buildings.length; i++) {
             map_objects.push(buildings[i]);
@@ -350,6 +351,12 @@ export function generate_map(map_areas: any[]): any[] {
     const clutter = generate_clutter(map_objects, corridors);
     for (let i = 0; i < clutter.length; i++) {
         map_objects.push(clutter[i]);
+    }
+
+    // farm plots after buildings and roads so fields stay in open country
+    const farms = generate_farm_fields(map_objects, world_size, corridors);
+    for (let i = 0; i < farms.length; i++) {
+        map_objects.push(farms[i]);
     }
 
     // generate vegetation (new generator already avoids buildings + roads via sized exclusions)
@@ -646,14 +653,14 @@ function fill_from_slots(
 
 function fill_mixed_industrial_slots(
     slots: any[], count: number, corridors: any[], placed: any[],
-    buildings: any[]
+    buildings: any[], airport_boxes: AirportBox[]
 ): number {
     let placed_count = 0;
     for (let i = 0; i < slots.length && placed_count < count; i++) {
         const slot = slots[i];
         const identity = pick_industrial();
-        const placed_one = try_place_building(
-            identity, identity, slot.coords, slot.rotation, corridors, placed
+        const placed_one = try_place_industrial(
+            identity, slot.coords, slot.rotation, corridors, placed, airport_boxes
         );
         if (placed_one !== null) {
             buildings.push(placed_one);
@@ -665,7 +672,7 @@ function fill_mixed_industrial_slots(
 
 function fill_industrial_town_cluster(
     town: number[], count: number, already: number, corridors: any[],
-    placed: any[], buildings: any[]
+    placed: any[], buildings: any[], airport_boxes: AirportBox[]
 ): void {
     let placed_count = already;
     let attempts = 0;
@@ -680,8 +687,8 @@ function fill_industrial_town_cluster(
         ];
         const rotation = random.choice([0, 90, 180, 270]);
         const identity = pick_industrial();
-        const placed_one = try_place_building(
-            identity, identity, coords, rotation, corridors, placed
+        const placed_one = try_place_industrial(
+            identity, coords, rotation, corridors, placed, airport_boxes
         );
         if (placed_one !== null) {
             buildings.push(placed_one);
@@ -737,7 +744,8 @@ function fill_house_cluster(
 }
 
 export function generate_street_village(
-    town: any, corridors: any[], existing: any[], street: any = null
+    town: any, corridors: any[], existing: any[], street: any = null,
+    airport_boxes: AirportBox[] = []
 ): any[] {
     const placed = [];
     for (let i = 0; i < existing.length; i++) {
@@ -789,10 +797,12 @@ export function generate_street_village(
     }
     shuffle_slots(industrial_slots);
     const industrial_placed = fill_mixed_industrial_slots(
-        industrial_slots, count_industrial, corridors, placed, buildings
+        industrial_slots, count_industrial, corridors, placed, buildings,
+        airport_boxes
     );
     fill_industrial_town_cluster(
-        town_xy, count_industrial, industrial_placed, corridors, placed, buildings
+        town_xy, count_industrial, industrial_placed, corridors, placed, buildings,
+        airport_boxes
     );
 
     const house_slots = [];
@@ -1014,6 +1024,11 @@ export function generate_vegetation(
         "grain_mill": 280,
         "ruined_factory": 300,
         "concrete_square": 48,
+        "field_plowed": 250,
+        "field_stubble": 250,
+        "field_pasture": 250,
+        "haystack": 52,
+        "wooden_fence": 36,
     };
     for (let i = 0; i < map_objects.length; i++) {
         const obj = map_objects[i];
