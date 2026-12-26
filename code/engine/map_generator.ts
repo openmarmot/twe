@@ -32,6 +32,53 @@ import {
 } from "./road_types.js";
 import { tree_terrain_radius } from "./tree_identities.js";
 
+export const HOUSE_IDENTITIES = [
+    "wooden_cottage",
+    "village_house",
+    "barn",
+    "townhouse_l",
+    "village_church",
+    "ruined_house",
+];
+
+export function is_house_identity(identity: any): boolean {
+    return HOUSE_IDENTITIES.indexOf(identity) !== -1;
+}
+
+export function is_building_identity(identity: any): boolean {
+    return is_house_identity(identity)
+        || identity === "warehouse"
+        || identity === "hangar";
+}
+
+function pick_street_house(): string {
+    const roll = random.randint(1, 100);
+    if (roll <= 30) {
+        return "wooden_cottage";
+    }
+    if (roll <= 56) {
+        return "village_house";
+    }
+    if (roll <= 72) {
+        return "barn";
+    }
+    if (roll <= 86) {
+        return "townhouse_l";
+    }
+    return "ruined_house";
+}
+
+function pick_farm_house(): string {
+    const roll = random.randint(1, 100);
+    if (roll <= 40) {
+        return "wooden_cottage";
+    }
+    if (roll <= 75) {
+        return "barn";
+    }
+    return "ruined_house";
+}
+
 // ------------------------------------------------------------------------------
 export function generate_civilians(map_objects: any[], corridors: any[] = []): any[] {
     // generates and returns a array of civilian map_objects
@@ -49,7 +96,7 @@ export function generate_civilians(map_objects: any[], corridors: any[] = []): a
                 const rotation = random.randint(0, 359);
                 civilians.push(new MapObject("civilian_man", "", coords, rotation, []));
             }
-        } else if (b.world_builder_identity === "square_building") {
+        } else if (is_house_identity(b.world_builder_identity)) {
             const count = random.randint(1, 3);
             for (let _i = 0; _i < count; _i++) {
                 const coords = [b.world_coords[0] + random.randint(-20, 20), b.world_coords[1] + random.randint(-20, 20)];
@@ -153,7 +200,7 @@ export function generate_clutter(map_objects: any[], corridors: any[] = []): any
             }
 
         // house clutter
-        } else if (b.world_builder_identity === "square_building") {
+        } else if (is_house_identity(b.world_builder_identity)) {
 
             // - add cupboard with specific locations -
             const cupboard_locations = []; // [position,rotation]
@@ -560,6 +607,52 @@ function fill_from_slots(
     return placed_count;
 }
 
+function fill_mixed_houses(
+    slots: any[], count: number, corridors: any[], placed: any[],
+    buildings: any[], farm: boolean
+): number {
+    let placed_count = 0;
+    for (let i = 0; i < slots.length && placed_count < count; i++) {
+        const slot = slots[i];
+        const identity = farm ? pick_farm_house() : pick_street_house();
+        const placed_one = try_place_building(
+            identity, identity, slot.coords, slot.rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+    return placed_count;
+}
+
+function fill_house_cluster(
+    town: number[], count: number, already: number, corridors: any[],
+    placed: any[], buildings: any[]
+): void {
+    let placed_count = already;
+    let attempts = 0;
+    const max_attempts = count * 40;
+    while (placed_count < count && attempts < max_attempts) {
+        attempts += 1;
+        const ang = random.uniform(0, Math.PI * 2);
+        const rad = random.uniform(280, 1700);
+        const coords = [
+            town[0] + Math.cos(ang) * rad,
+            town[1] + Math.sin(ang) * rad,
+        ];
+        const rotation = random.choice([0, 90, 180, 270]);
+        const identity = pick_street_house();
+        const placed_one = try_place_building(
+            identity, identity, coords, rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+}
+
 function fill_cluster(
     identity: string, name: string, town: number[], count: number,
     already: number, corridors: any[], placed: any[], buildings: any[]
@@ -592,7 +685,7 @@ export function generate_street_village(
     const placed = [];
     for (let i = 0; i < existing.length; i++) {
         const id = existing[i].world_builder_identity;
-        if (id === "warehouse" || id === "square_building" || id === "hangar") {
+        if (is_building_identity(id)) {
             placed.push(existing[i]);
         }
     }
@@ -607,7 +700,7 @@ export function generate_street_village(
     const count_building = random.randint(6, 14);
 
     const warehouse_half = BUILDING_SPRITE_HALF["warehouse"];
-    const house_half = BUILDING_SPRITE_HALF["square_building"];
+    const house_half = BUILDING_SPRITE_HALF["barn"];
     const warehouse_setback_main = main_half + warehouse_half + 24;
     const house_setback_main = main_half + house_half + 24;
     const warehouse_setback_street = street_half + warehouse_half + 24;
@@ -651,24 +744,48 @@ export function generate_street_village(
     if (street !== null && street.highway !== undefined
         && street.highway.length >= 2) {
         add_poly_slots(
-            house_slots, street.highway, random.uniform(240, 340),
+            house_slots, street.highway, random.uniform(360, 460),
             house_setback_main, sides, town_xy, 2300
         );
     }
     for (let pi = 0; pi < street_polys.length; pi++) {
         add_poly_slots(
-            house_slots, street_polys[pi], random.uniform(230, 360),
+            house_slots, street_polys[pi], random.uniform(350, 470),
             house_setback_street, sides, town_xy, 2000
         );
     }
     shuffle_slots(house_slots);
-    const houses_placed = fill_from_slots(
-        "square_building", "some sort of building", house_slots, count_building,
-        corridors, placed, buildings
+    if (random.randint(1, 100) <= 35) {
+        for (let ci = 0; ci < house_slots.length; ci++) {
+            const church_slot = house_slots[ci];
+            let church = try_place_building(
+                "village_church", "village church",
+                church_slot.coords, church_slot.rotation, corridors, placed
+            );
+            if (church === null) {
+                const dx = church_slot.coords[0] - town_xy[0];
+                const dy = church_slot.coords[1] - town_xy[1];
+                const len = Math.sqrt(dx * dx + dy * dy) || 1;
+                church = try_place_building(
+                    "village_church", "village church",
+                    [
+                        church_slot.coords[0] + dx / len * 40,
+                        church_slot.coords[1] + dy / len * 40,
+                    ],
+                    church_slot.rotation, corridors, placed
+                );
+            }
+            if (church !== null) {
+                buildings.push(church);
+                break;
+            }
+        }
+    }
+    const houses_placed = fill_mixed_houses(
+        house_slots, count_building, corridors, placed, buildings, false
     );
-    fill_cluster(
-        "square_building", "some sort of building", town_xy, count_building,
-        houses_placed, corridors, placed, buildings
+    fill_house_cluster(
+        town_xy, count_building, houses_placed, corridors, placed, buildings
     );
 
     if (street !== null && street.farms !== undefined) {
@@ -687,9 +804,8 @@ export function generate_street_village(
                     rotation: random.choice([0, 90, 180, 270]),
                 });
             }
-            fill_from_slots(
-                "square_building", "some sort of building", farm_slots,
-                farm_count, corridors, placed, buildings
+            fill_mixed_houses(
+                farm_slots, farm_count, corridors, placed, buildings, true
             );
         }
     }
@@ -724,7 +840,12 @@ export function generate_vegetation(
     const building_clear: Record<string, number> = {
         "hangar": 620,
         "warehouse": 265,
-        "square_building": 130,
+        "wooden_cottage": 140,
+        "village_house": 180,
+        "barn": 240,
+        "townhouse_l": 220,
+        "village_church": 270,
+        "ruined_house": 170,
         "concrete_square": 48,
     };
     for (let i = 0; i < map_objects.length; i++) {

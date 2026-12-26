@@ -36,7 +36,7 @@ function town_buildings(map_objects: any[]): any[] {
     const buildings = [];
     for (let i = 0; i < map_objects.length; i++) {
         const id = map_objects[i].world_builder_identity;
-        if (id === "warehouse" || id === "square_building" || id === "hangar") {
+        if (map_generator.is_building_identity(id)) {
             buildings.push(map_objects[i]);
         }
     }
@@ -197,7 +197,7 @@ test("all three road types spawn as ground textures below tracks and interiors",
     }
     const tracks = world_builder.spawn_object(world, [0, 0], "tank_tracks", false);
     assert.equal(tracks.render_level, 1);
-    const building = world_builder.spawn_object(world, [0, 0], "square_building", false);
+    const building = world_builder.spawn_object(world, [0, 0], "village_house", false);
     building.render_level = 1;
     assert.ok(0 < tracks.render_level);
     assert.ok(0 < building.render_level);

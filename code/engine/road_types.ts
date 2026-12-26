@@ -203,8 +203,13 @@ export function corridors_from_map_objects(map_objects: any[]): RoadCorridor[] {
 
 export const BUILDING_SPRITE_HALF: Record<string, number> = {
     "warehouse": 406.5,
-    "square_building": 75,
     "hangar": 400,
+    "wooden_cottage": 121,
+    "village_house": 164,
+    "barn": 222,
+    "townhouse_l": 198,
+    "village_church": 248,
+    "ruined_house": 155,
 };
 
 export function building_half_extent(identity: string): number {
