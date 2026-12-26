@@ -7,19 +7,16 @@
 //import built in modules
 
 //import custom packages
-import * as math_2d from "./math_2d.js";
 import * as log from "./log.js";
 import { py_int, PyError } from "../ts_compat/python_semantics.js";
 import {
+    heading_from_rotation,
     is_road_identity,
     road_kind_for_identity,
-    road_runs_along_x,
     road_stamp_half,
     road_type_for_identity,
     ROAD_SEGMENT_LENGTH,
 } from "./road_types.js";
-
-void math_2d;
 
 function list_remove(arr: any[], item: any): void {
     const idx = arr.indexOf(item);
@@ -189,13 +186,12 @@ export class WorldGridSquare {
         const half_w = road_stamp_half(def);
         const half_l = ROAD_SEGMENT_LENGTH / 2.0;
         const rot = Number(wo.rotation_angle);
-        const along_x = road_runs_along_x(rot);
-        this.set_terrain_in_axis_rect(
-            wo.world_coords, along_x, half_l, half_w, 3
+        this.set_terrain_in_oriented_rect(
+            wo.world_coords, rot, half_l, half_w, 3
         );
         if (kind === "cross") {
-            this.set_terrain_in_axis_rect(
-                wo.world_coords, !along_x, half_l, half_w, 3
+            this.set_terrain_in_oriented_rect(
+                wo.world_coords, rot + 90, half_l, half_w, 3
             );
         } else if (kind === "t") {
             this.set_terrain_in_t_branch(wo.world_coords, rot, half_l, half_w);
@@ -258,6 +254,37 @@ export class WorldGridSquare {
             let text = "world_grid_square.remove_wo_object - ";
             text += wo_object.name + " is not in the wo_objects list";
             log.add_data("error", text, true);
+        }
+    }
+
+    //---------------------------------------------------------------------------
+    set_terrain_in_oriented_rect(
+        world_coords: number[], rotation: number,
+        half_length: number, half_width: number, new_type: number
+    ): void {
+        const heading = heading_from_rotation(rotation);
+        const local_x = world_coords[0] - this.top_left[0];
+        const local_y = world_coords[1] - this.top_left[1];
+        const res = this.terrain_grid_resolution;
+        const cell_size = this.grid_size / res;
+        const reach = half_length + half_width;
+        const min_ix = Math.max(0, py_int((local_x - reach) / cell_size));
+        const max_ix = Math.min(res - 1, py_int((local_x + reach) / cell_size));
+        const min_iy = Math.max(0, py_int((local_y - reach) / cell_size));
+        const max_iy = Math.min(res - 1, py_int((local_y + reach) / cell_size));
+        for (let iy = min_iy; iy < max_iy + 1; iy++) {
+            for (let ix = min_ix; ix < max_ix + 1; ix++) {
+                const center_x = (ix + 0.5) * cell_size;
+                const center_y = (iy + 0.5) * cell_size;
+                const dx = center_x - local_x;
+                const dy = center_y - local_y;
+                const along = dx * heading[0] + dy * heading[1];
+                const across = dx * -heading[1] + dy * heading[0];
+                if (Math.abs(along) <= half_length && Math.abs(across) <= half_width) {
+                    const idx = iy * res + ix;
+                    this.terrain_types[idx] = new_type;
+                }
+            }
         }
     }
 

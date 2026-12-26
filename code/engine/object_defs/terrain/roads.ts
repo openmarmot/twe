@@ -46,4 +46,7 @@ for (let i = 0; i < ROAD_TYPE_IDS.length; i++) {
     creates.push(make_road(def.identities.t));
     creates.push(make_road(def.identities.cross));
     creates.push(make_road(def.identities.end));
+    if (def.id !== "main_road") {
+        creates.push(make_road(def.identities.join));
+    }
 }

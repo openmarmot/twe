@@ -10,7 +10,7 @@ export const ROAD_CLEARANCE_MARGIN = 28;
 export const ROAD_SHOULDER_MARGIN = 12;
 export const UNITS_PER_FOOT = 8.0608;
 
-export type RoadKind = "straight" | "t" | "cross" | "end";
+export type RoadKind = "straight" | "t" | "cross" | "end" | "join";
 
 export type RoadTypeDef = {
     id: string;
@@ -23,6 +23,7 @@ export type RoadTypeDef = {
         t: string;
         cross: string;
         end: string;
+        join: string;
     };
 };
 
@@ -38,6 +39,7 @@ function make_type(id: string, width: number): RoadTypeDef {
             t: id + "_t",
             cross: id + "_cross",
             end: id + "_end",
+            join: id + "_join",
         },
     };
 }
@@ -62,10 +64,12 @@ function register_identities(): void {
         IDENTITY_TO_TYPE[def.identities.t] = def.id;
         IDENTITY_TO_TYPE[def.identities.cross] = def.id;
         IDENTITY_TO_TYPE[def.identities.end] = def.id;
+        IDENTITY_TO_TYPE[def.identities.join] = def.id;
         IDENTITY_TO_KIND[def.identities.straight] = "straight";
         IDENTITY_TO_KIND[def.identities.t] = "t";
         IDENTITY_TO_KIND[def.identities.cross] = "cross";
         IDENTITY_TO_KIND[def.identities.end] = "end";
+        IDENTITY_TO_KIND[def.identities.join] = "join";
     }
 }
 
@@ -97,6 +101,9 @@ export function all_road_identities(): string[] {
         ids.push(def.identities.t);
         ids.push(def.identities.cross);
         ids.push(def.identities.end);
+        if (def.id !== "main_road") {
+            ids.push(def.identities.join);
+        }
     }
     return ids;
 }
@@ -122,24 +129,24 @@ export type RoadCorridor = {
     corridor_half: number;
 };
 
+export function heading_from_rotation(rotation: number): number[] {
+    const r = rotation * Math.PI / 180;
+    return [-Math.sin(r), -Math.cos(r)];
+}
+
 export function corridor_from_road_object(obj: any): RoadCorridor | null {
     const def = road_type_for_identity(obj.world_builder_identity);
     if (def === null) {
         return null;
     }
-    const kind = road_kind_for_identity(obj.world_builder_identity);
     const rot = Number(obj.rotation !== undefined ? obj.rotation : obj.rotation_angle);
     const half_len = def.segment_length / 2.0;
-    const heading = axis_heading(rot);
+    const heading = heading_from_rotation(rot);
     const cx = obj.world_coords[0];
     const cy = obj.world_coords[1];
-    let half_along = half_len;
-    if (kind === "end") {
-        half_along = half_len;
-    }
     return {
-        start: [cx - heading[0] * half_along, cy - heading[1] * half_along],
-        end: [cx + heading[0] * half_along, cy + heading[1] * half_along],
+        start: [cx - heading[0] * half_len, cy - heading[1] * half_len],
+        end: [cx + heading[0] * half_len, cy + heading[1] * half_len],
         width: def.width,
         road_type: def.id,
         half_width: road_half_width(def),
@@ -148,11 +155,7 @@ export function corridor_from_road_object(obj: any): RoadCorridor | null {
 }
 
 export function axis_heading(rotation: number): number[] {
-    // rotation 0/180: road runs along Y. 90/270: road runs along X.
-    if (road_runs_along_x(rotation)) {
-        return [1, 0];
-    }
-    return [0, 1];
+    return heading_from_rotation(rotation);
 }
 
 export function road_runs_along_x(rotation: number): boolean {
@@ -164,22 +167,27 @@ export function point_in_corridor(
     x: number, y: number, corridor: RoadCorridor, extra: number = 0
 ): boolean {
     const half = corridor.corridor_half + extra;
-    const min_x = Math.min(corridor.start[0], corridor.end[0]);
-    const max_x = Math.max(corridor.start[0], corridor.end[0]);
-    const min_y = Math.min(corridor.start[1], corridor.end[1]);
-    const max_y = Math.max(corridor.start[1], corridor.end[1]);
-    const along_x = Math.abs(corridor.end[0] - corridor.start[0])
-        >= Math.abs(corridor.end[1] - corridor.start[1]);
-    if (along_x) {
-        if (x < min_x - half || x > max_x + half) {
-            return false;
-        }
-        return Math.abs(y - corridor.start[1]) <= half;
+    const sx = corridor.start[0];
+    const sy = corridor.start[1];
+    const dx = corridor.end[0] - sx;
+    const dy = corridor.end[1] - sy;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 1e-6) {
+        const px = x - sx;
+        const py = y - sy;
+        return px * px + py * py <= half * half;
     }
-    if (y < min_y - half || y > max_y + half) {
-        return false;
+    let t = ((x - sx) * dx + (y - sy) * dy) / len2;
+    if (t < 0) {
+        t = 0;
+    } else if (t > 1) {
+        t = 1;
     }
-    return Math.abs(x - corridor.start[0]) <= half;
+    const cx = sx + dx * t;
+    const cy = sy + dy * t;
+    const ox = x - cx;
+    const oy = y - cy;
+    return ox * ox + oy * oy <= half * half;
 }
 
 export function corridors_from_map_objects(map_objects: any[]): RoadCorridor[] {
@@ -242,27 +250,26 @@ function project_poly(corners: number[][], ax: number, ay: number): number[] {
 
 function corridor_corners(corridor: RoadCorridor): number[][] {
     const half = corridor.corridor_half;
-    const min_x = Math.min(corridor.start[0], corridor.end[0]);
-    const max_x = Math.max(corridor.start[0], corridor.end[0]);
-    const min_y = Math.min(corridor.start[1], corridor.end[1]);
-    const max_y = Math.max(corridor.start[1], corridor.end[1]);
-    const along_x = Math.abs(corridor.end[0] - corridor.start[0])
-        >= Math.abs(corridor.end[1] - corridor.start[1]);
-    if (along_x) {
-        const y = corridor.start[1];
-        return [
-            [min_x, y - half],
-            [max_x, y - half],
-            [max_x, y + half],
-            [min_x, y + half],
-        ];
+    const dx = corridor.end[0] - corridor.start[0];
+    const dy = corridor.end[1] - corridor.start[1];
+    const len = Math.sqrt(dx * dx + dy * dy);
+    let ux = 1;
+    let uy = 0;
+    if (len > 1e-6) {
+        ux = dx / len;
+        uy = dy / len;
     }
-    const x = corridor.start[0];
+    const px = -uy;
+    const py = ux;
+    const sx = corridor.start[0];
+    const sy = corridor.start[1];
+    const ex = corridor.end[0];
+    const ey = corridor.end[1];
     return [
-        [x - half, min_y],
-        [x + half, min_y],
-        [x + half, max_y],
-        [x - half, max_y],
+        [sx + px * half, sy + py * half],
+        [ex + px * half, ey + py * half],
+        [ex - px * half, ey - py * half],
+        [sx - px * half, sy - py * half],
     ];
 }
 

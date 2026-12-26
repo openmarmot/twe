@@ -85,10 +85,12 @@ const MAP_FIXTURE_IDENTITIES = new Set([
     "dirt_road_t",
     "dirt_road_cross",
     "dirt_road_end",
+    "dirt_road_join",
     "country_track",
     "country_track_t",
     "country_track_cross",
     "country_track_end",
+    "country_track_join",
     "concrete_square",
     "grid_50_foot",
 ]);

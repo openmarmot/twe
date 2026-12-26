@@ -41,7 +41,7 @@ function town_buildings(map_objects: any[]): any[] {
     return buildings;
 }
 
-test("50 generated maps keep every building footprint off the road corridors", () => {
+test("100 generated maps keep every building footprint off the road corridors", () => {
     const layouts = [
         ["town"],
         ["town", "town"],
@@ -49,7 +49,8 @@ test("50 generated maps keep every building footprint off the road corridors", (
         ["town", "town", "airport"],
     ];
     let maps = 0;
-    for (let n = 0; n < 52; n++) {
+    let curved = 0;
+    for (let n = 0; n < 100; n++) {
         const areas = layouts[n % layouts.length];
         const map_objects = map_generator.generate_map(areas);
         const corridors = corridors_from_map_objects(map_objects);
@@ -71,25 +72,93 @@ test("50 generated maps keep every building footprint off the road corridors", (
             if (id === "main_road" || id === "main_road_cross" || id === "main_road_t") {
                 has_main = true;
             }
-            if (id === "dirt_road" || id === "dirt_road_end" || id === "dirt_road_t") {
+            if (id === "dirt_road" || id === "dirt_road_end" || id === "dirt_road_t"
+                || id === "dirt_road_join") {
                 has_dirt = true;
             }
-            if (id === "country_track" || id === "country_track_end") {
+            if (id === "country_track" || id === "country_track_end"
+                || id === "country_track_join") {
                 has_track = true;
             }
+            if ((id === "dirt_road" || id === "country_track")
+                && map_objects[i].rotation !== 0
+                && map_objects[i].rotation !== 90
+                && map_objects[i].rotation !== 180
+                && map_objects[i].rotation !== 270) {
+                curved += 1;
+            }
+            assert.notEqual(id, "main_road_cross");
+            assert.notEqual(id, "main_road_t");
         }
         assert.equal(has_main, true);
         assert.equal(has_dirt, true);
         assert.equal(has_track, true);
         maps += 1;
     }
-    assert.ok(maps >= 50);
+    assert.ok(maps >= 100);
+    assert.ok(curved > 0, "dirt_road and country_track should include curved segments");
+});
+
+test("25 airport maps keep every runway intact and clear of roads", () => {
+    for (let n = 0; n < 25; n++) {
+        const map_objects = map_generator.generate_map(["town", "airport"]);
+        const runway = [];
+        for (let i = 0; i < map_objects.length; i++) {
+            if (map_objects[i].world_builder_identity === "concrete_square") {
+                runway.push(map_objects[i]);
+            }
+        }
+        assert.equal(runway.length, 400, "runway tile count changed on map " + n);
+        let min_x = runway[0].world_coords[0];
+        let max_x = runway[0].world_coords[0];
+        let min_y = runway[0].world_coords[1];
+        let max_y = runway[0].world_coords[1];
+        for (let i = 0; i < runway.length; i++) {
+            const x = runway[i].world_coords[0];
+            const y = runway[i].world_coords[1];
+            if (x < min_x) min_x = x;
+            if (x > max_x) max_x = x;
+            if (y < min_y) min_y = y;
+            if (y > max_y) max_y = y;
+        }
+        const span_x = max_x - min_x;
+        const span_y = max_y - min_y;
+        assert.ok(
+            (span_x > 7000 && span_y < 400) || (span_y > 7000 && span_x < 400),
+            "runway split or reshaped on map " + n + " span " + span_x + "x" + span_y
+        );
+        const corridors = corridors_from_map_objects(map_objects);
+        for (let i = 0; i < runway.length; i++) {
+            let hit = false;
+            for (let c = 0; c < corridors.length; c++) {
+                const corr = corridors[c];
+                const dx = runway[i].world_coords[0];
+                const dy = runway[i].world_coords[1];
+                // runway tile centers must stay outside road corridors
+                const sx = corr.start[0];
+                const sy = corr.start[1];
+                const vx = corr.end[0] - sx;
+                const vy = corr.end[1] - sy;
+                const len2 = vx * vx + vy * vy;
+                let t = len2 < 1e-6 ? 0 : ((dx - sx) * vx + (dy - sy) * vy) / len2;
+                if (t < 0) t = 0;
+                if (t > 1) t = 1;
+                const ox = dx - (sx + vx * t);
+                const oy = dy - (sy + vy * t);
+                if (ox * ox + oy * oy <= corr.corridor_half * corr.corridor_half) {
+                    hit = true;
+                    break;
+                }
+            }
+            assert.equal(hit, false, "runway tile overlaps a road on map " + n);
+        }
+    }
 });
 
 test("all three road types spawn as ground textures below tracks and interiors", () => {
     const world = new World();
     const identities = all_road_identities();
-    assert.equal(identities.length, 12);
+    assert.equal(identities.length, 14);
     for (let i = 0; i < identities.length; i++) {
         const road = world_builder.spawn_object(world, [0, 0], identities[i], false);
         assert.notEqual(road, null);

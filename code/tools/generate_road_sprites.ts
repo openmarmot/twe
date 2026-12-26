@@ -172,7 +172,8 @@ function set_pixel(
 
 function draw_vertical_strip(
     rgba: Buffer, paint: RoadPaint, seed: number,
-    y0: number, y1: number, fade_south: boolean
+    y0: number, y1: number, fade_south: boolean, feather_ends: boolean = false,
+    join_paint: RoadPaint | null = null
 ): void {
     const cx = (SEGMENT - 1) / 2;
     const half = paint.width / 2 + FEATHER * 0.35;
@@ -186,6 +187,18 @@ function draw_vertical_strip(
             const t = (y - (SEGMENT - END_FADE)) / END_FADE;
             along_alpha = 1 - t * t * (3 - 2 * t);
             half_here = half * (1 - 0.28 * t);
+        } else if (join_paint !== null && y > SEGMENT - END_FADE) {
+            const t = (y - (SEGMENT - END_FADE)) / END_FADE;
+            along_alpha = 1 - 0.15 * t;
+            half_here = half * (1 + 0.18 * t);
+        }
+        if (feather_ends) {
+            const edge = 28;
+            if (y < edge) {
+                along_alpha *= y / edge;
+            } else if (y > SEGMENT - 1 - edge) {
+                along_alpha *= (SEGMENT - 1 - y) / edge;
+            }
         }
         for (let x = 0; x < SEGMENT; x++) {
             const across = x - cx;
@@ -193,7 +206,16 @@ function draw_vertical_strip(
             if (cov <= 0.01) {
                 continue;
             }
-            const rgb = paint_surface(paint, across, y, seed);
+            let rgb = paint_surface(paint, across, y, seed);
+            if (join_paint !== null && y > SEGMENT - END_FADE) {
+                const t = (y - (SEGMENT - END_FADE)) / END_FADE;
+                const other = paint_surface(join_paint, across, y, seed + 3);
+                rgb = [
+                    mix(rgb[0], other[0], t),
+                    mix(rgb[1], other[1], t),
+                    mix(rgb[2], other[2], t),
+                ];
+            }
             set_pixel(rgba, SEGMENT, x, y, rgb[0], rgb[1], rgb[2], cov * 255);
         }
     }
@@ -223,7 +245,14 @@ function draw_horizontal_strip(
 
 function make_straight(paint: RoadPaint): Buffer {
     const rgba = Buffer.alloc(SEGMENT * SEGMENT * 4);
-    draw_vertical_strip(rgba, paint, 11, 0, SEGMENT - 1, false);
+    const feather = paint.id !== "main_road";
+    draw_vertical_strip(rgba, paint, 11, 0, SEGMENT - 1, false, feather);
+    return rgba;
+}
+
+function make_join(paint: RoadPaint, parent: RoadPaint): Buffer {
+    const rgba = Buffer.alloc(SEGMENT * SEGMENT * 4);
+    draw_vertical_strip(rgba, paint, 11, 0, SEGMENT - 1, false, false, parent);
     return rgba;
 }
 
@@ -307,6 +336,11 @@ function main(): void {
         write_sprite(image_dir, paint.id + "_t", make_t(paint));
         write_sprite(image_dir, paint.id + "_cross", make_cross(paint));
         write_sprite(image_dir, paint.id + "_end", make_end(paint));
+        if (paint.id === "dirt_road") {
+            write_sprite(image_dir, paint.id + "_join", make_join(paint, PAINTS[0]));
+        } else if (paint.id === "country_track") {
+            write_sprite(image_dir, paint.id + "_join", make_join(paint, PAINTS[1]));
+        }
     }
     console.log("wrote road sprites to " + image_dir);
 }

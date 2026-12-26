@@ -262,8 +262,9 @@ function main(): void {
     const order = [
         "terrain_green",
         "main_road", "main_road_t", "main_road_cross", "main_road_end",
-        "dirt_road", "dirt_road_t", "dirt_road_cross", "dirt_road_end",
+        "dirt_road", "dirt_road_t", "dirt_road_cross", "dirt_road_end", "dirt_road_join",
         "country_track", "country_track_t", "country_track_cross", "country_track_end",
+        "country_track_join",
         "warehouse", "square_building",
     ];
     const image_for: Record<string, string> = {
