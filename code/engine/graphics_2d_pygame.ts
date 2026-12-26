@@ -494,12 +494,15 @@ export class Graphics_2D_Pygame {
                 if (event.button === 3) {
                     // pass
                 }
-                // scroll up
-                if (event.button === 4) {
+                // scroll up. World zoom belongs to tactical view only.
+                // Vehicle diagnostics (mode 3) uses world.scale to place
+                // the inspected vehicle, so a wheel notch there would
+                // resize that overlay.
+                if (event.button === 4 && this.mode === 1) {
                     this.world.zoom_in();
                 }
                 // scroll down
-                if (event.button === 5) {
+                if (event.button === 5 && this.mode === 1) {
                     this.world.zoom_out();
                 }
             }
