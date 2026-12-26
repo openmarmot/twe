@@ -151,6 +151,7 @@ export class WorldGridSquare {
         // 3 - road
 
         const vegetation = [];
+        const haystacks = [];
         const trees = [];
         const roads = [];
 
@@ -159,6 +160,8 @@ export class WorldGridSquare {
                 vegetation.push(wo.world_coords);
             } else if (is_tree_identity(wo.world_builder_identity)) {
                 trees.push(wo);
+            } else if (wo.world_builder_identity === "haystack") {
+                haystacks.push(wo.world_coords);
             } else if (is_road_identity(wo.world_builder_identity)) {
                 roads.push(wo);
             }
@@ -166,6 +169,10 @@ export class WorldGridSquare {
 
         for (const coord of vegetation) {
             this.set_terrain_in_radius(coord, 100, 1);
+        }
+
+        for (const coord of haystacks) {
+            this.set_terrain_in_radius(coord, 42, 1);
         }
 
         for (const tree of trees) {

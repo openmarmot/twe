@@ -31,6 +31,7 @@ import {
     road_corridor_half,
 } from "./road_types.js";
 import { tree_terrain_radius } from "./tree_identities.js";
+import { generate_farm_fields } from "./farm_fields.js";
 
 export const HOUSE_IDENTITIES = [
     "wooden_cottage",
@@ -313,6 +314,12 @@ export function generate_map(map_areas: any[]): any[] {
     const clutter = generate_clutter(map_objects, corridors);
     for (let i = 0; i < clutter.length; i++) {
         map_objects.push(clutter[i]);
+    }
+
+    // farm plots after buildings and roads so fields stay in open country
+    const farms = generate_farm_fields(map_objects, world_size, corridors);
+    for (let i = 0; i < farms.length; i++) {
+        map_objects.push(farms[i]);
     }
 
     // generate vegetation (new generator already avoids buildings + roads via sized exclusions)
@@ -847,6 +854,11 @@ export function generate_vegetation(
         "village_church": 270,
         "ruined_house": 170,
         "concrete_square": 48,
+        "field_plowed": 250,
+        "field_stubble": 250,
+        "field_pasture": 250,
+        "haystack": 52,
+        "wooden_fence": 36,
     };
     for (let i = 0; i < map_objects.length; i++) {
         const obj = map_objects[i];

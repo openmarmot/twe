@@ -622,6 +622,7 @@ export class World_Menu {
             this.text_queue.push("3 - Squads (disabled) ");
             this.text_queue.push("4 - Misc");
             this.text_queue.push("5 - Buildings");
+            this.text_queue.push("6 - Fields");
 
             if (key === "1") {
                 this.menu_state = "spawn_vehicles";
@@ -637,6 +638,29 @@ export class World_Menu {
             } else if (key === "5") {
                 this.menu_state = "spawn_buildings";
                 key = null;
+            } else if (key === "6") {
+                this.menu_state = "spawn_fields";
+                key = null;
+            }
+        }
+        if (this.menu_state === "spawn_fields") {
+            this.text_queue = [];
+            this.text_queue.push("--Debug -> Spawn Menu -> Fields --");
+            this.text_queue.push("1 - field_plowed");
+            this.text_queue.push("2 - field_stubble");
+            this.text_queue.push("3 - field_pasture");
+            this.text_queue.push("4 - wooden_fence");
+            this.text_queue.push("5 - haystack");
+            if (key === "1") {
+                spawn_at(80, 0, "field_plowed");
+            } else if (key === "2") {
+                spawn_at(80, 0, "field_stubble");
+            } else if (key === "3") {
+                spawn_at(80, 0, "field_pasture");
+            } else if (key === "4") {
+                spawn_at(50, 0, "wooden_fence");
+            } else if (key === "5") {
+                spawn_at(40, 0, "haystack");
             }
         }
         if (this.menu_state === "spawn_buildings") {

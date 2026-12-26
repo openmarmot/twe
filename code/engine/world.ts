@@ -94,6 +94,11 @@ const MAP_FIXTURE_IDENTITIES = new Set([
     "country_track_join",
     "concrete_square",
     "grid_50_foot",
+    "field_plowed",
+    "field_stubble",
+    "field_pasture",
+    "wooden_fence",
+    "haystack",
 ]);
 
 function object_can_leave_map(b: any): boolean {
