@@ -21,6 +21,7 @@ const TREE_SIZES: Record<string, number[]> = {
     "pinus_sylvestris": [145, 145],
     "betula_pendula": [120, 120],
     "picea_abies": [130, 130],
+    "abies_alba": [130, 130],
     "quercus_robur": [210, 210],
     "populus_tremula": [136, 136],
     "quercus_robur_dead": [200, 200],
@@ -88,6 +89,30 @@ test("every tree identity stamps tree terrain in world_grid_square", () => {
         assert.equal(square.get_terrain_type([200, 200]), 2, identity);
         assert.equal(square.get_terrain_type([200, 20]), 0, identity + " far cell");
     }
+});
+
+test("abies_alba instantiates, is registered, and appears in map generation", () => {
+    assert.equal(TREE_IDENTITIES.has("abies_alba"), true);
+    const world = new World();
+    world.map_size = 1000;
+    const tree = world_builder.spawn_object(world, [40, 40], "abies_alba", false);
+    assert.ok(tree, "abies_alba should spawn");
+    assert.equal(tree.world_builder_identity, "abies_alba");
+    assert.equal(tree.name, "abies_alba");
+    assert.equal(tree.no_update, true);
+    assert.deepEqual(tree.image_list, ["abies_alba"]);
+
+    let spawned = false;
+    for (let i = 0; i < 6 && !spawned; i++) {
+        const vegetation = map_generator.generate_vegetation([], 1800);
+        for (const obj of vegetation) {
+            if (obj.world_builder_identity === "abies_alba") {
+                spawned = true;
+                break;
+            }
+        }
+    }
+    assert.equal(spawned, true, "abies_alba missing from generated maps");
 });
 
 test("generated maps include a mix of live and dead Eastern Front trees", () => {

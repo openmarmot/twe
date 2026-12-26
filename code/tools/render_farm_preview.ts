@@ -393,7 +393,7 @@ function render_overview(
         "factory_hall", "machine_shop", "freight_depot",
         "grain_mill", "ruined_factory",
         "betula_pendula", "populus_tremula", "pinus_sylvestris", "picea_abies",
-        "quercus_robur", "quercus_robur_dead", "pinus_sylvestris_dead",
+        "abies_alba", "quercus_robur", "quercus_robur_dead", "pinus_sylvestris_dead",
     ];
     for (let pass = 0; pass < order.length; pass++) {
         const want = order[pass];

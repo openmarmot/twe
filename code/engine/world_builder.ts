@@ -153,6 +153,7 @@ import "./object_defs/terrain/concrete_square.js";
 import "./object_defs/terrain/dani.js";
 import "./object_defs/terrain/grid_50_foot.js";
 import "./object_defs/terrain/ground_cover.js";
+import "./object_defs/terrain/abies_alba.js";
 import "./object_defs/terrain/betula_pendula.js";
 import "./object_defs/terrain/picea_abies.js";
 import "./object_defs/terrain/pinus_sylvestris.js";
