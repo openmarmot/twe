@@ -151,7 +151,7 @@ import "./object_defs/terrain/pinus_sylvestris_dead.js";
 import "./object_defs/terrain/populus_tremula.js";
 import "./object_defs/terrain/quercus_robur.js";
 import "./object_defs/terrain/quercus_robur_dead.js";
-import "./object_defs/terrain/road_300.js";
+import "./object_defs/terrain/roads.js";
 import "./object_defs/terrain/terrain_green.js";
 import "./object_defs/terrain/terrain_mottled_transparent.js";
 import "./object_defs/terrain/wood_log.js";
