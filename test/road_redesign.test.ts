@@ -14,6 +14,8 @@ import * as map_generator from "../code/engine/map_generator.js";
 import * as world_builder from "../code/engine/world_builder.js";
 import { World } from "../code/engine/world.js";
 import { WorldGridSquare } from "../code/engine/world_grid_square.js";
+import { generate_road_network } from "../code/engine/road_network.js";
+import * as math_2d from "../code/engine/math_2d.js";
 import {
     all_road_identities,
     building_overlaps_any_corridor,
@@ -34,11 +36,28 @@ function town_buildings(map_objects: any[]): any[] {
     const buildings = [];
     for (let i = 0; i < map_objects.length; i++) {
         const id = map_objects[i].world_builder_identity;
-        if (id === "warehouse" || id === "square_building") {
+        if (id === "warehouse" || id === "square_building" || id === "hangar") {
             buildings.push(map_objects[i]);
         }
     }
     return buildings;
+}
+
+function placed_towns(count: number): any[] {
+    const coords = math_2d.get_random_constrained_coords_v2(
+        [0, 0], 8000, 5000, count, [], 0
+    );
+    const towns = [];
+    for (let i = 0; i < coords.length; i++) {
+        towns.push({ world_coords: [coords[i][0], coords[i][1]] });
+    }
+    return towns;
+}
+
+function signed_main_dist(
+    x: number, y: number, axis: string, offset: number
+): number {
+    return axis === "horizontal" ? y - offset : x - offset;
 }
 
 test("100 generated maps keep every building footprint off the road corridors", () => {
@@ -58,7 +77,7 @@ test("100 generated maps keep every building footprint off the road corridors", 
         const corridors = corridors_from_map_objects(map_objects);
         assert.ok(corridors.length > 0, "map " + n + " has no roads");
         const buildings = town_buildings(map_objects);
-        assert.ok(buildings.length > 0, "map " + n + " has no town buildings");
+        assert.ok(buildings.length > 0, "map " + n + " has no buildings");
         for (let i = 0; i < buildings.length; i++) {
             assert.equal(
                 building_overlaps_any_corridor(buildings[i], corridors),
@@ -101,7 +120,10 @@ test("100 generated maps keep every building footprint off the road corridors", 
     }
     assert.ok(maps >= 100);
     assert.ok(curved > 0, "dirt_road and country_track should include curved segments");
-    assert.ok(maps_with_track > 0, "some maps should still spawn country_track lanes");
+    assert.ok(
+        maps_with_track >= 80,
+        "country_track lanes should appear on most maps, got " + maps_with_track
+    );
 });
 
 test("25 airport maps keep every runway intact and clear of roads", () => {
@@ -362,4 +384,135 @@ test("3-town maps keep settlements near their scattered world_area_town coords",
         maps_off_highway > 0,
         "some towns should sit off the main_road instead of lining up on it"
     );
+});
+
+test("multi-town maps vary highway distance and add town-to-town roads", () => {
+    let towns_total = 0;
+    let towns_far = 0;
+    let towns_very_far = 0;
+    let maps_away_from_mean = 0;
+    let maps_with_town_link = 0;
+    let dist_sum = 0;
+    let dist_sum_sq = 0;
+    const maps = 48;
+    for (let n = 0; n < maps; n++) {
+        const towns = placed_towns(3);
+        const network = generate_road_network(towns, 20000, []);
+        let mean = 0;
+        for (let i = 0; i < towns.length; i++) {
+            mean += network.main_axis === "horizontal"
+                ? towns[i].world_coords[1]
+                : towns[i].world_coords[0];
+        }
+        mean /= towns.length;
+        if (Math.abs(network.main_offset - mean) > 1800) {
+            maps_away_from_mean += 1;
+        }
+        let has_town_link = false;
+        for (let i = 0; i < network.links.length; i++) {
+            if (network.links[i].to >= 0) {
+                has_town_link = true;
+            }
+        }
+        if (has_town_link) {
+            maps_with_town_link += 1;
+        }
+        for (let i = 0; i < towns.length; i++) {
+            const d = network.main_axis === "horizontal"
+                ? Math.abs(towns[i].world_coords[1] - network.main_offset)
+                : Math.abs(towns[i].world_coords[0] - network.main_offset);
+            towns_total += 1;
+            dist_sum += d;
+            dist_sum_sq += d * d;
+            if (d > 1500) {
+                towns_far += 1;
+            }
+            if (d > 3000) {
+                towns_very_far += 1;
+            }
+        }
+    }
+    const mean_dist = dist_sum / towns_total;
+    const variance = dist_sum_sq / towns_total - mean_dist * mean_dist;
+    const stddev = Math.sqrt(Math.max(0, variance));
+    assert.ok(
+        towns_far >= towns_total * 0.38,
+        "plenty of towns should sit well away from main_road, far="
+            + towns_far + "/" + towns_total
+    );
+    assert.ok(
+        towns_very_far >= 18,
+        "some towns should sit deep off the highway, very_far=" + towns_very_far
+    );
+    assert.ok(
+        maps_away_from_mean >= 16,
+        "main_road should often leave the town-cluster mean, maps="
+            + maps_away_from_mean
+    );
+    assert.ok(
+        maps_with_town_link >= 12,
+        "town-to-town dirt_road or country_track links should occur, maps="
+            + maps_with_town_link
+    );
+    assert.ok(
+        stddev > 900,
+        "town-to-highway distances should vary, stddev=" + stddev
+    );
+});
+
+test("off-highway local streets stop at main_road instead of leaving a stub", () => {
+    let checked = 0;
+    for (let n = 0; n < 40; n++) {
+        const towns = placed_towns(3);
+        const network = generate_road_network(towns, 20000, []);
+        const axis = network.main_axis;
+        const offset = network.main_offset;
+        for (let ti = 0; ti < network.streets.length; ti++) {
+            const street = network.streets[ti];
+            const town_signed = signed_main_dist(
+                street.town_x, street.town_y, axis, offset
+            );
+            if (Math.abs(town_signed) <= 340) {
+                continue;
+            }
+            const town_sign = town_signed >= 0 ? 1 : -1;
+            const locals = street.local_streets !== undefined
+                ? street.local_streets : [];
+            for (let s = 0; s < locals.length; s++) {
+                const poly = locals[s];
+                for (let p = 0; p < poly.length; p++) {
+                    const signed = signed_main_dist(
+                        poly[p][0], poly[p][1], axis, offset
+                    );
+                    assert.ok(
+                        signed * town_sign >= -8,
+                        "local street crossed main_road on map " + n
+                            + " town " + ti + " signed " + signed
+                    );
+                    checked += 1;
+                }
+            }
+            for (let s = 0; s < street.streets.length; s++) {
+                const poly = street.streets[s];
+                let pos = false;
+                let neg = false;
+                for (let p = 0; p < poly.length; p++) {
+                    const signed = signed_main_dist(
+                        poly[p][0], poly[p][1], axis, offset
+                    );
+                    if (signed > 90) {
+                        pos = true;
+                    }
+                    if (signed < -90) {
+                        neg = true;
+                    }
+                }
+                assert.equal(
+                    pos && neg, false,
+                    "road polyline crossed main_road on map " + n + " town " + ti
+                );
+            }
+        }
+    }
+    assert.ok(checked > 0, "expected off-highway local streets to inspect");
 });

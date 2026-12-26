@@ -321,7 +321,8 @@ function blit_panel(
     for (let i = 0; i < map_objects.length; i++) {
         const id = map_objects[i].world_builder_identity;
         if (id !== "world_area_town" && id !== "warehouse"
-            && id !== "square_building") {
+            && id !== "square_building" && id !== "main_road"
+            && id !== "dirt_road" && id !== "country_track") {
             continue;
         }
         const x = map_objects[i].world_coords[0];
@@ -430,8 +431,167 @@ function render_multi_town_overview(): void {
     console.log("wrote " + out_path);
 }
 
+function render_varied_maps_preview(): void {
+    const image_dir = find_image_dir();
+    const cache: Record<string, Img> = {};
+    function sprite(name: string): Img | null {
+        if (cache[name] !== undefined) {
+            return cache[name];
+        }
+        const p = path.join(image_dir, name + ".png");
+        if (!fs.existsSync(p)) {
+            return null;
+        }
+        cache[name] = decode_png(p);
+        return cache[name];
+    }
+
+    const panel_w = 920;
+    const panel_h = 920;
+    const gap = 16;
+    const dest: Img = {
+        w: panel_w * 2 + gap,
+        h: panel_h * 2 + gap,
+        rgba: Buffer.alloc((panel_w * 2 + gap) * (panel_h * 2 + gap) * 4),
+    };
+    fill_ground(dest);
+    for (let y = 0; y < dest.h; y++) {
+        for (let x = 0; x < dest.w; x++) {
+            const in_v_gap = x >= panel_w && x < panel_w + gap;
+            const in_h_gap = y >= panel_h && y < panel_h + gap;
+            if (!in_v_gap && !in_h_gap) {
+                continue;
+            }
+            const i = (y * dest.w + x) * 4;
+            dest.rgba[i] = 48;
+            dest.rgba[i + 1] = 40;
+            dest.rgba[i + 2] = 32;
+            dest.rgba[i + 3] = 255;
+        }
+    }
+
+    const seeds = [11, 47, 7, 13];
+    for (let s = 0; s < seeds.length; s++) {
+        random.seed(seeds[s]);
+        const map_objects = map_generator.generate_map(["town", "town", "town"]);
+        const col = s % 2;
+        const row = Math.floor(s / 2);
+        const panel_x = col * (panel_w + gap);
+        const panel_y = row * (panel_h + gap);
+        blit_panel_at(
+            dest, map_objects, panel_x, panel_y, panel_w, panel_h, sprite
+        );
+    }
+
+    const out_dir = "/opt/cursor/artifacts";
+    fs.mkdirSync(out_dir, { recursive: true });
+    const out_path = path.join(out_dir, "varied_maps_preview.png");
+    fs.writeFileSync(out_path, encode_png(dest));
+    console.log("wrote " + out_path);
+}
+
+function blit_panel_at(
+    dest: Img, map_objects: any[], panel_x: number, panel_y: number,
+    panel_w: number, panel_h: number,
+    sprite: (name: string) => Img | null
+): void {
+    let min_x = Infinity;
+    let max_x = -Infinity;
+    let min_y = Infinity;
+    let max_y = -Infinity;
+    let main_min_x = Infinity;
+    let main_max_x = -Infinity;
+    let main_min_y = Infinity;
+    let main_max_y = -Infinity;
+    let main_count = 0;
+    for (let i = 0; i < map_objects.length; i++) {
+        const id = map_objects[i].world_builder_identity;
+        const x = map_objects[i].world_coords[0];
+        const y = map_objects[i].world_coords[1];
+        if (id === "main_road") {
+            main_count += 1;
+            if (x < main_min_x) main_min_x = x;
+            if (x > main_max_x) main_max_x = x;
+            if (y < main_min_y) main_min_y = y;
+            if (y > main_max_y) main_max_y = y;
+            continue;
+        }
+        if (id !== "world_area_town" && id !== "warehouse"
+            && id !== "square_building" && id !== "dirt_road"
+            && id !== "country_track") {
+            continue;
+        }
+        if (x < min_x) min_x = x;
+        if (x > max_x) max_x = x;
+        if (y < min_y) min_y = y;
+        if (y > max_y) max_y = y;
+    }
+    if (main_count > 0) {
+        const horizontal = (main_max_x - main_min_x) >= (main_max_y - main_min_y);
+        if (horizontal) {
+            const offset = (main_min_y + main_max_y) / 2;
+            if (offset < min_y) min_y = offset;
+            if (offset > max_y) max_y = offset;
+        } else {
+            const offset = (main_min_x + main_max_x) / 2;
+            if (offset < min_x) min_x = offset;
+            if (offset > max_x) max_x = offset;
+        }
+    }
+    const pad = 1800;
+    min_x -= pad;
+    max_x += pad;
+    min_y -= pad;
+    max_y += pad;
+    const span_x = Math.max(1, max_x - min_x);
+    const span_y = Math.max(1, max_y - min_y);
+    const scale = Math.min((panel_w - 16) / span_x, (panel_h - 16) / span_y);
+    const origin_x = (min_x + max_x) / 2;
+    const origin_y = (min_y + max_y) / 2;
+    const cx = panel_x + panel_w / 2;
+    const cy = panel_y + panel_h / 2;
+
+    const order = [
+        "main_road", "main_road_t", "main_road_cross", "main_road_end",
+        "dirt_road", "dirt_road_t", "dirt_road_cross", "dirt_road_end", "dirt_road_join",
+        "country_track", "country_track_t", "country_track_cross", "country_track_end",
+        "country_track_join",
+        "warehouse", "square_building",
+    ];
+    const image_for: Record<string, string> = {
+        "warehouse": "warehouse-outside",
+        "square_building": "square_building_outside",
+    };
+    for (let pass = 0; pass < order.length; pass++) {
+        const want = order[pass];
+        for (let i = 0; i < map_objects.length; i++) {
+            const obj = map_objects[i];
+            if (obj.world_builder_identity !== want) {
+                continue;
+            }
+            const name = image_for[want] !== undefined ? image_for[want] : want;
+            const img = sprite(name);
+            if (img === null) {
+                continue;
+            }
+            if (obj.world_coords[0] < min_x - 400 || obj.world_coords[0] > max_x + 400
+                || obj.world_coords[1] < min_y - 400 || obj.world_coords[1] > max_y + 400) {
+                continue;
+            }
+            const sx = cx + (obj.world_coords[0] - origin_x) * scale;
+            const sy = cy + (obj.world_coords[1] - origin_y) * scale;
+            if (sx < panel_x - 20 || sx > panel_x + panel_w + 20
+                || sy < panel_y - 20 || sy > panel_y + panel_h + 20) {
+                continue;
+            }
+            blit_rotated(dest, img, sx, sy, obj.rotation, scale);
+        }
+    }
+}
+
 const entry = process.argv[1];
 if (entry !== undefined && path.resolve(entry) === fileURLToPath(import.meta.url)) {
     main();
     render_multi_town_overview();
+    render_varied_maps_preview();
 }
