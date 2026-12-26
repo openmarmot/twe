@@ -35,6 +35,7 @@ const WINDBREAK_TREES = [
     "populus_tremula",
     "pinus_sylvestris",
     "picea_abies",
+    "abies_alba",
 ];
 
 const BUILDING_IDS = [

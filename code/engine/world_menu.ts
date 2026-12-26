@@ -872,6 +872,7 @@ export class World_Menu {
             this.text_queue.push("5 - populus_tremula");
             this.text_queue.push("6 - quercus_robur_dead");
             this.text_queue.push("7 - pinus_sylvestris_dead");
+            this.text_queue.push("8 - abies_alba");
 
             if (key === "1") {
                 spawn_at(40, 0, "pinus_sylvestris");
@@ -887,6 +888,8 @@ export class World_Menu {
                 spawn_at(40, 0, "quercus_robur_dead");
             } else if (key === "7") {
                 spawn_at(40, 0, "pinus_sylvestris_dead");
+            } else if (key === "8") {
+                spawn_at(40, 0, "abies_alba");
             }
         }
     }

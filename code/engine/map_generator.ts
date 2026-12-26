@@ -1156,19 +1156,19 @@ export function generate_vegetation(
         }
         if (stand === "conifer") {
             return random.choices(
-                ["pinus_sylvestris", "picea_abies", "betula_pendula", "populus_tremula"],
-                [0.46, 0.38, 0.10, 0.06],
+                ["pinus_sylvestris", "picea_abies", "abies_alba", "betula_pendula", "populus_tremula"],
+                [0.38, 0.26, 0.20, 0.10, 0.06],
             )[0];
         }
         if (stand === "deciduous") {
             return random.choices(
-                ["betula_pendula", "populus_tremula", "quercus_robur", "pinus_sylvestris", "picea_abies"],
-                [0.34, 0.26, 0.24, 0.10, 0.06],
+                ["betula_pendula", "populus_tremula", "quercus_robur", "pinus_sylvestris", "picea_abies", "abies_alba"],
+                [0.32, 0.26, 0.24, 0.10, 0.05, 0.03],
             )[0];
         }
         return random.choices(
-            ["pinus_sylvestris", "picea_abies", "betula_pendula", "populus_tremula", "quercus_robur"],
-            [0.26, 0.18, 0.22, 0.18, 0.16],
+            ["pinus_sylvestris", "picea_abies", "abies_alba", "betula_pendula", "populus_tremula", "quercus_robur"],
+            [0.22, 0.14, 0.10, 0.22, 0.16, 0.16],
         )[0];
     }
 
