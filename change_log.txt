@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 26 2026
+- main_road axis and offset now vary by map archetype, towns join a highway-anchored dirt_road graph with town-to-town backroads, and nearby local streets T-junction the highway instead of leaving a stub across it
 - towns stay at their scattered map positions and connect to a varied main_road / dirt_road network instead of lining up on one highway
 - added four live Eastern Front trees (silver birch, Norway spruce, pedunculate oak, Eurasian aspen) and two bare shell-damaged trees (dead oak, dead pine). forest patches now mix conifer stands and deciduous groves, with a small share of dead trees
 - removed the browser focus outline around the web game canvas
