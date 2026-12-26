@@ -14,6 +14,7 @@
 import { WorldGridSquare } from "./world_grid_square.js";
 import * as log from "./log.js";
 import { py_floordiv, py_int } from "../ts_compat/python_semantics.js";
+import { is_road_identity, ROAD_SEGMENT_LENGTH } from "./road_types.js";
 
 export class WorldGridManager {
     // (i, j) -> GridSquare. Tuple keys are a string "i,j" so negatives stay distinct.
@@ -48,6 +49,26 @@ export class WorldGridManager {
         log.add_data("note", "Computing grid square terrain values..", true);
         for (const g of this.index_map.values()) {
             g.compute_terrain_values();
+        }
+        // road rectangles can spill into a neighboring square
+        const roads = [];
+        for (const g of this.index_map.values()) {
+            for (const wo of g.wo_objects) {
+                if (is_road_identity(wo.world_builder_identity)) {
+                    roads.push(wo);
+                }
+            }
+        }
+        for (let i = 0; i < roads.length; i++) {
+            const road = roads[i];
+            const nearby = this.get_grid_squares_near_world_coords(
+                road.world_coords, ROAD_SEGMENT_LENGTH
+            );
+            for (let s = 0; s < nearby.length; s++) {
+                if (nearby[s] !== road.grid_square) {
+                    nearby[s].stamp_road(road);
+                }
+            }
         }
     }
 
