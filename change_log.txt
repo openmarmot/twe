@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 26 2026
+- added four live Eastern Front trees (silver birch, Norway spruce, pedunculate oak, Eurasian aspen) and two bare shell-damaged trees (dead oak, dead pine). forest patches now mix conifer stands and deciduous groves, with a small share of dead trees
 - removed the browser focus outline around the web game canvas
 - disabled mouse-wheel zoom while vehicle diagnostics is open
 - redesigned roads with main_road, dirt_road, and country_track. the highway stays straight edge to edge, town streets and rural lanes curve gently, mixed-width junctions taper into the wider road, towns line buildings along the streets, and airport runways stay intact

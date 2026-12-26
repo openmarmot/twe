@@ -751,7 +751,7 @@ export class World_Menu {
             this.text_queue.push("--Debug -> Spawn Menu -> Misc --");
             this.text_queue.push("1 - dani");
             this.text_queue.push("2 - Feldfunk radio and charger ");
-            this.text_queue.push("3 - pinus_sylvestris");
+            this.text_queue.push("3 - trees");
             this.text_queue.push("4 - Pickle Jar");
             this.text_queue.push("5 - vodka ");
             this.text_queue.push("6 - hangar");
@@ -765,7 +765,8 @@ export class World_Menu {
                 spawn_at(40, 0, "radio_feldfu_b");
                 spawn_at(60, 0, "feldfunk_battery_charger");
             } else if (key === "3") {
-                spawn_at(40, 0, "pinus_sylvestris");
+                this.menu_state = "spawn_trees";
+                key = null;
             } else if (key === "4") {
                 spawn_at(40, 0, "pickle_jar");
             } else if (key === "5") {
@@ -790,6 +791,33 @@ export class World_Menu {
             } else if (key === "9") {
                 const temp = spawn_at(0, 0, "grid_50_foot");
                 temp.rotation_angle = 0;
+            }
+        }
+        if (this.menu_state === "spawn_trees") {
+            this.text_queue = [];
+            this.text_queue.push("--Debug -> Spawn Menu -> Trees --");
+            this.text_queue.push("1 - pinus_sylvestris");
+            this.text_queue.push("2 - betula_pendula");
+            this.text_queue.push("3 - picea_abies");
+            this.text_queue.push("4 - quercus_robur");
+            this.text_queue.push("5 - populus_tremula");
+            this.text_queue.push("6 - quercus_robur_dead");
+            this.text_queue.push("7 - pinus_sylvestris_dead");
+
+            if (key === "1") {
+                spawn_at(40, 0, "pinus_sylvestris");
+            } else if (key === "2") {
+                spawn_at(40, 0, "betula_pendula");
+            } else if (key === "3") {
+                spawn_at(40, 0, "picea_abies");
+            } else if (key === "4") {
+                spawn_at(40, 0, "quercus_robur");
+            } else if (key === "5") {
+                spawn_at(40, 0, "populus_tremula");
+            } else if (key === "6") {
+                spawn_at(40, 0, "quercus_robur_dead");
+            } else if (key === "7") {
+                spawn_at(40, 0, "pinus_sylvestris_dead");
             }
         }
     }

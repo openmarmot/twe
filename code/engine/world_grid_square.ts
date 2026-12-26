@@ -17,6 +17,7 @@ import {
     road_type_for_identity,
     ROAD_SEGMENT_LENGTH,
 } from "./road_types.js";
+import { is_tree_identity, tree_terrain_radius } from "./tree_identities.js";
 
 function list_remove(arr: any[], item: any): void {
     const idx = arr.indexOf(item);
@@ -156,8 +157,8 @@ export class WorldGridSquare {
         for (const wo of this.wo_objects) {
             if (wo.world_builder_identity === "terrain_green") {
                 vegetation.push(wo.world_coords);
-            } else if (wo.world_builder_identity === "pinus_sylvestris") {
-                trees.push(wo.world_coords);
+            } else if (is_tree_identity(wo.world_builder_identity)) {
+                trees.push(wo);
             } else if (is_road_identity(wo.world_builder_identity)) {
                 roads.push(wo);
             }
@@ -167,8 +168,12 @@ export class WorldGridSquare {
             this.set_terrain_in_radius(coord, 100, 1);
         }
 
-        for (const coord of trees) {
-            this.set_terrain_in_radius(coord, 50, 2);
+        for (const tree of trees) {
+            this.set_terrain_in_radius(
+                tree.world_coords,
+                tree_terrain_radius(tree.world_builder_identity),
+                2,
+            );
         }
 
         for (const road of roads) {
