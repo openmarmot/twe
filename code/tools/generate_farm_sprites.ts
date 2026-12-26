@@ -256,45 +256,105 @@ function make_haystack(): Buffer {
     return rgba;
 }
 
+function blend_pixel(
+    rgba: Buffer, w: number, h: number, x: number, y: number,
+    r: number, g: number, b: number, a: number
+): void {
+    if (x < 0 || y < 0 || x >= w || y >= h || a <= 0) {
+        return;
+    }
+    const i = (y * w + x) * 4;
+    const src_a = Math.max(0, Math.min(255, a)) / 255;
+    const dst_a = rgba[i + 3] / 255;
+    const out_a = src_a + dst_a * (1 - src_a);
+    if (out_a <= 0) {
+        return;
+    }
+    rgba[i] = clamp_byte((r * src_a + rgba[i] * dst_a * (1 - src_a)) / out_a);
+    rgba[i + 1] = clamp_byte((g * src_a + rgba[i + 1] * dst_a * (1 - src_a)) / out_a);
+    rgba[i + 2] = clamp_byte((b * src_a + rgba[i + 2] * dst_a * (1 - src_a)) / out_a);
+    rgba[i + 3] = clamp_byte(out_a * 255);
+}
+
 function make_fence(): Buffer {
+    // Strict top-down: one thin rail along +X, square post tops, and a
+    // soft ground shadow cast down-right from the game's top-left light.
     const w = FENCE_LENGTH;
     const h = FENCE_WIDTH;
     const rgba = Buffer.alloc(w * h * 4);
-    const post_xs = [4, 40, 76, 112];
+    const cy = (h - 1) / 2;
+    const post_xs = [6, 33, 60, 87, 114];
+    const shadow_dx = 2;
+    const shadow_dy = 2;
+
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-            const n = hash2(x, y, 97);
-            let r = 0;
-            let g = 0;
-            let b = 0;
-            let a = 0;
-            const rail_a = y >= 6 && y <= 9;
-            const rail_b = y >= 13 && y <= 16;
-            if (rail_a || rail_b) {
-                r = 118 + n * 18;
-                g = 90 + n * 12;
-                b = 58 + n * 8;
-                a = 235;
-                if (y === 6 || y === 13) {
-                    r += 12;
-                    g += 8;
-                }
+            const rail_dy = Math.abs(y + 0.5 - cy);
+            let cover = 0;
+            if (rail_dy <= 1.7) {
+                cover = 1 - smoothstep((rail_dy - 0.7) / 1.0);
             }
             for (let i = 0; i < post_xs.length; i++) {
-                const px = post_xs[i];
-                if (x >= px && x <= px + 5 && y >= 2 && y <= h - 3) {
-                    r = 96 + n * 16;
-                    g = 72 + n * 10;
-                    b = 46 + n * 8;
-                    a = 245;
-                    if (x === px || x === px + 5) {
-                        r -= 10;
-                        g -= 8;
+                const dx = Math.abs(x + 0.5 - post_xs[i]);
+                const dy = Math.abs(y + 0.5 - cy);
+                const post = Math.max(dx, dy);
+                if (post <= 3.1) {
+                    const post_cover = 1 - smoothstep((post - 2.2) / 0.9);
+                    if (post_cover > cover) {
+                        cover = post_cover;
                     }
                 }
             }
-            if (a > 0) {
-                set_pixel(rgba, w, x, y, r, g, b, a);
+            if (cover <= 0.02) {
+                continue;
+            }
+            blend_pixel(
+                rgba, w, h, x + shadow_dx, y + shadow_dy,
+                28, 22, 16, cover * 92
+            );
+        }
+    }
+
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const n = hash2(x, y, 97);
+            const n2 = hash2(x, y, 131);
+            const rail_dy = Math.abs(y + 0.5 - cy);
+            if (rail_dy <= 1.65) {
+                const edge = smoothstep((rail_dy - 0.55) / 1.1);
+                let r = 132 + n * 16 - edge * 22;
+                let g = 102 + n * 12 - edge * 16;
+                let b = 64 + n * 8 - edge * 10;
+                if (n2 > 0.82) {
+                    r -= 14;
+                    g -= 10;
+                    b -= 6;
+                }
+                const a = 245 * (1 - edge * 0.35);
+                blend_pixel(rgba, w, h, x, y, r, g, b, a);
+            }
+            for (let i = 0; i < post_xs.length; i++) {
+                const dx = x + 0.5 - post_xs[i];
+                const dy = y + 0.5 - cy;
+                const post = Math.max(Math.abs(dx), Math.abs(dy));
+                if (post > 3.05) {
+                    continue;
+                }
+                const edge = smoothstep((post - 2.15) / 0.9);
+                let r = 108 + n * 14 - edge * 18;
+                let g = 82 + n * 10 - edge * 12;
+                let b = 50 + n * 8 - edge * 8;
+                if (dx < -0.4 && dy < -0.4) {
+                    r += 16;
+                    g += 12;
+                    b += 8;
+                } else if (dx > 0.6 || dy > 0.6) {
+                    r -= 12;
+                    g -= 9;
+                    b -= 6;
+                }
+                const a = 250 * (1 - edge * 0.4);
+                blend_pixel(rgba, w, h, x, y, r, g, b, a);
             }
         }
     }
