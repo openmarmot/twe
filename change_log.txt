@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 26 2026
+- even overhead lighting on picea_abies and abies_alba, removing the heavy directional side shadow that clashed under random rotation
 - redrew Norway spruce (picea_abies) and added European silver fir (abies_alba) as a live conifer in forests, windbreaks, and the debug spawn menu
 - country_track is a worn dusty-earth cart path with umber wheel ruts and a dry tan center, so it blends with the brown ground instead of reading as a green strip
 - wooden_fence segments now run end-to-end along farmers' field edges, and the sprite is a top-down rail with post tops and a ground shadow
