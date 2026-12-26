@@ -621,6 +621,7 @@ export class World_Menu {
             this.text_queue.push("2 - Weapons ");
             this.text_queue.push("3 - Squads (disabled) ");
             this.text_queue.push("4 - Misc");
+            this.text_queue.push("5 - Buildings");
 
             if (key === "1") {
                 this.menu_state = "spawn_vehicles";
@@ -633,6 +634,41 @@ export class World_Menu {
             } else if (key === "4") {
                 this.menu_state = "spawn_misc";
                 key = null;
+            } else if (key === "5") {
+                this.menu_state = "spawn_buildings";
+                key = null;
+            }
+        }
+        if (this.menu_state === "spawn_buildings") {
+            this.text_queue = [];
+            this.text_queue.push("--Debug -> Spawn Menu -> Buildings --");
+            this.text_queue.push("1 - square_building");
+            this.text_queue.push("2 - warehouse");
+            this.text_queue.push("3 - hangar");
+            this.text_queue.push("4 - wooden_cottage");
+            this.text_queue.push("5 - village_house");
+            this.text_queue.push("6 - barn");
+            this.text_queue.push("7 - townhouse_l");
+            this.text_queue.push("8 - village_church");
+            this.text_queue.push("9 - ruined_house");
+            if (key === "1") {
+                spawn_at(80, 0, "square_building");
+            } else if (key === "2") {
+                spawn_at(120, 0, "warehouse");
+            } else if (key === "3") {
+                spawn_at(160, 0, "hangar");
+            } else if (key === "4") {
+                spawn_at(80, 0, "wooden_cottage");
+            } else if (key === "5") {
+                spawn_at(90, 0, "village_house");
+            } else if (key === "6") {
+                spawn_at(110, 0, "barn");
+            } else if (key === "7") {
+                spawn_at(110, 0, "townhouse_l");
+            } else if (key === "8") {
+                spawn_at(130, 0, "village_church");
+            } else if (key === "9") {
+                spawn_at(90, 0, "ruined_house");
             }
         }
         if (this.menu_state === "spawn_vehicles") {

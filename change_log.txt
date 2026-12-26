@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 26 2026
+- first batch of Eastern Front village buildings: wooden_cottage, village_house, barn, townhouse_l, village_church, and ruined_house, with street-village map generation and debug spawn entries
+
+-------------------------------
 December 24 2026
 - turret hits are now determined by location rather than random chance
 
