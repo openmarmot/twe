@@ -18,6 +18,7 @@ import * as math_2d from "./math_2d.js";
 import * as world_builder from "./world_builder.js";
 import * as log from "./log.js";
 import { AIFactionTactical } from "../ai/ai_faction_tactical.js";
+import { TREE_IDENTITIES } from "./tree_identities.js";
 import * as world_radio from "./world_radio.js";
 import { WorldGridManager } from "./world_grid_manager.js";
 import * as self_debug_world from "./self_debug_world.js";
@@ -76,8 +77,21 @@ function format_float_list(coords: any): string {
 // planted map pieces. a wood_log is not in this set: it can be carried off
 // the map. projectiles and effects are excluded by their flags instead.
 const MAP_FIXTURE_IDENTITIES = new Set([
-    "pinus_sylvestris",
-    "road_300",
+    ...TREE_IDENTITIES,
+    "main_road",
+    "main_road_t",
+    "main_road_cross",
+    "main_road_end",
+    "dirt_road",
+    "dirt_road_t",
+    "dirt_road_cross",
+    "dirt_road_end",
+    "dirt_road_join",
+    "country_track",
+    "country_track_t",
+    "country_track_cross",
+    "country_track_end",
+    "country_track_join",
     "concrete_square",
     "grid_50_foot",
 ]);

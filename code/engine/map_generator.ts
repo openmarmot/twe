@@ -15,9 +15,72 @@ import { MapObject } from "./map_object.js";
 import * as math_2d from "./math_2d.js";
 import * as world_builder from "./world_builder.js";
 import * as log from "./log.js";
+import {
+    generate_road_network,
+    point_hits_corridors,
+    sample_polyline,
+} from "./road_network.js";
+import type { AirportBox } from "./road_network.js";
+import {
+    BUILDING_SPRITE_HALF,
+    building_half_extent,
+    building_overlaps_any_corridor,
+    corridors_from_map_objects,
+    rotated_rect_corners,
+    ROAD_TYPES,
+    road_corridor_half,
+} from "./road_types.js";
+import { tree_terrain_radius } from "./tree_identities.js";
+
+export const HOUSE_IDENTITIES = [
+    "wooden_cottage",
+    "village_house",
+    "barn",
+    "townhouse_l",
+    "village_church",
+    "ruined_house",
+];
+
+export function is_house_identity(identity: any): boolean {
+    return HOUSE_IDENTITIES.indexOf(identity) !== -1;
+}
+
+export function is_building_identity(identity: any): boolean {
+    return is_house_identity(identity)
+        || identity === "warehouse"
+        || identity === "hangar";
+}
+
+function pick_street_house(): string {
+    const roll = random.randint(1, 100);
+    if (roll <= 30) {
+        return "wooden_cottage";
+    }
+    if (roll <= 56) {
+        return "village_house";
+    }
+    if (roll <= 72) {
+        return "barn";
+    }
+    if (roll <= 86) {
+        return "townhouse_l";
+    }
+    return "ruined_house";
+}
+
+function pick_farm_house(): string {
+    const roll = random.randint(1, 100);
+    if (roll <= 40) {
+        return "wooden_cottage";
+    }
+    if (roll <= 75) {
+        return "barn";
+    }
+    return "ruined_house";
+}
 
 // ------------------------------------------------------------------------------
-export function generate_civilians(map_objects: any[]): any[] {
+export function generate_civilians(map_objects: any[], corridors: any[] = []): any[] {
     // generates and returns a array of civilian map_objects
     const civilians = [];
 
@@ -27,6 +90,9 @@ export function generate_civilians(map_objects: any[]): any[] {
             const count = random.randint(0, 10);
             for (let _i = 0; _i < count; _i++) {
                 const coords = [b.world_coords[0] + random.randint(-20, 20), b.world_coords[1] + random.randint(-20, 20)];
+                if (point_hits_corridors(coords[0], coords[1], corridors, 8)) {
+                    continue;
+                }
                 const rotation = random.randint(0, 359);
                 civilians.push(new MapObject("civilian_man", "", coords, rotation, []));
             }
@@ -34,6 +100,9 @@ export function generate_civilians(map_objects: any[]): any[] {
             const count = random.randint(1, 3);
             for (let _i = 0; _i < count; _i++) {
                 const coords = [b.world_coords[0] + random.randint(-20, 20), b.world_coords[1] + random.randint(-20, 20)];
+                if (point_hits_corridors(coords[0], coords[1], corridors, 8)) {
+                    continue;
+                }
                 const rotation = random.randint(0, 359);
                 civilians.push(new MapObject("civilian_man", "", coords, rotation, []));
             }
@@ -62,6 +131,9 @@ export function generate_civilians(map_objects: any[]): any[] {
         for (let _i = 0; _i < count; _i++) {
             const map_size = 2000;
             const coords = [random.randint(-map_size, map_size), random.randint(-map_size, map_size)];
+            if (point_hits_corridors(coords[0], coords[1], corridors, 8)) {
+                continue;
+            }
             const rotation = random.randint(0, 359);
             civilians.push(new MapObject("civilian_man", "", coords, rotation, []));
         }
@@ -71,7 +143,7 @@ export function generate_civilians(map_objects: any[]): any[] {
 }
 
 // ------------------------------------------------------------------------------
-export function generate_clutter(map_objects: any[]): any[] {
+export function generate_clutter(map_objects: any[], corridors: any[] = []): any[] {
     // generates and auto places small objects around the map
     // map_objects - array of map_objects
     // returns array of map_objects
@@ -96,6 +168,9 @@ export function generate_clutter(map_objects: any[]): any[] {
                 const location = py_list_pop(locations);
                 const coords = math_2d.calculate_relative_position(b.world_coords, b.rotation, location[0]);
                 const rotation = b.rotation + location[1];
+                if (point_hits_corridors(coords[0], coords[1], corridors, 6)) {
+                    continue;
+                }
                 const crate = random.choice(["crate", "crate_mp40", "crate_random_consumables"]);
                 clutter.push(new MapObject(crate, "crate", coords, rotation, []));
             }
@@ -104,6 +179,9 @@ export function generate_clutter(map_objects: any[]): any[] {
             const chance = random.randint(1, 7);
             const coords = [b.world_coords[0] + random.randint(-20, 20), b.world_coords[1] + random.randint(-20, 20)];
             const rotation = random.randint(0, 359);
+            if (point_hits_corridors(coords[0], coords[1], corridors, 6)) {
+                continue;
+            }
             if (chance === 1 || chance === 2) {
                 clutter.push(new MapObject("brown_chair", "brown chair", coords, rotation, []));
             }
@@ -137,6 +215,9 @@ export function generate_clutter(map_objects: any[]): any[] {
                 const location = py_list_pop(cupboard_locations);
                 const coords = math_2d.calculate_relative_position(b.world_coords, b.rotation, location[0]);
                 const rotation = b.rotation + location[1];
+                if (point_hits_corridors(coords[0], coords[1], corridors, 6)) {
+                    continue;
+                }
                 clutter.push(new MapObject("cupboard", "cupboard", coords, rotation, []));
             }
 
@@ -144,6 +225,9 @@ export function generate_clutter(map_objects: any[]): any[] {
             const chance = random.randint(1, 8);
             const coords = [b.world_coords[0] + random.randint(-20, 20), b.world_coords[1] + random.randint(-20, 20)];
             const rotation = random.randint(0, 359);
+            if (point_hits_corridors(coords[0], coords[1], corridors, 6)) {
+                continue;
+            }
             if (chance === 1 || chance === 2) {
                 clutter.push(new MapObject("brown_chair", "brown chair", coords, rotation, []));
             }
@@ -181,7 +265,7 @@ export function generate_map(map_areas: any[]): any[] {
     const world_size = Math.max(min_world_size, map_areas.length * 4000);
 
     const coord_list = math_2d.get_random_constrained_coords_v2([0, 0], 8000, 5000, map_areas.length, [], 0);
-    const town_coords = [];
+    const towns = [];
     for (let ai = 0; ai < map_areas.length; ai++) {
         const map_area = map_areas[ai];
         if (map_area === "airport") {
@@ -195,40 +279,50 @@ export function generate_map(map_areas: any[]): any[] {
                 map_objects.push(generated[i]);
             }
         } else if (map_area === "town") {
-            const town_coord = py_list_pop(coord_list);
-            town_coords.push(town_coord);
-            map_objects.push(new MapObject("world_area_town", "town", town_coord, 0, []));
+            const generated = generate_map_area_town(py_list_pop(coord_list), "town");
+            for (let i = 0; i < generated.length; i++) {
+                map_objects.push(generated[i]);
+                if (generated[i].world_builder_identity === "world_area_town") {
+                    towns.push(generated[i]);
+                }
+            }
         }
     }
 
-    // generate dynamic roads between towns before village buildings so
-    // street placement can keep every footprint off the road strip
-    const dynamic_roads = generate_dynamic_roads(map_objects);
-    for (let i = 0; i < dynamic_roads.length; i++) {
-        map_objects.push(dynamic_roads[i]);
+    // road graph first, then buildings / vegetation / clutter share the corridors
+    const airport_boxes = collect_airport_boxes(map_objects);
+    nudge_towns_clear_of_airports(towns, airport_boxes);
+    const network = generate_road_network(towns, world_size, airport_boxes);
+    for (let i = 0; i < network.map_objects.length; i++) {
+        map_objects.push(network.map_objects[i]);
     }
-    for (let ti = 0; ti < town_coords.length; ti++) {
-        const generated = generate_street_village(town_coords[ti], map_objects);
-        for (let i = 0; i < generated.length; i++) {
-            map_objects.push(generated[i]);
+    const corridors = network.corridors.concat(
+        corridors_from_map_objects(network.map_objects)
+    );
+
+    for (let ti = 0; ti < network.streets.length; ti++) {
+        const buildings = generate_street_village(
+            towns[ti], corridors, map_objects, network.streets[ti]
+        );
+        for (let i = 0; i < buildings.length; i++) {
+            map_objects.push(buildings[i]);
         }
     }
-    resolve_building_overlaps(map_objects);
 
     // generate clutter
-    const clutter = generate_clutter(map_objects);
+    const clutter = generate_clutter(map_objects, corridors);
     for (let i = 0; i < clutter.length; i++) {
         map_objects.push(clutter[i]);
     }
 
     // generate vegetation (new generator already avoids buildings + roads via sized exclusions)
-    const veg = generate_vegetation(map_objects, world_size);
+    const veg = generate_vegetation(map_objects, world_size, corridors);
     for (let i = 0; i < veg.length; i++) {
         map_objects.push(veg[i]);
     }
 
     // generate civilians
-    const civilians = generate_civilians(map_objects);
+    const civilians = generate_civilians(map_objects, corridors);
     for (let i = 0; i < civilians.length; i++) {
         map_objects.push(civilians[i]);
     }
@@ -273,386 +367,456 @@ export function generate_map_area_rail_yard(world_coords: any, name: any): any[]
 }
 
 // ------------------------------------------------------------------------------
-export const BUILDING_FOOTPRINTS: Record<string, { w: number, h: number }> = {
-    "square_building": { w: 126, h: 116 },
-    "warehouse": { w: 757, h: 421 },
-    "hangar": { w: 781, h: 472 },
-    "wooden_cottage": { w: 194, h: 146 },
-    "village_house": { w: 275, h: 178 },
-    "barn": { w: 387, h: 210 },
-    "townhouse_l": { w: 339, h: 291 },
-    "village_church": { w: 436, h: 226 },
-    "ruined_house": { w: 258, h: 178 },
-};
-
-export const HOUSE_IDENTITIES = [
-    "square_building",
-    "wooden_cottage",
-    "village_house",
-    "barn",
-    "townhouse_l",
-    "village_church",
-    "ruined_house",
-];
-
-export const BUILDING_IDENTITIES = HOUSE_IDENTITIES.concat(["warehouse", "hangar"]);
-
-export function is_house_identity(identity: any): boolean {
-    return HOUSE_IDENTITIES.indexOf(identity) !== -1;
-}
-
-export function is_building_identity(identity: any): boolean {
-    return BUILDING_IDENTITIES.indexOf(identity) !== -1;
-}
-
-function normalized_rotation(rotation: any): number {
-    let rot = Number(rotation) % 360;
-    if (rot < 0) {
-        rot += 360;
-    }
-    return rot;
-}
-
-function rotation_swaps_axes(rotation: any): boolean {
-    const rot = normalized_rotation(rotation);
-    return (rot > 45 && rot < 135) || (rot > 225 && rot < 315);
-}
-
-export function building_aabb(obj: any): number[] {
-    const fp = BUILDING_FOOTPRINTS[obj.world_builder_identity];
-    if (fp == null) {
-        return [obj.world_coords[0], obj.world_coords[1], obj.world_coords[0], obj.world_coords[1]];
-    }
-    let w = fp.w;
-    let h = fp.h;
-    if (rotation_swaps_axes(obj.rotation)) {
-        w = fp.h;
-        h = fp.w;
-    }
-    const cx = obj.world_coords[0];
-    const cy = obj.world_coords[1];
-    return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
-}
-
-export function road_aabb(obj: any): number[] {
-    const cx = obj.world_coords[0];
-    const cy = obj.world_coords[1];
-    if (rotation_swaps_axes(obj.rotation)) {
-        return [cx - ROAD_SEGMENT_LENGTH / 2, cy - ROAD_WIDTH / 2, cx + ROAD_SEGMENT_LENGTH / 2, cy + ROAD_WIDTH / 2];
-    }
-    return [cx - ROAD_WIDTH / 2, cy - ROAD_SEGMENT_LENGTH / 2, cx + ROAD_WIDTH / 2, cy + ROAD_SEGMENT_LENGTH / 2];
-}
-
-export function aabb_overlap(a: number[], b: number[], margin: number = 0): boolean {
-    return !(
-        a[2] + margin <= b[0]
-        || b[2] + margin <= a[0]
-        || a[3] + margin <= b[1]
-        || b[3] + margin <= a[1]
-    );
-}
-
-function building_hits_blockers(b: any, buildings: any[], roads: any[]): boolean {
-    const aabb = building_aabb(b);
-    for (let ri = 0; ri < roads.length; ri++) {
-        if (aabb_overlap(aabb, road_aabb(roads[ri]), 4)) {
-            return true;
-        }
-    }
-    for (let i = 0; i < buildings.length; i++) {
-        const other = buildings[i];
-        if (other === b) {
-            continue;
-        }
-        if (aabb_overlap(aabb, building_aabb(other), 4)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function relocate_building(b: any, buildings: any[], roads: any[]): void {
-    if (!building_hits_blockers(b, buildings, roads)) {
-        return;
-    }
-    const origin = [b.world_coords[0], b.world_coords[1]];
-    const steps = [48, 96, 144, 192, 256, 320, 400, 500, 640, 800, 1000];
-    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-    for (let si = 0; si < steps.length; si++) {
-        const dist = steps[si];
-        for (let di = 0; di < dirs.length; di++) {
-            b.world_coords = [origin[0] + dirs[di][0] * dist, origin[1] + dirs[di][1] * dist];
-            if (!building_hits_blockers(b, buildings, roads)) {
-                return;
-            }
-        }
-    }
-    b.world_coords = origin;
-}
-
-export function resolve_building_overlaps(map_objects: any[]): void {
-    const buildings = [];
-    const roads = [];
-    for (let i = 0; i < map_objects.length; i++) {
-        const obj = map_objects[i];
-        if (is_building_identity(obj.world_builder_identity)) {
-            buildings.push(obj);
-        } else if (obj.world_builder_identity === "road_300") {
-            roads.push(obj);
-        }
-    }
-
-    // hangars stay put; village buildings move if a road or hangar is in the way
-    for (let pass = 0; pass < 4; pass++) {
-        for (let bi = 0; bi < buildings.length; bi++) {
-            const b = buildings[bi];
-            relocate_building(b, buildings, roads);
-        }
-    }
-}
-
-function footprint_hits_any(aabb: number[], objects: any[], margin: number): boolean {
-    for (let i = 0; i < objects.length; i++) {
-        const obj = objects[i];
-        if (obj.world_builder_identity === "road_300") {
-            if (aabb_overlap(aabb, road_aabb(obj), margin)) {
-                return true;
-            }
-        } else if (is_building_identity(obj.world_builder_identity)) {
-            if (aabb_overlap(aabb, building_aabb(obj), margin)) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-function pick_village_building(allow_church: boolean): string {
-    const roll = random.randint(1, 100);
-    if (allow_church && roll <= 4) {
-        return "village_church";
-    }
-    if (roll <= 30) {
-        return "wooden_cottage";
-    }
-    if (roll <= 56) {
-        return "village_house";
-    }
-    if (roll <= 72) {
-        return "barn";
-    }
-    if (roll <= 86) {
-        return "townhouse_l";
-    }
-    if (roll <= 94) {
-        return "ruined_house";
-    }
-    return "square_building";
-}
-
-// ------------------------------------------------------------------------------
-export function generate_street_village(world_coords: any, existing_objects: any[] = []): any[] {
-    // street village: one local road with buildings facing the street
-    const map_objects = [];
-    const occupied = existing_objects.slice();
-    const horizontal = random.choice([true, false]);
-    const street_half = random.randint(900, 1400);
-    const street_start = horizontal
-        ? [world_coords[0] - street_half, world_coords[1]]
-        : [world_coords[0], world_coords[1] - street_half];
-    const street_end = horizontal
-        ? [world_coords[0] + street_half, world_coords[1]]
-        : [world_coords[0], world_coords[1] + street_half];
-    const street = generate_road(street_start, street_end, "road_300", ROAD_SEGMENT_LENGTH);
-    for (let i = 0; i < street.length; i++) {
-        map_objects.push(street[i]);
-        occupied.push(street[i]);
-    }
-
-    const want_church = random.randint(1, 100) <= 35;
-    let church_placed = false;
-    const sides = [-1, 1];
-    const gap = 28;
-    const road_half = ROAD_WIDTH / 2;
-
-    if (want_church) {
-        const church_rot = horizontal ? 0 : 90;
-        const fp = BUILDING_FOOTPRINTS["village_church"];
-        const depth = horizontal ? fp.h : fp.w;
-        const church_coord = horizontal
-            ? [world_coords[0], world_coords[1] - (road_half + gap + depth / 2)]
-            : [world_coords[0] - (road_half + gap + depth / 2), world_coords[1]];
-        const church = new MapObject("village_church", "village church", church_coord, church_rot, []);
-        if (!footprint_hits_any(building_aabb(church), occupied, 8)) {
-            map_objects.push(church);
-            occupied.push(church);
-            church_placed = true;
-        }
-    }
-
-    for (let si = 0; si < sides.length; si++) {
-        const side = sides[si];
-        if (church_placed && ((horizontal && side < 0) || (!horizontal && side < 0))) {
-            // church already occupies the north / west frontage near the center
-        }
-        let cursor = -street_half + 80;
-        while (cursor < street_half - 80) {
-            let identity = pick_village_building(false);
-            if (random.randint(1, 100) <= 8) {
-                identity = "warehouse";
-            }
-            const fp = BUILDING_FOOTPRINTS[identity];
-            const rotation = horizontal
-                ? (side < 0 ? 0 : 180)
-                : (side < 0 ? 270 : 90);
-            const along = rotation_swaps_axes(rotation) ? fp.h : fp.w;
-            const depth = rotation_swaps_axes(rotation) ? fp.w : fp.h;
-            const center_along = cursor + along / 2;
-            const offset = road_half + gap + depth / 2;
-            const coord = horizontal
-                ? [world_coords[0] + center_along, world_coords[1] + side * offset]
-                : [world_coords[0] + side * offset, world_coords[1] + center_along];
-            const building = new MapObject(identity, identity, coord, rotation, []);
-            if (!footprint_hits_any(building_aabb(building), occupied, 8)) {
-                map_objects.push(building);
-                occupied.push(building);
-                cursor += along + gap;
-            } else {
-                cursor += 40;
-            }
-        }
-    }
-
-    return map_objects;
-}
-
-// ------------------------------------------------------------------------------
 export function generate_map_area_town(world_coords: any, name: any): any[] {
     const map_objects = [];
-    const generated = generate_street_village(world_coords, []);
-    for (let i = 0; i < generated.length; i++) {
-        map_objects.push(generated[i]);
-    }
+    // buildings are placed after the road graph so lots can face the street
     const world_area = new MapObject("world_area_" + "town", name, world_coords, 0, []);
     map_objects.push(world_area);
     return map_objects;
 }
 
 // ------------------------------------------------------------------------------
-// road_300.png is 300x300. the beige strip runs the full height and is 113px
-// wide, centered on the sprite. one segment is 300 world units long.
-export const ROAD_SEGMENT_LENGTH = 300;
-export const ROAD_WIDTH = 113;
-
-// ------------------------------------------------------------------------------
-export function generate_road(start_coords: any, end_coords: any, road_type: any, segment_height: any, anchor: any = "start"): any[] {
-    // lay straight road segments from start_coords toward end_coords.
-    //
-    // road_type: world_builder_identity of the road segment
-    // anchor 'start': the first segment begins on start_coords. the last
-    // segment can run past end_coords.
-    // anchor 'end': the leading edge of the last segment stops on end_coords.
-    // extra length hangs past start_coords instead, so a spur can meet a
-    // crossing road without sticking out the far side.
-    const actual_distance = math_2d.get_distance(start_coords, end_coords);
-    if (actual_distance < 1) {
-        return [];
-    }
-
-    const actual_rotation = math_2d.get_rotation(start_coords, end_coords);
-    const direction = math_2d.get_heading_vector(start_coords, end_coords);
-    const number_of_segments = math.ceil(actual_distance / segment_height);
-    const half = segment_height / 2.0;
-    const segments = [];
-
-    for (let i = 0; i < number_of_segments; i++) {
-        let center_pos;
-        if (anchor === "end") {
-            // i=0 is the junction segment. step back toward the start.
-            const along = half + i * segment_height;
-            center_pos = [
-                end_coords[0] - direction[0] * along,
-                end_coords[1] - direction[1] * along];
-        } else {
-            const along = i * segment_height + half;
-            center_pos = [
-                start_coords[0] + direction[0] * along,
-                start_coords[1] + direction[1] * along];
+function sat_overlap(a: number[][], b: number[][]): boolean {
+    const polys = [a, b];
+    for (let p = 0; p < polys.length; p++) {
+        const poly = polys[p];
+        for (let i = 0; i < poly.length; i++) {
+            const j = (i + 1) % poly.length;
+            const ex = poly[j][0] - poly[i][0];
+            const ey = poly[j][1] - poly[i][1];
+            const ax = -ey;
+            const ay = ex;
+            let amin = Infinity;
+            let amax = -Infinity;
+            let bmin = Infinity;
+            let bmax = -Infinity;
+            for (let k = 0; k < a.length; k++) {
+                const pa = a[k][0] * ax + a[k][1] * ay;
+                if (pa < amin) {
+                    amin = pa;
+                }
+                if (pa > amax) {
+                    amax = pa;
+                }
+            }
+            for (let k = 0; k < b.length; k++) {
+                const pb = b[k][0] * ax + b[k][1] * ay;
+                if (pb < bmin) {
+                    bmin = pb;
+                }
+                if (pb > bmax) {
+                    bmax = pb;
+                }
+            }
+            if (amax < bmin || bmax < amin) {
+                return false;
+            }
         }
-        segments.push(new MapObject(road_type, road_type, center_pos, actual_rotation, []));
     }
-
-    return segments;
+    return true;
 }
 
-// ------------------------------------------------------------------------------
-export function generate_dynamic_roads(map_objects: any[]): any[] {
-    const towns = [];
-    for (let i = 0; i < map_objects.length; i++) {
-        const obj = map_objects[i];
-        if (obj.world_builder_identity === "world_area_town") {
-            towns.push(obj);
+function buildings_overlap(a: any, b: any): boolean {
+    const ha = building_half_extent(a.world_builder_identity);
+    const hb = building_half_extent(b.world_builder_identity);
+    const ca = rotated_rect_corners(a.world_coords[0], a.world_coords[1], a.rotation, ha);
+    const cb = rotated_rect_corners(b.world_coords[0], b.world_coords[1], b.rotation, hb);
+    return sat_overlap(ca, cb);
+}
+
+function lot_clear(candidate: any, corridors: any[], placed: any[]): boolean {
+    if (building_overlaps_any_corridor(candidate, corridors)) {
+        return false;
+    }
+    for (let i = 0; i < placed.length; i++) {
+        if (buildings_overlap(candidate, placed[i])) {
+            return false;
         }
     }
-    if (towns.length <= 1) {
-        return [];
+    return true;
+}
+
+function try_place_building(
+    identity: string, name: string, coords: number[], rotation: number,
+    corridors: any[], placed: any[]
+): any {
+    const candidate = new MapObject(identity, name, coords, rotation, []);
+    if (!lot_clear(candidate, corridors, placed)) {
+        return null;
     }
-    const xs = [];
-    const ys = [];
-    for (let i = 0; i < towns.length; i++) {
-        xs.push(towns[i].world_coords[0]);
-        ys.push(towns[i].world_coords[1]);
-    }
-    let y_sum = 0;
-    for (let i = 0; i < ys.length; i++) {
-        y_sum += ys[i];
-    }
-    const y_mean = y_sum / ys.length;
-    let x_min = xs[0];
-    let x_max = xs[0];
-    for (let i = 1; i < xs.length; i++) {
-        if (xs[i] < x_min) {
-            x_min = xs[i];
+    placed.push(candidate);
+    return candidate;
+}
+
+function town_hits_airport(x: number, y: number, boxes: AirportBox[], pad: number): boolean {
+    for (let i = 0; i < boxes.length; i++) {
+        const box = boxes[i];
+        if (x >= box.min_x - pad && x <= box.max_x + pad
+            && y >= box.min_y - pad && y <= box.max_y + pad) {
+            return true;
         }
-        if (xs[i] > x_max) {
-            x_max = xs[i];
-        }
     }
-    x_min = x_min - 2000;
-    x_max = x_max + 2000;
-    const roads = generate_road([x_min, y_mean], [x_max, y_mean], "road_300", ROAD_SEGMENT_LENGTH);
-    // stop each spur just inside the far edge of the main road. aiming short
-    // by a fixed 150 and then letting the last 300-long segment run past that
-    // point left either a gap or a stub, depending on the leftover distance.
-    const end_inset = 12;
-    const half_width = ROAD_WIDTH / 2.0;
+    return false;
+}
+
+function nudge_towns_clear_of_airports(towns: any[], boxes: AirportBox[]): void {
+    // runway strips run thousands of units from the airport origin, so the
+    // 5000 town/airport spawn separation can still leave a town on the strip.
+    const pad = 1600;
     for (let ti = 0; ti < towns.length; ti++) {
-        const t = towns[ti];
-        const dy = t.world_coords[1] - y_mean;
-        if (Math.abs(dy) < 1) {
+        const town = towns[ti];
+        for (let pass = 0; pass < 8; pass++) {
+            let moved = false;
+            for (let bi = 0; bi < boxes.length; bi++) {
+                const box = boxes[bi];
+                const x = town.world_coords[0];
+                const y = town.world_coords[1];
+                if (!town_hits_airport(x, y, [box], pad)) {
+                    continue;
+                }
+                const left = box.min_x - pad - 40;
+                const right = box.max_x + pad + 40;
+                const down = box.min_y - pad - 40;
+                const up = box.max_y + pad + 40;
+                const d_left = Math.abs(x - left);
+                const d_right = Math.abs(right - x);
+                const d_down = Math.abs(y - down);
+                const d_up = Math.abs(up - y);
+                const nearest = Math.min(d_left, d_right, d_down, d_up);
+                if (nearest === d_left) {
+                    town.world_coords = [left, y];
+                } else if (nearest === d_right) {
+                    town.world_coords = [right, y];
+                } else if (nearest === d_down) {
+                    town.world_coords = [x, down];
+                } else {
+                    town.world_coords = [x, up];
+                }
+                moved = true;
+            }
+            if (!moved) {
+                break;
+            }
+        }
+    }
+}
+
+function collect_airport_boxes(map_objects: any[]): AirportBox[] {
+    const boxes: AirportBox[] = [];
+    const airports = [];
+    for (let i = 0; i < map_objects.length; i++) {
+        if (map_objects[i].world_builder_identity === "world_area_airport") {
+            airports.push(map_objects[i]);
+        }
+    }
+    for (let ai = 0; ai < airports.length; ai++) {
+        const origin = airports[ai].world_coords;
+        let min_x = origin[0];
+        let min_y = origin[1];
+        let max_x = origin[0];
+        let max_y = origin[1];
+        for (let i = 0; i < map_objects.length; i++) {
+            const obj = map_objects[i];
+            const id = obj.world_builder_identity;
+            if (id !== "concrete_square" && id !== "hangar") {
+                continue;
+            }
+            if (math_2d.get_distance(obj.world_coords, origin) > 12000) {
+                continue;
+            }
+            const pad = id === "hangar" ? 420 : 50;
+            min_x = Math.min(min_x, obj.world_coords[0] - pad);
+            min_y = Math.min(min_y, obj.world_coords[1] - pad);
+            max_x = Math.max(max_x, obj.world_coords[0] + pad);
+            max_y = Math.max(max_y, obj.world_coords[1] + pad);
+        }
+        boxes.push({ min_x: min_x, min_y: min_y, max_x: max_x, max_y: max_y });
+    }
+    return boxes;
+}
+
+function face_road_rotation(from: number[], to: number[]): number {
+    // warehouse/house sprites face +Y at rotation 0, opposite the unit heading.
+    return math_2d.get_normalized_angle(math_2d.get_rotation(from, to) + 180);
+}
+
+function shuffle_slots(slots: any[]): void {
+    random.shuffle(slots);
+}
+
+function add_poly_slots(
+    slots: any[], poly: number[][], spacing: number, setback: number,
+    sides: string, town: number[], max_dist: number
+): void {
+    if (poly === null || poly.length < 2) {
+        return;
+    }
+    const samples = sample_polyline(poly, spacing);
+    for (let si = 0; si < samples.length; si++) {
+        const px = samples[si][0];
+        const py = samples[si][1];
+        const dx = px - town[0];
+        const dy = py - town[1];
+        if (dx * dx + dy * dy > max_dist * max_dist) {
             continue;
         }
-        const side = dy > 0 ? 1 : -1;
-        const tip_y = y_mean - side * (half_width - end_inset);
-        const tip = [t.world_coords[0], tip_y];
-        // leave the street-village core clear; the spur meets the town edge
-        const village_clear = 820;
-        let start_y = t.world_coords[1] - side * village_clear;
-        if ((side > 0 && start_y < tip_y) || (side < 0 && start_y > tip_y)) {
-            start_y = t.world_coords[1];
+        if (random.random() < 0.18) {
+            continue;
         }
-        const start = [t.world_coords[0], start_y];
-        const spur = generate_road(
-            start, tip, "road_300", ROAD_SEGMENT_LENGTH, "end");
-        for (let i = 0; i < spur.length; i++) {
-            roads.push(spur[i]);
+        const txv = samples[si][2];
+        const tyv = samples[si][3];
+        const tlen = Math.sqrt(txv * txv + tyv * tyv) || 1;
+        const nx = -tyv / tlen;
+        const ny = txv / tlen;
+        const along = random.uniform(-spacing * 0.22, spacing * 0.22);
+        const extra = random.uniform(0, 36);
+        const cx = px + (txv / tlen) * along;
+        const cy = py + (tyv / tlen) * along;
+        const left = [cx + nx * (setback + extra), cy + ny * (setback + extra)];
+        const right = [cx - nx * (setback + extra), cy - ny * (setback + extra)];
+        if (sides !== "right") {
+            slots.push({
+                coords: left,
+                rotation: face_road_rotation(left, [cx, cy]),
+            });
+        }
+        if (sides !== "left") {
+            slots.push({
+                coords: right,
+                rotation: face_road_rotation(right, [cx, cy]),
+            });
         }
     }
-    return roads;
+}
+
+function fill_from_slots(
+    identity: string, name: string, slots: any[], count: number,
+    corridors: any[], placed: any[], buildings: any[]
+): number {
+    let placed_count = 0;
+    for (let i = 0; i < slots.length && placed_count < count; i++) {
+        const slot = slots[i];
+        const placed_one = try_place_building(
+            identity, name, slot.coords, slot.rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+    return placed_count;
+}
+
+function fill_mixed_houses(
+    slots: any[], count: number, corridors: any[], placed: any[],
+    buildings: any[], farm: boolean
+): number {
+    let placed_count = 0;
+    for (let i = 0; i < slots.length && placed_count < count; i++) {
+        const slot = slots[i];
+        const identity = farm ? pick_farm_house() : pick_street_house();
+        const placed_one = try_place_building(
+            identity, identity, slot.coords, slot.rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+    return placed_count;
+}
+
+function fill_house_cluster(
+    town: number[], count: number, already: number, corridors: any[],
+    placed: any[], buildings: any[]
+): void {
+    let placed_count = already;
+    let attempts = 0;
+    const max_attempts = count * 40;
+    while (placed_count < count && attempts < max_attempts) {
+        attempts += 1;
+        const ang = random.uniform(0, Math.PI * 2);
+        const rad = random.uniform(280, 1700);
+        const coords = [
+            town[0] + Math.cos(ang) * rad,
+            town[1] + Math.sin(ang) * rad,
+        ];
+        const rotation = random.choice([0, 90, 180, 270]);
+        const identity = pick_street_house();
+        const placed_one = try_place_building(
+            identity, identity, coords, rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+}
+
+function fill_cluster(
+    identity: string, name: string, town: number[], count: number,
+    already: number, corridors: any[], placed: any[], buildings: any[]
+): void {
+    let placed_count = already;
+    let attempts = 0;
+    const max_attempts = count * 40;
+    while (placed_count < count && attempts < max_attempts) {
+        attempts += 1;
+        const ang = random.uniform(0, Math.PI * 2);
+        const rad = random.uniform(280, 1700);
+        const coords = [
+            town[0] + Math.cos(ang) * rad,
+            town[1] + Math.sin(ang) * rad,
+        ];
+        const rotation = random.choice([0, 90, 180, 270]);
+        const placed_one = try_place_building(
+            identity, name, coords, rotation, corridors, placed
+        );
+        if (placed_one !== null) {
+            buildings.push(placed_one);
+            placed_count += 1;
+        }
+    }
+}
+
+export function generate_street_village(
+    town: any, corridors: any[], existing: any[], street: any = null
+): any[] {
+    const placed = [];
+    for (let i = 0; i < existing.length; i++) {
+        const id = existing[i].world_builder_identity;
+        if (is_building_identity(id)) {
+            placed.push(existing[i]);
+        }
+    }
+    const buildings = [];
+    const tx = town.world_coords[0];
+    const ty = town.world_coords[1];
+    const town_xy = [tx, ty];
+    const main_half = road_corridor_half(ROAD_TYPES["main_road"]);
+    const street_half = road_corridor_half(ROAD_TYPES["dirt_road"]);
+    const track_half = road_corridor_half(ROAD_TYPES["country_track"]);
+    const count_warehouse = random.randint(2, 5);
+    const count_building = random.randint(6, 14);
+
+    const warehouse_half = BUILDING_SPRITE_HALF["warehouse"];
+    const house_half = BUILDING_SPRITE_HALF["barn"];
+    const warehouse_setback_main = main_half + warehouse_half + 24;
+    const house_setback_main = main_half + house_half + 24;
+    const warehouse_setback_street = street_half + warehouse_half + 24;
+    const house_setback_street = street_half + house_half + 24;
+    const house_setback_track = track_half + house_half + 18;
+
+    const sides = street !== null && street.sides !== undefined
+        ? street.sides : "both";
+    const street_polys = [];
+    if (street !== null && street.streets !== undefined) {
+        for (let i = 0; i < street.streets.length; i++) {
+            street_polys.push(street.streets[i]);
+        }
+    }
+
+    const warehouse_slots = [];
+    if (street !== null && street.highway !== undefined
+        && street.highway.length >= 2) {
+        add_poly_slots(
+            warehouse_slots, street.highway, 820, warehouse_setback_main,
+            sides, town_xy, 2400
+        );
+    }
+    for (let pi = 0; pi < street_polys.length; pi++) {
+        add_poly_slots(
+            warehouse_slots, street_polys[pi], 860, warehouse_setback_street,
+            sides, town_xy, 2100
+        );
+    }
+    shuffle_slots(warehouse_slots);
+    const warehouses_placed = fill_from_slots(
+        "warehouse", "old warehouse", warehouse_slots, count_warehouse,
+        corridors, placed, buildings
+    );
+    fill_cluster(
+        "warehouse", "old warehouse", town_xy, count_warehouse,
+        warehouses_placed, corridors, placed, buildings
+    );
+
+    const house_slots = [];
+    if (street !== null && street.highway !== undefined
+        && street.highway.length >= 2) {
+        add_poly_slots(
+            house_slots, street.highway, random.uniform(360, 460),
+            house_setback_main, sides, town_xy, 2300
+        );
+    }
+    for (let pi = 0; pi < street_polys.length; pi++) {
+        add_poly_slots(
+            house_slots, street_polys[pi], random.uniform(350, 470),
+            house_setback_street, sides, town_xy, 2000
+        );
+    }
+    shuffle_slots(house_slots);
+    if (random.randint(1, 100) <= 35) {
+        for (let ci = 0; ci < house_slots.length; ci++) {
+            const church_slot = house_slots[ci];
+            let church = try_place_building(
+                "village_church", "village church",
+                church_slot.coords, church_slot.rotation, corridors, placed
+            );
+            if (church === null) {
+                const dx = church_slot.coords[0] - town_xy[0];
+                const dy = church_slot.coords[1] - town_xy[1];
+                const len = Math.sqrt(dx * dx + dy * dy) || 1;
+                church = try_place_building(
+                    "village_church", "village church",
+                    [
+                        church_slot.coords[0] + dx / len * 40,
+                        church_slot.coords[1] + dy / len * 40,
+                    ],
+                    church_slot.rotation, corridors, placed
+                );
+            }
+            if (church !== null) {
+                buildings.push(church);
+                break;
+            }
+        }
+    }
+    const houses_placed = fill_mixed_houses(
+        house_slots, count_building, corridors, placed, buildings, false
+    );
+    fill_house_cluster(
+        town_xy, count_building, houses_placed, corridors, placed, buildings
+    );
+
+    if (street !== null && street.farms !== undefined) {
+        for (let fi = 0; fi < street.farms.length; fi++) {
+            const farm = street.farms[fi];
+            const farm_count = random.randint(1, 3);
+            const farm_slots = [];
+            for (let n = 0; n < 8; n++) {
+                const ang = random.uniform(0, Math.PI * 2);
+                const rad = house_setback_track + random.uniform(20, 160);
+                farm_slots.push({
+                    coords: [
+                        farm[0] + Math.cos(ang) * rad,
+                        farm[1] + Math.sin(ang) * rad,
+                    ],
+                    rotation: random.choice([0, 90, 180, 270]),
+                });
+            }
+            fill_mixed_houses(
+                farm_slots, farm_count, corridors, placed, buildings, true
+            );
+        }
+    }
+
+    return buildings;
 }
 
 // ------------------------------------------------------------------------------
-export function generate_vegetation(map_objects: any[], world_size: number): any[] {
+export function generate_vegetation(
+    map_objects: any[], world_size: number, corridors: any[] = []
+): any[] {
     // generates vegetation
     // this should be run after buildings are created
     // map_objects - list of existing map objects
@@ -675,50 +839,33 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
     const exclusions = []; // (x, y, rad)
     const building_clear: Record<string, number> = {
         "hangar": 620,
-        "warehouse": 430,
-        "square_building": 130,
-        "wooden_cottage": 130,
-        "village_house": 175,
-        "barn": 230,
-        "townhouse_l": 235,
-        "village_church": 255,
+        "warehouse": 265,
+        "wooden_cottage": 140,
+        "village_house": 180,
+        "barn": 240,
+        "townhouse_l": 220,
+        "village_church": 270,
         "ruined_house": 170,
         "concrete_square": 48,
     };
-    const ROAD_CLEAR = 148;
-
-    const roads = [];
     for (let i = 0; i < map_objects.length; i++) {
         const obj = map_objects[i];
         const wid = obj.world_builder_identity;
         if (Object.prototype.hasOwnProperty.call(building_clear, wid)) {
             const c = obj.world_coords;
             exclusions.push([c[0], c[1], building_clear[wid]]);
-        } else if (wid === "road_300") {
-            roads.push(obj);
         }
     }
 
-    for (let ri = 0; ri < roads.length; ri++) {
-        const r = roads[ri];
-        // Sample a few points along each road segment for decent linear avoidance
-        const c = r.world_coords;
-        let rot = 0;
-        if (r != null && Object.prototype.hasOwnProperty.call(r, "rotation")) {
-            rot = r.rotation;
-        }
-        const rad = math.radians(rot);
-        const hx = math.cos(rad);
-        const hy = math.sin(rad);
-        const offsets = [-110.0, 0.0, 110.0];
-        for (let oi = 0; oi < offsets.length; oi++) {
-            const off = offsets[oi];
-            exclusions.push([c[0] + off * hx, c[1] + off * hy, ROAD_CLEAR]);
-        }
-    }
+    const road_corridors = corridors.length > 0
+        ? corridors
+        : corridors_from_map_objects(map_objects);
 
     // Fast helpers (nested so they can see exclusions list)
     function _clear(x: number, y: number, margin: number): boolean {
+        if (point_hits_corridors(x, y, road_corridors, margin)) {
+            return false;
+        }
         for (let i = 0; i < exclusions.length; i++) {
             const cx = exclusions[i][0];
             const cy = exclusions[i][1];
@@ -789,6 +936,58 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
             }
         }
         return false;
+    }
+
+    function tree_sep_for(identity: string, base_sep: number): number {
+        // oak crowns are wider, so keep extra space around them
+        if (identity === "quercus_robur" || identity === "quercus_robur_dead") {
+            return Math.max(base_sep * 1.55, tree_terrain_radius(identity) * 2.1);
+        }
+        return base_sep;
+    }
+
+    function too_close_tree(placed: any[], x: number, y: number, identity: string, base_sep: number): boolean {
+        const my_sep = tree_sep_for(identity, base_sep);
+        for (let i = 0; i < placed.length; i++) {
+            const other = placed[i];
+            const need = Math.max(my_sep, other[2]);
+            const dx = other[0] - x;
+            const dy = other[1] - y;
+            if (dx * dx + dy * dy < need * need) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function pick_stand_kind(): string {
+        return random.choices(["conifer", "deciduous", "mixed"], [0.42, 0.36, 0.22])[0];
+    }
+
+    function pick_tree_identity(stand: string): string {
+        // small battlefield share of bare / shell-damaged trees
+        if (random.random() < 0.07) {
+            return random.choices(
+                ["pinus_sylvestris_dead", "quercus_robur_dead"],
+                [0.58, 0.42],
+            )[0];
+        }
+        if (stand === "conifer") {
+            return random.choices(
+                ["pinus_sylvestris", "picea_abies", "betula_pendula", "populus_tremula"],
+                [0.46, 0.38, 0.10, 0.06],
+            )[0];
+        }
+        if (stand === "deciduous") {
+            return random.choices(
+                ["betula_pendula", "populus_tremula", "quercus_robur", "pinus_sylvestris", "picea_abies"],
+                [0.34, 0.26, 0.24, 0.10, 0.06],
+            )[0];
+        }
+        return random.choices(
+            ["pinus_sylvestris", "picea_abies", "betula_pendula", "populus_tremula", "quercus_robur"],
+            [0.26, 0.18, 0.22, 0.18, 0.16],
+        )[0];
     }
 
     // --- 1. Small meadow clumps (never place solo terrain_green) ---
@@ -893,12 +1092,13 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
         const axes = _blob_axes(size, shape);
         const major = axes[0];
         const minor = axes[1];
+        const stand = pick_stand_kind();
 
         // trees
         const area_scale = (major * minor) / (520.0 * 520.0);
         const n_trees = Math.max(2, py_int(random.randint(6, 22) * t_scale * math.sqrt(Math.max(0.25, area_scale))));
         const t_margin = 30;
-        const trees: number[][] = [];
+        const trees: any[] = [];
         let ta = 0;
         const tmax = n_trees * 70;
         while (trees.length < n_trees && ta < tmax) {
@@ -911,17 +1111,20 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
             if (!_clear(tx, ty, t_margin)) {
                 continue;
             }
-            if (too_close(trees, tx, ty, t_sep)) {
+            const identity = pick_tree_identity(stand);
+            if (too_close_tree(trees, tx, ty, identity, t_sep)) {
                 continue;
             }
-            trees.push([tx, ty]);
+            trees.push([tx, ty, tree_sep_for(identity, t_sep), identity]);
         }
         for (let ti = 0; ti < trees.length; ti++) {
             const tc = trees[ti];
             const rot = random.randint(0, 359);
-            vegetation.push(new MapObject("pinus_sylvestris", "pinus_sylvestris", tc, rot, []));
+            const identity = tc[3];
+            vegetation.push(new MapObject(identity, identity, [tc[0], tc[1]], rot, []));
             // small under-tree clump (never a single square)
-            if (random.random() < under_p) {
+            const dead = identity === "pinus_sylvestris_dead" || identity === "quercus_robur_dead";
+            if (!dead && random.random() < under_p) {
                 const clump = random.randint(3, 6);
                 for (let _i = 0; _i < clump; _i++) {
                     const ox = random.randint(-30, 30);
@@ -1000,7 +1203,7 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
     const SCAT_TARGET = random.randint(90, 240);
     const SCAT_SEP = 225;
     const SCAT_MARGIN = 48;
-    const scats: number[][] = [];
+    const scats: any[] = [];
     let sa = 0;
     const smax = SCAT_TARGET * 55;
     while (scats.length < SCAT_TARGET && sa < smax) {
@@ -1010,17 +1213,20 @@ export function generate_vegetation(map_objects: any[], world_size: number): any
         if (!_clear(sx, sy, SCAT_MARGIN)) {
             continue;
         }
-        if (too_close(scats, sx, sy, SCAT_SEP)) {
+        const identity = pick_tree_identity("mixed");
+        if (too_close_tree(scats, sx, sy, identity, SCAT_SEP)) {
             continue;
         }
-        scats.push([sx, sy]);
+        scats.push([sx, sy, tree_sep_for(identity, SCAT_SEP), identity]);
     }
     for (let sci = 0; sci < scats.length; sci++) {
         const sc = scats[sci];
         const rot = random.randint(0, 359);
-        vegetation.push(new MapObject("pinus_sylvestris", "pinus_sylvestris", sc, rot, []));
+        const identity = sc[3];
+        vegetation.push(new MapObject(identity, identity, [sc[0], sc[1]], rot, []));
         // small under-tree clump (never a single square)
-        if (random.random() < 0.28) {
+        const dead = identity === "pinus_sylvestris_dead" || identity === "quercus_robur_dead";
+        if (!dead && random.random() < 0.28) {
             const clump = random.randint(3, 5);
             for (let _i = 0; _i < clump; _i++) {
                 vegetation.push(new MapObject(

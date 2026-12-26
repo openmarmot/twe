@@ -642,33 +642,30 @@ export class World_Menu {
         if (this.menu_state === "spawn_buildings") {
             this.text_queue = [];
             this.text_queue.push("--Debug -> Spawn Menu -> Buildings --");
-            this.text_queue.push("1 - square_building");
-            this.text_queue.push("2 - warehouse");
-            this.text_queue.push("3 - hangar");
-            this.text_queue.push("4 - wooden_cottage");
-            this.text_queue.push("5 - village_house");
-            this.text_queue.push("6 - barn");
-            this.text_queue.push("7 - townhouse_l");
-            this.text_queue.push("8 - village_church");
-            this.text_queue.push("9 - ruined_house");
+            this.text_queue.push("1 - wooden_cottage");
+            this.text_queue.push("2 - village_house");
+            this.text_queue.push("3 - barn");
+            this.text_queue.push("4 - townhouse_l");
+            this.text_queue.push("5 - village_church");
+            this.text_queue.push("6 - ruined_house");
+            this.text_queue.push("7 - warehouse");
+            this.text_queue.push("8 - hangar");
             if (key === "1") {
-                spawn_at(80, 0, "square_building");
-            } else if (key === "2") {
-                spawn_at(120, 0, "warehouse");
-            } else if (key === "3") {
-                spawn_at(160, 0, "hangar");
-            } else if (key === "4") {
                 spawn_at(80, 0, "wooden_cottage");
-            } else if (key === "5") {
+            } else if (key === "2") {
                 spawn_at(90, 0, "village_house");
-            } else if (key === "6") {
+            } else if (key === "3") {
                 spawn_at(110, 0, "barn");
-            } else if (key === "7") {
+            } else if (key === "4") {
                 spawn_at(110, 0, "townhouse_l");
-            } else if (key === "8") {
+            } else if (key === "5") {
                 spawn_at(130, 0, "village_church");
-            } else if (key === "9") {
+            } else if (key === "6") {
                 spawn_at(90, 0, "ruined_house");
+            } else if (key === "7") {
+                spawn_at(120, 0, "warehouse");
+            } else if (key === "8") {
+                spawn_at(160, 0, "hangar");
             }
         }
         if (this.menu_state === "spawn_vehicles") {
@@ -787,7 +784,7 @@ export class World_Menu {
             this.text_queue.push("--Debug -> Spawn Menu -> Misc --");
             this.text_queue.push("1 - dani");
             this.text_queue.push("2 - Feldfunk radio and charger ");
-            this.text_queue.push("3 - pinus_sylvestris");
+            this.text_queue.push("3 - trees");
             this.text_queue.push("4 - Pickle Jar");
             this.text_queue.push("5 - vodka ");
             this.text_queue.push("6 - hangar");
@@ -801,7 +798,8 @@ export class World_Menu {
                 spawn_at(40, 0, "radio_feldfu_b");
                 spawn_at(60, 0, "feldfunk_battery_charger");
             } else if (key === "3") {
-                spawn_at(40, 0, "pinus_sylvestris");
+                this.menu_state = "spawn_trees";
+                key = null;
             } else if (key === "4") {
                 spawn_at(40, 0, "pickle_jar");
             } else if (key === "5") {
@@ -826,6 +824,33 @@ export class World_Menu {
             } else if (key === "9") {
                 const temp = spawn_at(0, 0, "grid_50_foot");
                 temp.rotation_angle = 0;
+            }
+        }
+        if (this.menu_state === "spawn_trees") {
+            this.text_queue = [];
+            this.text_queue.push("--Debug -> Spawn Menu -> Trees --");
+            this.text_queue.push("1 - pinus_sylvestris");
+            this.text_queue.push("2 - betula_pendula");
+            this.text_queue.push("3 - picea_abies");
+            this.text_queue.push("4 - quercus_robur");
+            this.text_queue.push("5 - populus_tremula");
+            this.text_queue.push("6 - quercus_robur_dead");
+            this.text_queue.push("7 - pinus_sylvestris_dead");
+
+            if (key === "1") {
+                spawn_at(40, 0, "pinus_sylvestris");
+            } else if (key === "2") {
+                spawn_at(40, 0, "betula_pendula");
+            } else if (key === "3") {
+                spawn_at(40, 0, "picea_abies");
+            } else if (key === "4") {
+                spawn_at(40, 0, "quercus_robur");
+            } else if (key === "5") {
+                spawn_at(40, 0, "populus_tremula");
+            } else if (key === "6") {
+                spawn_at(40, 0, "quercus_robur_dead");
+            } else if (key === "7") {
+                spawn_at(40, 0, "pinus_sylvestris_dead");
             }
         }
     }

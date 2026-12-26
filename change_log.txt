@@ -2,11 +2,23 @@ TWE Project : Change Log
 
 -------------------------------
 December 26 2026
-- first batch of Eastern Front village buildings: wooden_cottage, village_house, barn, townhouse_l, village_church, and ruined_house, with street-village map generation and debug spawn entries
+- replaced square_building with six Eastern Front village buildings: wooden_cottage, village_house, barn, townhouse_l, village_church, and ruined_house, with street-village map generation and debug spawn entries
+- main_road axis and offset now vary by map archetype, towns join a highway-anchored dirt_road graph with town-to-town backroads, and nearby local streets T-junction the highway instead of leaving a stub across it
+- towns stay at their scattered map positions and connect to a varied main_road / dirt_road network instead of lining up on one highway
+- added four live Eastern Front trees (silver birch, Norway spruce, pedunculate oak, Eurasian aspen) and two bare shell-damaged trees (dead oak, dead pine). forest patches now mix conifer stands and deciduous groves, with a small share of dead trees
+- removed the browser focus outline around the web game canvas
+- disabled mouse-wheel zoom while vehicle diagnostics is open
+- redesigned roads with main_road, dirt_road, and country_track. the highway stays straight edge to edge, town streets and rural lanes curve gently, mixed-width junctions taper into the wider road, towns line buildings along the streets, and airport runways stay intact
+- launcher links and the image tool form open in a new browser tab
+- Sd.Kfz. 234/1, 234/2, 251/22, and 251/23 squads have 4 crew. both Sd.Kfz. 251/21 squads have 5 crew, and the 251/21 has a fifth seat
+- Panzer IV Ausf G, Panzer IV Ausf H, and T-34-85 squads have 5 crew
+- 5 cm KwK 39 L/60 is a single-shot cannon: rate of fire 1, reload 15 s
+- Panzerfaust 100 penetration is 200 mm. Panzerfaust carrier diameter is 149 mm. Panzerschreck carrier diameter is 88 mm
 
 -------------------------------
 December 24 2026
-- turret hits are now determined by location rather than random chance
+- turret hits use 2D ray-circle geometry, and turret follow-through uses the hull angle
+- scaled HE explosions, vehicle hit sparks and flashes, and vehicle fire smoke and flames by caliber, and added the dark_smoke sprite
 
 -------------------------------
 December 19 2026

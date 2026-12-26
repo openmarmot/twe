@@ -7,11 +7,17 @@
 //import built in modules
 
 //import custom packages
-import * as math_2d from "./math_2d.js";
 import * as log from "./log.js";
 import { py_int, PyError } from "../ts_compat/python_semantics.js";
-
-void math_2d;
+import {
+    heading_from_rotation,
+    is_road_identity,
+    road_kind_for_identity,
+    road_stamp_half,
+    road_type_for_identity,
+    ROAD_SEGMENT_LENGTH,
+} from "./road_types.js";
+import { is_tree_identity, tree_terrain_radius } from "./tree_identities.js";
 
 function list_remove(arr: any[], item: any): void {
     const idx = arr.indexOf(item);
@@ -151,10 +157,10 @@ export class WorldGridSquare {
         for (const wo of this.wo_objects) {
             if (wo.world_builder_identity === "terrain_green") {
                 vegetation.push(wo.world_coords);
-            } else if (wo.world_builder_identity === "pinus_sylvestris") {
-                trees.push(wo.world_coords);
-            } else if (wo.world_builder_identity === "road_300") {
-                roads.push(wo.world_coords);
+            } else if (is_tree_identity(wo.world_builder_identity)) {
+                trees.push(wo);
+            } else if (is_road_identity(wo.world_builder_identity)) {
+                roads.push(wo);
             }
         }
 
@@ -162,12 +168,38 @@ export class WorldGridSquare {
             this.set_terrain_in_radius(coord, 100, 1);
         }
 
-        for (const coord of trees) {
-            this.set_terrain_in_radius(coord, 50, 2);
+        for (const tree of trees) {
+            this.set_terrain_in_radius(
+                tree.world_coords,
+                tree_terrain_radius(tree.world_builder_identity),
+                2,
+            );
         }
 
-        for (const coord of roads) {
-            this.set_terrain_in_radius(coord, 150, 3);
+        for (const road of roads) {
+            this.stamp_road(road);
+        }
+    }
+
+    //---------------------------------------------------------------------------
+    stamp_road(wo: any): void {
+        const def = road_type_for_identity(wo.world_builder_identity);
+        if (def === null) {
+            return;
+        }
+        const kind = road_kind_for_identity(wo.world_builder_identity);
+        const half_w = road_stamp_half(def);
+        const half_l = ROAD_SEGMENT_LENGTH / 2.0;
+        const rot = Number(wo.rotation_angle);
+        this.set_terrain_in_oriented_rect(
+            wo.world_coords, rot, half_l, half_w, 3
+        );
+        if (kind === "cross") {
+            this.set_terrain_in_oriented_rect(
+                wo.world_coords, rot + 90, half_l, half_w, 3
+            );
+        } else if (kind === "t") {
+            this.set_terrain_in_t_branch(wo.world_coords, rot, half_l, half_w);
         }
     }
 
@@ -228,6 +260,92 @@ export class WorldGridSquare {
             text += wo_object.name + " is not in the wo_objects list";
             log.add_data("error", text, true);
         }
+    }
+
+    //---------------------------------------------------------------------------
+    set_terrain_in_oriented_rect(
+        world_coords: number[], rotation: number,
+        half_length: number, half_width: number, new_type: number
+    ): void {
+        const heading = heading_from_rotation(rotation);
+        const local_x = world_coords[0] - this.top_left[0];
+        const local_y = world_coords[1] - this.top_left[1];
+        const res = this.terrain_grid_resolution;
+        const cell_size = this.grid_size / res;
+        const reach = half_length + half_width;
+        const min_ix = Math.max(0, py_int((local_x - reach) / cell_size));
+        const max_ix = Math.min(res - 1, py_int((local_x + reach) / cell_size));
+        const min_iy = Math.max(0, py_int((local_y - reach) / cell_size));
+        const max_iy = Math.min(res - 1, py_int((local_y + reach) / cell_size));
+        for (let iy = min_iy; iy < max_iy + 1; iy++) {
+            for (let ix = min_ix; ix < max_ix + 1; ix++) {
+                const center_x = (ix + 0.5) * cell_size;
+                const center_y = (iy + 0.5) * cell_size;
+                const dx = center_x - local_x;
+                const dy = center_y - local_y;
+                const along = dx * heading[0] + dy * heading[1];
+                const across = dx * -heading[1] + dy * heading[0];
+                if (Math.abs(along) <= half_length && Math.abs(across) <= half_width) {
+                    const idx = iy * res + ix;
+                    this.terrain_types[idx] = new_type;
+                }
+            }
+        }
+    }
+
+    //---------------------------------------------------------------------------
+    set_terrain_in_axis_rect(
+        world_coords: number[], along_x: boolean,
+        half_length: number, half_width: number, new_type: number
+    ): void {
+        const local_x = world_coords[0] - this.top_left[0];
+        const local_y = world_coords[1] - this.top_left[1];
+        const res = this.terrain_grid_resolution;
+        const cell_size = this.grid_size / res;
+        const half_x = along_x ? half_length : half_width;
+        const half_y = along_x ? half_width : half_length;
+        const min_ix = Math.max(0, py_int((local_x - half_x) / cell_size));
+        const max_ix = Math.min(res - 1, py_int((local_x + half_x) / cell_size));
+        const min_iy = Math.max(0, py_int((local_y - half_y) / cell_size));
+        const max_iy = Math.min(res - 1, py_int((local_y + half_y) / cell_size));
+        for (let iy = min_iy; iy < max_iy + 1; iy++) {
+            for (let ix = min_ix; ix < max_ix + 1; ix++) {
+                const center_x = (ix + 0.5) * cell_size;
+                const center_y = (iy + 0.5) * cell_size;
+                if (Math.abs(center_x - local_x) <= half_x
+                    && Math.abs(center_y - local_y) <= half_y) {
+                    const idx = iy * res + ix;
+                    this.terrain_types[idx] = new_type;
+                }
+            }
+        }
+    }
+
+    //---------------------------------------------------------------------------
+    set_terrain_in_t_branch(
+        world_coords: number[], rotation: number,
+        half_length: number, half_width: number
+    ): void {
+        const r = ((rotation % 360) + 360) % 360;
+        let dx = 0;
+        let dy = 0;
+        if (r >= 315 || r < 45) {
+            dx = 1;
+        } else if (r >= 45 && r < 135) {
+            dy = -1;
+        } else if (r >= 135 && r < 225) {
+            dx = -1;
+        } else {
+            dy = 1;
+        }
+        const branch_center = [
+            world_coords[0] + dx * (half_length / 2.0),
+            world_coords[1] + dy * (half_length / 2.0),
+        ];
+        const along_x = dx !== 0;
+        this.set_terrain_in_axis_rect(
+            branch_center, along_x, half_length / 2.0, half_width, 3
+        );
     }
 
     //---------------------------------------------------------------------------

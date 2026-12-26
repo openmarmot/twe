@@ -305,15 +305,14 @@ function main() {
         sprites[name + "_outside"] = load("code/images/" + name + "_outside.png");
         sprites[name + "_inside"] = load("code/images/" + name + "_inside.png");
     }
-    sprites.square_out = load("code/images/square_building_outside.png");
-    sprites.square_in = load("code/images/square_building_inside.png");
     sprites.t34 = load("code/engine/object_defs/vehicles/soviet/soviet_t34_76/images/t34_chassis.png");
-    sprites.road = load("code/images/road_300.png");
+    sprites.road = load("code/images/dirt_road.png");
     sprites.tree = load("code/images/pinus_sylvestris.png");
+    sprites.birch = load("code/images/betula_pendula.png");
 
     const sheet = new Sheet(2600, 2920);
     draw_text(sheet, "EASTERN FRONT BUILDINGS  1X GAME SCALE", 40, 28, 3);
-    draw_text(sheet, "OUTSIDE / INSIDE    SCALE: T-34 AND SQUARE BUILDING", 40, 62, 2);
+    draw_text(sheet, "OUTSIDE / INSIDE    SCALE: T-34 CHASSIS", 40, 62, 2);
 
     const col_x = [40, 1280];
     let col_y = [100, 100];
@@ -329,11 +328,8 @@ function main() {
         col_y[col] += Math.max(out.h, inn.h) + 48;
     }
 
-    draw_text(sheet, "SQUARE BUILDING", 1280, col_y[1], 2);
-    sheet.blit(sprites.square_out, 1280, col_y[1] + 24);
-    sheet.blit(sprites.square_in, 1450, col_y[1] + 24);
-    draw_text(sheet, "T-34 CHASSIS", 1640, col_y[1], 2);
-    sheet.blit(sprites.t34, 1640, col_y[1] + 24);
+    draw_text(sheet, "T-34 CHASSIS", 1280, col_y[1], 2);
+    sheet.blit(sprites.t34, 1280, col_y[1] + 24);
 
     const vignette_y = 1860;
     draw_text(sheet, "STREET VILLAGE VIGNETTE", 40, vignette_y, 3);
@@ -342,7 +338,7 @@ function main() {
         sheet.blit(sprites.road, 80 + i * 300, road_y, 90);
     }
     sheet.blit(sprites["wooden_cottage_outside"], 90, road_y - 270);
-    sheet.blit(sprites.tree, 340, road_y - 200);
+    sheet.blit(sprites.birch, 340, road_y - 200);
     sheet.blit(sprites["village_house_outside"], 500, road_y - 320);
     sheet.blit(sprites["townhouse_l_outside"], 860, road_y - 400);
     sheet.blit(sprites.tree, 1280, road_y - 210);
@@ -350,7 +346,7 @@ function main() {
     sheet.blit(sprites.tree, 1980, road_y - 200);
     sheet.blit(sprites["barn_outside"], 90, road_y + 160);
     sheet.blit(sprites["ruined_house_outside"], 580, road_y + 180);
-    sheet.blit(sprites.tree, 920, road_y + 190);
+    sheet.blit(sprites.birch, 920, road_y + 190);
     sheet.blit(sprites.t34, 1680, road_y + 10, 90);
 
     write_png(OUT, sheet.w, sheet.h, sheet.rgba);

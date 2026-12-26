@@ -11,7 +11,7 @@
  * US report: 3,000 rounds in belts. In 6, 28 September 1944, authorized
  * 325 AP and 2,675 incendiary for the 15mm. Belts here are 200 rounds, so
  * the AP stash is three belts rather than 325 loose rounds.
- * Crew 4. The compartment holds the mount and the ammunition.
+ * Crew 5. The compartment holds the mount and the ammunition.
  */
 
 import { py_bool, py_get, py_iter } from "../../../../../ts_compat/py_runtime.js";
@@ -74,6 +74,12 @@ export function _create(world: any, world_coords: any, name: any, turret_id: any
     role.seat_visible = true;
     role.seat_rotation = 270;
     role.seat_offset = [26, (-(12))];
+    z.ai.vehicle_crew.push(role);
+    role = new VehicleRole("loader", z);
+    role.is_assistant_gunner = true;
+    role.seat_visible = true;
+    role.seat_rotation = 270;
+    role.seat_offset = [42, (-(12))];
     z.ai.vehicle_crew.push(role);
     // 3,000 rounds: 3 belts on the guns, 12 in the rack.
     // the guns start on the thin-walled round. AP is in the rack.
