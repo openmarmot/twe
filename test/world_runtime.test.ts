@@ -1,6 +1,6 @@
 /**
  * Runtime edges that the world.ts compat cleanup has to keep:
- * half-to-even world time, float-field marks read by the screenshot name,
+ * world time accumulation, screenshot-name rounding at display time,
  * front-of-queue text expiry, identity membership, and debug HUD text.
  */
 
@@ -11,29 +11,26 @@ import { after, test } from "node:test";
 import { VehicleCrewAction } from "../code/ai/ai_human_vehicle_crew_action.js";
 import * as log from "../code/engine/log.js";
 import { World } from "../code/engine/world.js";
-import { py_is_float_field, py_mark_float, py_str_round } from "../code/ts_compat/py_runtime.js";
+import { py_mark_float, py_str_round } from "../code/ts_compat/py_runtime.js";
 
 after(() => {
     fs.rmSync(log.log_folder, { recursive: true, force: true });
 });
 
-test("world_seconds uses half-to-even and records a float for screenshots", () => {
+test("world_seconds keeps elapsed dt and screenshots round at display time", () => {
     const fresh = new World();
     fresh.update(1, 60);
     assert.equal(fresh.world_seconds, 1);
-    assert.equal(py_is_float_field(fresh, "world_seconds"), false);
-    assert.equal(py_str_round(fresh.world_seconds, 2, py_is_float_field(fresh, "world_seconds")), "1");
+    assert.equal(py_str_round(fresh.world_seconds, 2, true), "1.0");
 
     const world = new World();
     world.update(0.125, 60);
-    // Math.round(0.125 * 100) / 100 is 0.13. Python round is 0.12.
-    assert.equal(world.world_seconds, 0.12);
-    assert.equal(py_is_float_field(world, "world_seconds"), true);
-    assert.equal(py_str_round(world.world_seconds, 2, py_is_float_field(world, "world_seconds")), "0.12");
+    // Simulation keeps the raw dt. Display rounding is half-to-even, so 0.125 -> 0.12.
+    assert.equal(world.world_seconds, 0.125);
+    assert.equal(py_str_round(world.world_seconds, 2, true), "0.12");
 
     world.update(1, 60);
-    assert.equal(world.world_seconds, 1.12);
-    assert.equal(py_is_float_field(world, "world_seconds"), true);
+    assert.equal(world.world_seconds, 1.125);
     assert.equal(py_str_round(world.world_seconds, 2, true), "1.12");
 });
 
