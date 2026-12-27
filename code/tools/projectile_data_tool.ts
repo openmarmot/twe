@@ -1446,6 +1446,8 @@ export class ProjectileReview {
             py_str(row["contact_effect"]),
             "shrapnel " + py_str(row["shrapnel_count"]),
             "blast " + py_str(row["explosion_radius"]),
+            "filler " + py_str(row["he_filler_grams"]) + " g",
+            "frag " + py_str(row["fragment_range"]),
             "id " + py_str(row["id"]),
         ].join("   ");
         this.blit(

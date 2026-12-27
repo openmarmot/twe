@@ -37,6 +37,7 @@ import { WorldObject } from "./world_object.js";
 import * as math_2d from "./math_2d.js";
 import * as log from "./log.js";
 import * as penetration_calculator from "./penetration_calculator.js";
+import { he_fragment_pen_scale } from "./world.js";
 import "./object_defs/components/coffee_grinder.js";
 import "./object_defs/terrain/ground_coffee.js";
 import "./object_defs/batteries/battery_feldfunk_2v.js";
@@ -1690,6 +1691,7 @@ export function spawn_shrapnel(
     max_time: any,
     originator: any,
     weapon: any,
+    fragment_pen_scale: any = 1,
 ): void {
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
     // MOUSE_AIM bool as to whether to use mouse aim for calculations
@@ -1709,17 +1711,19 @@ export function spawn_shrapnel(
     z.collision_radius = 10;
     z.ai.shooter = originator;
     z.ai.weapon = weapon;
+    z.ai.fragment_pen_scale = fragment_pen_scale;
     z.wo_start();
 }
 
 // ------------------------------------------------------------------------------
 export function spawn_shrapnel_cloud(
-    world: any, world_coords: any, amount: any, originator: any, weapon: any, fragment_range: any = null
+    world: any, world_coords: any, amount: any, originator: any, weapon: any, fragment_range: any = null, he_filler_grams: any = 0
 ): void {
     // creates a shrapnel starburst pattern. used for grenades
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
     // fragment_range - game units a splinter can travel. None keeps the old
     // short cloud (0.1-0.4 s at 300 units/s, about 1-4.5 m) used by shells.
+    // he_filler_grams - TNT-equivalent filler. 0 keeps grenade splinters.
     let ignore_list: any[] = [];
     if (originator !== null && world.friendly_fire_explosive === false) {
         if (originator.is_human) {
@@ -1742,6 +1746,8 @@ export function spawn_shrapnel_cloud(
         min_time = max_time * 0.4;
     }
 
+    const fragment_pen_scale = he_fragment_pen_scale(he_filler_grams);
+
     for (let x = 0; x < amount; x++) {
         const target_coords = [
             Number(random.randint(-150, 150)) + world_coords[0],
@@ -1757,6 +1763,7 @@ export function spawn_shrapnel_cloud(
             max_time,
             originator,
             weapon,
+            fragment_pen_scale,
         );
     }
 }
