@@ -18,6 +18,10 @@ import {
     ROAD_SEGMENT_LENGTH,
 } from "./road_types.js";
 import { is_tree_identity, tree_terrain_radius } from "./tree_identities.js";
+import {
+    ground_vegetation_radius,
+    is_ground_decor_identity,
+} from "./ground_identities.js";
 
 function list_remove(arr: any[], item: any): void {
     const idx = arr.indexOf(item);
@@ -170,14 +174,14 @@ export class WorldGridSquare {
         // 2 - tree
         // 3 - road
 
-        const vegetation = [];
+        const vegetation: any[] = [];
         const haystacks = [];
         const trees = [];
         const roads = [];
 
         for (const wo of this.wo_objects) {
-            if (wo.world_builder_identity === "terrain_green") {
-                vegetation.push(wo.world_coords);
+            if (is_ground_decor_identity(wo.world_builder_identity)) {
+                vegetation.push(wo);
             } else if (is_tree_identity(wo.world_builder_identity)) {
                 trees.push(wo);
             } else if (wo.world_builder_identity === "haystack") {
@@ -187,8 +191,12 @@ export class WorldGridSquare {
             }
         }
 
-        for (const coord of vegetation) {
-            this.set_terrain_in_radius(coord, 100, 1);
+        for (const wo of vegetation) {
+            this.set_terrain_in_radius(
+                wo.world_coords,
+                ground_vegetation_radius(wo.world_builder_identity),
+                1,
+            );
         }
 
         for (const coord of haystacks) {

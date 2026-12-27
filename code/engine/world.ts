@@ -19,6 +19,7 @@ import * as world_builder from "./world_builder.js";
 import * as log from "./log.js";
 import { AIFactionTactical } from "../ai/ai_faction_tactical.js";
 import { TREE_IDENTITIES } from "./tree_identities.js";
+import { GROUND_DECOR_IDENTITIES } from "./ground_identities.js";
 import * as world_radio from "./world_radio.js";
 import { WorldGridManager } from "./world_grid_manager.js";
 import * as self_debug_world from "./self_debug_world.js";
@@ -99,6 +100,7 @@ const MAP_FIXTURE_IDENTITIES = new Set([
     "field_pasture",
     "wooden_fence",
     "haystack",
+    ...GROUND_DECOR_IDENTITIES,
 ]);
 
 function object_can_leave_map(b: any): boolean {

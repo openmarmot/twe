@@ -623,6 +623,7 @@ export class World_Menu {
             this.text_queue.push("4 - Misc");
             this.text_queue.push("5 - Buildings");
             this.text_queue.push("6 - Fields");
+            this.text_queue.push("7 - Ground");
 
             if (key === "1") {
                 this.menu_state = "spawn_vehicles";
@@ -641,6 +642,29 @@ export class World_Menu {
             } else if (key === "6") {
                 this.menu_state = "spawn_fields";
                 key = null;
+            } else if (key === "7") {
+                this.menu_state = "spawn_ground";
+                key = null;
+            }
+        }
+        if (this.menu_state === "spawn_ground") {
+            this.text_queue = [];
+            this.text_queue.push("--Debug -> Spawn Menu -> Ground --");
+            this.text_queue.push("1 - forest_floor");
+            this.text_queue.push("2 - forest_duff");
+            this.text_queue.push("3 - meadow_patch");
+            this.text_queue.push("4 - grass_tuft");
+            this.text_queue.push("5 - low_scrub");
+            if (key === "1") {
+                spawn_at(80, 0, "forest_floor");
+            } else if (key === "2") {
+                spawn_at(80, 0, "forest_duff");
+            } else if (key === "3") {
+                spawn_at(80, 0, "meadow_patch");
+            } else if (key === "4") {
+                spawn_at(40, 0, "grass_tuft");
+            } else if (key === "5") {
+                spawn_at(40, 0, "low_scrub");
             }
         }
         if (this.menu_state === "spawn_fields") {

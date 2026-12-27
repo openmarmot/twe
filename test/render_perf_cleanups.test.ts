@@ -175,7 +175,7 @@ test("tiny decorative decals cull at far zoom while gameplay objects still blit"
         "civilian_man",
         "german_panzer_iv_ausf_g",
         "barn",
-        "terrain_green",
+        "meadow_patch",
         "picea_abies",
         "hit_marker",
         "small_explosion",
