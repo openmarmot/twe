@@ -36,6 +36,7 @@ export class AITurret {
     position_offset: number[];
     turret_rotation: number;
     rotation_change: number;
+    aim_rotation: number | null;
     rotation_range: number[];
     rotation_speed: number;
     vehicle: any;
@@ -86,6 +87,10 @@ export class AITurret {
 
         // gunner requested rotation change
         this.rotation_change = 0;
+
+        // hull-relative aim used by AI / mouse traverse so a large dt cannot
+        // step past the target. null while the player holds a manual traverse key.
+        this.aim_rotation = null;
 
         // rotation range for the turret
         // full rotation is [-360,360]
@@ -345,6 +350,8 @@ export class AITurret {
         // handle left rotation input
         if (this.turret_jammed === false) {
             this.rotation_change = 1;
+            // manual traverse is not aimed at a stored target
+            this.aim_rotation = null;
         }
     }
 
@@ -353,6 +360,7 @@ export class AITurret {
         // handle right rotation input
         if (this.turret_jammed === false) {
             this.rotation_change = -1;
+            this.aim_rotation = null;
         }
     }
 
@@ -533,16 +541,51 @@ export class AITurret {
 
     // ---------------------------------------------------------------------------
     neutral_controls(): void {
-        // return controls to neutral over time
+        // drop traverse as soon as the key or gunner command is released
+        this.rotation_change = 0;
+    }
 
-        if (this.rotation_change !== 0) {
-            // controls should return to neutral over time
-            const time_passed = this.owner.world.time_passed_seconds;
+    // ---------------------------------------------------------------------------
+    full_rotation(): boolean {
+        return lists_equal(this.rotation_range, [-360, 360]);
+    }
 
-            this.rotation_change = math_2d.regress_to_zero(
-                this.rotation_change, time_passed
-            );
+    // ---------------------------------------------------------------------------
+    signed_remaining_to_aim(): number {
+        // shortest signed hull-relative turn from the current traverse to aim_rotation
+        if (this.aim_rotation === null) {
+            return 0;
         }
+        if (this.full_rotation()) {
+            const span = (this.aim_rotation - this.turret_rotation) + 180;
+            return ((span % 360) + 360) % 360 - 180;
+        }
+        return this.aim_rotation - this.turret_rotation;
+    }
+
+    // ---------------------------------------------------------------------------
+    clamp_traverse_step(step: number): number {
+        // keep a commanded step from crossing the stored aim angle
+        if (this.aim_rotation === null) {
+            return step;
+        }
+        const remaining = this.signed_remaining_to_aim();
+        if (step > 0) {
+            if (remaining <= 0) {
+                return 0;
+            }
+            if (step > remaining) {
+                return remaining;
+            }
+        } else if (step < 0) {
+            if (remaining >= 0) {
+                return 0;
+            }
+            if (step < remaining) {
+                return remaining;
+            }
+        }
+        return step;
     }
 
     // ---------------------------------------------------------------------------
@@ -590,12 +633,13 @@ export class AITurret {
 
         if (this.rotation_change !== 0) {
             relative_rotation_changed = true;
-            this.turret_rotation += (
+            const step = this.clamp_traverse_step(
                 this.rotation_change * this.rotation_speed * time_passed
             );
+            this.turret_rotation += step;
 
             // Check if turret allows full 360-degree rotation
-            if (lists_equal(this.rotation_range, [-360, 360])) {
+            if (this.full_rotation()) {
                 // Normalize rotation to stay within [0, 360) for continuous rotation
                 this.turret_rotation = math_2d.get_normalized_angle(
                     this.turret_rotation
