@@ -93,6 +93,38 @@ function shrapnel_in_queue(world: World): any[] {
     return out;
 }
 
+function assert_shrapnel_burst(
+    splinters: any[],
+    fragment_range: number | null,
+    origin: number[] | null = null,
+): void {
+    assert.ok(splinters.length > 0);
+    let min_reach = 30;
+    let max_reach = 120;
+    if (fragment_range !== null && fragment_range > 0) {
+        min_reach = fragment_range * 0.4;
+        max_reach = fragment_range;
+    }
+    const speeds = new Set<number>();
+    for (let i = 0; i < splinters.length; i++) {
+        const splinter = splinters[i];
+        assert.ok(splinter.ai.speed >= 500, "speed min " + splinter.ai.speed);
+        assert.ok(splinter.ai.speed <= 900, "speed max " + splinter.ai.speed);
+        assert.ok(splinter.ai.speed < 1000, "slower than muzzle_velocity");
+        const reach = splinter.ai.speed * splinter.ai.maxTime;
+        assert.ok(reach <= max_reach + 1e-9, "reach max " + reach);
+        assert.ok(reach >= min_reach - 1e-9, "reach min " + reach);
+        speeds.add(splinter.ai.speed);
+        if (origin !== null) {
+            assert.ok(Math.abs(splinter.world_coords[0] - origin[0]) <= 4);
+            assert.ok(Math.abs(splinter.world_coords[1] - origin[1]) <= 4);
+        }
+    }
+    if (splinters.length > 1) {
+        assert.ok(speeds.size > 1, "shrapnel cloud should not share one speed");
+    }
+}
+
 test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
     const he_names = Object.keys(HE_EXPECTED);
     assert.equal(he_names.length, 20);
@@ -233,10 +265,8 @@ test("HE detonation passes fragment_range and he_filler_grams and spawns configu
     assert.equal(calls[0][11], 10);
     let splinters = shrapnel_in_queue(world);
     assert.equal(splinters.length, 12);
-    const light_max = 180 / 300;
+    assert_shrapnel_burst(splinters, 180, [0, 0]);
     for (let i = 0; i < splinters.length; i++) {
-        assert.ok(splinters[i].ai.maxTime <= light_max + 1e-9);
-        assert.ok(splinters[i].ai.maxTime >= light_max * 0.4 - 1e-9);
         assert.equal(splinters[i].ai.fragment_pen_scale, 0.5);
     }
 
@@ -250,13 +280,11 @@ test("HE detonation passes fragment_range and he_filler_grams and spawns configu
     assert.equal(calls[1][11], 3600);
     splinters = shrapnel_in_queue(world);
     assert.equal(splinters.length, 80);
-    const heavy_max = 850 / 300;
+    assert_shrapnel_burst(splinters, 850, [0, 0]);
     for (let i = 0; i < splinters.length; i++) {
-        assert.ok(splinters[i].ai.maxTime <= heavy_max + 1e-9);
-        assert.ok(splinters[i].ai.maxTime >= heavy_max * 0.4 - 1e-9);
         assert.equal(splinters[i].ai.fragment_pen_scale, 2.5);
     }
-    assert.ok(heavy_max > light_max);
+    assert.ok(850 > 180);
 });
 
 test("20 mm HE wounds a close man and does not wipe a squad 10 ft away or kill a tank crew", () => {
@@ -324,10 +352,8 @@ test("hand grenades keep lethal-radius blast, fragment range, and splinter count
     stick.ai.explode();
     let splinters = shrapnel_in_queue(world);
     assert.equal(splinters.length, 8);
-    const stick_max = (12 * METER) / 300;
+    assert_shrapnel_burst(splinters, 12 * METER, stick.world_coords);
     for (let i = 0; i < splinters.length; i++) {
-        assert.ok(splinters[i].ai.maxTime <= stick_max + 1e-9);
-        assert.ok(splinters[i].ai.maxTime >= stick_max * 0.4 - 1e-9);
         assert.equal(splinters[i].ai.fragment_pen_scale, 1);
     }
 
@@ -337,9 +363,8 @@ test("hand grenades keep lethal-radius blast, fragment range, and splinter count
     frag.ai.explode();
     splinters = shrapnel_in_queue(world);
     assert.equal(splinters.length, 24);
-    const frag_max = (20 * METER) / 300;
+    assert_shrapnel_burst(splinters, 20 * METER, frag.world_coords);
     for (let i = 0; i < splinters.length; i++) {
-        assert.ok(splinters[i].ai.maxTime <= frag_max + 1e-9);
         assert.equal(splinters[i].ai.fragment_pen_scale, 1);
     }
 
@@ -374,4 +399,63 @@ test("hand grenades keep lethal-radius blast, fragment range, and splinter count
     );
     assert.ok(edge.ai.blood_pressure < before);
     assert.ok(edge.ai.blood_pressure > 0);
+});
+
+test("shrapnel cloud speed stays below muzzle_velocity and varies across fragments", () => {
+    random.seed(21);
+    const world = new World();
+    world.add_queue = [];
+    world_builder.spawn_shrapnel_cloud(world, [10, 20], 24, null, null, 180, 10);
+    const splinters = shrapnel_in_queue(world);
+    assert.equal(splinters.length, 24);
+    assert_shrapnel_burst(splinters, 180, [10, 20]);
+});
+
+test("shrapnel travel reach follows fragment_range and the old 30-120 unit cloud", () => {
+    random.seed(22);
+    const world = new World();
+    world.add_queue = [];
+    world_builder.spawn_shrapnel_cloud(world, [0, 0], 16, null, null, 260, 37);
+    assert_shrapnel_burst(shrapnel_in_queue(world), 260, [0, 0]);
+
+    world.add_queue = [];
+    world_builder.spawn_shrapnel_cloud(world, [0, 0], 16, null, null, null, 0);
+    assert_shrapnel_burst(shrapnel_in_queue(world), null, [0, 0]);
+
+    world.add_queue = [];
+    world_builder.spawn_shrapnel_cloud(world, [0, 0], 12, null, null, 0, 0);
+    assert_shrapnel_burst(shrapnel_in_queue(world), 0, [0, 0]);
+});
+
+test("spawn_shrapnel stays compatible with min_time/max_time and an explicit speed", () => {
+    random.seed(23);
+    const world = new World();
+    world.add_queue = [];
+    world_builder.spawn_shrapnel(
+        world, [0, 0], [50, 0], [], "shrapnel", 0.1, 0.4, null, null,
+    );
+    const drawn = world.add_queue[0];
+    assert.ok(drawn.ai.speed >= 500 && drawn.ai.speed <= 900);
+    assert.ok(drawn.ai.speed < 1000);
+    assert.ok(drawn.ai.maxTime >= 0.1 - 1e-9);
+    assert.ok(drawn.ai.maxTime <= 0.4 + 1e-9);
+
+    world.add_queue = [];
+    world_builder.spawn_shrapnel(
+        world, [0, 0], [50, 0], [], "heat", 0.1, 0.3, null, null, 1, 300,
+    );
+    const heat = world.add_queue[0];
+    assert.equal(heat.ai.speed, 300);
+    assert.ok(heat.ai.maxTime >= 0.1 - 1e-9);
+    assert.ok(heat.ai.maxTime <= 0.3 + 1e-9);
+
+    world.add_queue = [];
+    world_builder.spawn_heat_jet(world, [0, 0], [100, 0], 8, "heat", null, null);
+    assert.equal(world.add_queue.length, 8);
+    for (let i = 0; i < world.add_queue.length; i++) {
+        assert.equal(world.add_queue[i].ai.speed, 300);
+        assert.ok(world.add_queue[i].ai.maxTime >= 0.1 - 1e-9);
+        assert.ok(world.add_queue[i].ai.maxTime <= 0.3 + 1e-9);
+        assert.deepEqual(world.add_queue[i].world_coords, [0, 0]);
+    }
 });
