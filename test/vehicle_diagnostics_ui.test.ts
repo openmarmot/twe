@@ -1,0 +1,245 @@
+/**
+ * Vehicle diagnostics formatting, hit-log grouping, wrapping, scrolling,
+ * and caliber labels on the tank hit diagram.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+    clamp_scroll,
+    collapse_hit_rows,
+    filter_hit_rows,
+    format_armor,
+    format_fuel_liters,
+    format_projectile_diameter,
+    heading_from_rotation,
+    hit_arrow_tail_label_position,
+    projectile_diameter_label,
+    label_boxes_overlap,
+    resolve_diameter_labels,
+    wrap_text,
+} from "../code/engine/vehicle_diagnostics_ui.js";
+
+function measure(text: string): number {
+    return text.length * 8;
+}
+
+function bounce(overrides: any = {}): any {
+    return {
+        penetrated: false,
+        distance: 2172.4,
+        projectile_name: "7.92x57_SME",
+        penetration_value: 8.1,
+        armor_value: 45,
+        hit_side: "front",
+        hit_compartment: "Vehicle Body",
+        result: "",
+        ...overrides,
+    };
+}
+
+test("fuel rounding keeps one decimal and a litre suffix", () => {
+    assert.equal(format_fuel_liters(112.698416411998), "112.7 L");
+    assert.equal(format_fuel_liters(0), "0.0 L");
+});
+
+test("armor formatting shows slope and spaced plates cleanly", () => {
+    assert.equal(format_armor([45, 53, 0]), "45 mm @ 53°");
+    assert.equal(format_armor([45, 0, 20]), "45 mm +20 spaced");
+    assert.equal(format_armor([80, 14, 5]), "80 mm @ 14° +5 spaced");
+    assert.equal(format_armor([16, 0, 0]), "16 mm");
+});
+
+test("hit log collapses consecutive identical MG bounces and keeps important hits", () => {
+    const hits = [
+        bounce({ distance: 2100 }),
+        bounce({ distance: 2110 }),
+        bounce({ distance: 2120 }),
+        bounce({ distance: 2130 }),
+        bounce({ distance: 2140 }),
+        bounce({ distance: 2150 }),
+        {
+            penetrated: true,
+            distance: 2983.8,
+            projectile_name: "PzGr39_75_L48",
+            penetration_value: 104.39,
+            armor_value: 102.03,
+            hit_side: "front",
+            hit_compartment: "Turret T34-85 Turret",
+            result: "spall x4, internal burst, crew member wounded",
+        },
+        bounce({ distance: 1800, hit_side: "left" }),
+        bounce({
+            penetrated: false,
+            distance: 900,
+            projectile_name: "PzGr39_75_L48",
+            result: "armor cracked",
+        }),
+    ];
+
+    const rows = collapse_hit_rows(hits, false);
+    assert.equal(rows.length, 4);
+    assert.equal(rows[0].count, 6);
+    assert.equal(rows[0].penetrated, false);
+    assert.equal(rows[0].distance_label, "~2125");
+    assert.equal(rows[1].penetrated, true);
+    assert.equal(rows[1].count, 1);
+    assert.equal(rows[1].result, "spall x4, internal burst, crew member wounded");
+    assert.equal(rows[2].count, 1);
+    assert.equal(rows[2].zone, "Left · Body");
+    assert.equal(rows[3].count, 1);
+    assert.equal(rows[3].result, "armor cracked");
+});
+
+test("penetrations-only filter keeps penetrating rows", () => {
+    const rows = collapse_hit_rows([
+        bounce(),
+        {
+            penetrated: true,
+            distance: 400,
+            projectile_name: "PzGr39_75_L48",
+            penetration_value: 110,
+            armor_value: 90,
+            hit_side: "front",
+            hit_compartment: "Vehicle Body",
+            result: "engine damaged",
+        },
+        bounce({ projectile_name: "7.92x57_SMK" }),
+    ], false);
+    const filtered = filter_hit_rows(rows, true);
+    assert.equal(filtered.length, 1);
+    assert.equal(filtered[0].penetrated, true);
+    assert.equal(filtered[0].projectile, "PzGr39_75_L48");
+    assert.equal(filter_hit_rows(rows, false).length, rows.length);
+});
+
+test("long result strings wrap within the column without losing text", () => {
+    const result = "spall x4, internal burst, crew member wounded, ammo rack fire, engine disabled";
+    const max_width = 160;
+    const lines = wrap_text(result, max_width, measure);
+    assert.ok(lines.length > 1, "long result should wrap onto more than one line");
+    for (const line of lines) {
+        assert.ok(measure(line) <= max_width, "wrapped line exceeds column: " + line);
+    }
+    assert.equal(lines.join(" "), result);
+});
+
+test("scroll clamping handles empty, short, and long logs", () => {
+    assert.equal(clamp_scroll(40, 0, 200), 0);
+    assert.equal(clamp_scroll(-12, 80, 200), 0);
+    assert.equal(clamp_scroll(30, 80, 200), 0);
+    assert.equal(clamp_scroll(90, 500, 200), 90);
+    assert.equal(clamp_scroll(400, 500, 200), 300);
+    assert.equal(clamp_scroll(999, 500, 200), 300);
+});
+
+test("projectile diameter labels drop trailing .0 and keep one decimal", () => {
+    assert.equal(format_projectile_diameter(75), "75mm");
+    assert.equal(format_projectile_diameter(75.0), "75mm");
+    assert.equal(format_projectile_diameter(7.92), "7.9mm");
+    assert.equal(format_projectile_diameter(9), "9mm");
+    assert.equal(
+        projectile_diameter_label("PzGr39_75_L48", {
+            "PzGr39_75_L48": { diameter: 75 },
+            "7.92x57_SME": { diameter: 7.92 },
+        }),
+        "75mm"
+    );
+    assert.equal(
+        projectile_diameter_label("7.92x57_SME", {
+            "7.92x57_SME": { diameter: 7.92 },
+        }),
+        "7.9mm"
+    );
+});
+
+test("caliber labels sit beyond the arrow tail, outward from the vehicle", () => {
+    const hit = [400, 300];
+    const rotation = 0;
+    const heading = heading_from_rotation(rotation);
+    assert.deepEqual(heading, [0, -1]);
+
+    const label = hit_arrow_tail_label_position(hit, rotation, 20, 8);
+    // Rotation 0 points up, so the tail and label sit below the hit.
+    assert.equal(label[0], 400);
+    assert.equal(label[1], 328);
+    const tip_distance = Math.hypot(hit[0] - 400, hit[1] - 300);
+    const label_distance = Math.hypot(label[0] - 400, label[1] - 300);
+    assert.ok(label_distance > tip_distance);
+    // The label is farther from a vehicle centre above the hit than the tip is.
+    const vehicle = [400, 220];
+    const tip_from_vehicle = Math.hypot(hit[0] - vehicle[0], hit[1] - vehicle[1]);
+    const label_from_vehicle = Math.hypot(label[0] - vehicle[0], label[1] - vehicle[1]);
+    assert.ok(label_from_vehicle > tip_from_vehicle);
+
+    const rightward = hit_arrow_tail_label_position([100, 100], 90, 20, 8);
+    // Rotation 90 heading is [-1, 0] (left), so the tail is to the right.
+    assert.ok(Math.abs(rightward[0] - 128) < 0.001);
+    assert.ok(Math.abs(rightward[1] - 100) < 0.001);
+});
+
+test("clustered same-caliber labels collapse and overlaps nudge apart", () => {
+    const collapsed = resolve_diameter_labels([
+        { text: "7.9mm", x: 100, y: 100, w: 36, h: 14 },
+        { text: "7.9mm", x: 106, y: 104, w: 36, h: 14 },
+        { text: "75mm", x: 108, y: 102, w: 32, h: 14, penetrated: true },
+    ], { pad: 4 });
+    const mg = collapsed.filter((label) => label.text === "7.9mm");
+    const cannon = collapsed.filter((label) => label.text === "75mm");
+    assert.equal(mg.length, 1);
+    assert.equal(mg[0].count, 2);
+    assert.equal(cannon.length, 1);
+    assert.equal(cannon[0].penetrated, true);
+    assert.equal(label_boxes_overlap(mg[0], cannon[0], 0), false);
+});
+
+test("clustered front hits keep the penetration label clear of merged MG labels", () => {
+    const labels = [];
+    for (let i = 0; i < 6; i++) {
+        labels.push({
+            text: "7.9mm",
+            x: 200 + i * 6,
+            y: 80 + (i % 2) * 4,
+            w: 42,
+            h: 16,
+            penetrated: false,
+        });
+    }
+    labels.push({
+        text: "75mm",
+        x: 214,
+        y: 84,
+        w: 38,
+        h: 16,
+        penetrated: true,
+    });
+    const bounds = { x: 40, y: 40, w: 360, h: 220 };
+    const placed = resolve_diameter_labels(labels, {
+        pad: 4,
+        bounds: bounds,
+        measure: (text: string) => ({ w: text.length * 8 + 10, h: 16 }),
+    });
+    const mg = placed.filter((label) => label.text === "7.9mm");
+    const cannon = placed.filter((label) => label.text === "75mm" && label.penetrated);
+    assert.equal(mg.length, 1);
+    assert.equal(mg[0].count, 6);
+    assert.equal(mg[0].display, "7.9mm ×6");
+    assert.equal(cannon.length, 1);
+    assert.equal(cannon[0].display, "75mm");
+    for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+            assert.equal(
+                label_boxes_overlap(placed[i], placed[j], 0),
+                false,
+                "placed labels must not share any box area"
+            );
+        }
+        const label = placed[i];
+        assert.ok(label.x - label.w / 2 >= bounds.x);
+        assert.ok(label.x + label.w / 2 <= bounds.x + bounds.w);
+        assert.ok(label.y - label.h / 2 >= bounds.y);
+        assert.ok(label.y + label.h / 2 <= bounds.y + bounds.h);
+    }
+    assert.equal(placed[placed.length - 1].penetrated, true);
+});

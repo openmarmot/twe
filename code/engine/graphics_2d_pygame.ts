@@ -36,6 +36,8 @@ import * as pygame from "../ts_compat/pygame_shim.js";
 import * as math_2d from "./math_2d.js";
 import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
+import { render_vehicle_diagnostics } from "./vehicle_diagnostics_render.js";
+import { layout_diagnostics } from "./vehicle_diagnostics_ui.js";
 import * as world_builder from "./world_builder.js";
 import { World } from "./world.js";
 import {
@@ -464,6 +466,8 @@ export class Graphics_2D_Pygame {
         this.key_down_translations.set(pygame.K_RIGHTBRACKET, "]");
         this.key_down_translations.set(pygame.K_UP, "up");
         this.key_down_translations.set(pygame.K_DOWN, "down");
+        this.key_down_translations.set(pygame.K_PAGEUP, "pageup");
+        this.key_down_translations.set(pygame.K_PAGEDOWN, "pagedown");
         this.key_down_translations.set(pygame.K_LEFT, "left");
         this.key_down_translations.set(pygame.K_RIGHT, "right");
         this.key_down_translations.set(pygame.K_SPACE, "space");
@@ -590,13 +594,20 @@ export class Graphics_2D_Pygame {
                 // scroll up. World zoom belongs to tactical view only.
                 // Vehicle diagnostics (mode 3) uses world.scale to place
                 // the inspected vehicle, so a wheel notch there would
-                // resize that overlay.
+                // resize that overlay. Wheel notches scroll the hit log
+                // or the current diagnostics tab instead.
                 if (event.button === 4 && this.mode === 1) {
                     this.world.zoom_in();
+                }
+                if (event.button === 4 && this.mode === 3) {
+                    this.vehicle_diagnostics.handle_wheel(1);
                 }
                 // scroll down
                 if (event.button === 5 && this.mode === 1) {
                     this.world.zoom_out();
+                }
+                if (event.button === 5 && this.mode === 3) {
+                    this.vehicle_diagnostics.handle_wheel(-1);
                 }
             }
             if (event.type === pygame.MOUSEMOTION) {
@@ -1443,22 +1454,51 @@ export class Graphics_2D_Pygame {
     // ------------------------------------------------------------------------------
     render_mode_3(): void {
         // render mode 4 : vehicle diagnostic overlay
-        this.screen.blit(this.background, [0, 0]);
-        for (const c of this.vehicle_diagnostics.image_objects) {
-            if (c.reset_image) {
-                this.reset_pygame_image(c);
-            }
-            this.blit_world_object(c);
-        }
-
-        for (const text of this.vehicle_diagnostics.text_queue) {
-            this.small_font.render_to(this.screen, text[1], text[0], text[2]);
-        }
+        render_vehicle_diagnostics(this);
 
         if (this.double_buffering) {
             pygame.display.flip();
         } else {
             pygame.display.update();
+        }
+    }
+
+    // ------------------------------------------------------------------------------
+    fit_vehicle_diagnostics_diagram(): void {
+        // Fit the inspected vehicle and its hit arrows inside the diagram card.
+        // World zoom can be larger than that card, which cropped long hulls
+        // and clipped front-hit arrows against the panel edge.
+        const diag = this.vehicle_diagnostics;
+        const vehicle = diag.vehicle;
+        const layout_w = this.screen_size[0];
+        const layout_h = this.screen_size[1];
+        diag.set_screen_size(layout_w, layout_h);
+        let next_scale = 1;
+        if (
+            vehicle
+            && vehicle.image_list
+            && this.images
+            && this.images[vehicle.image_list[vehicle.image_index]]
+        ) {
+            const size = this.images[vehicle.image_list[vehicle.image_index]].get_size();
+            const layout = layout_diagnostics(layout_w, layout_h);
+            const inner_w = Math.max(80, layout.diagram.w - 16);
+            const inner_h = Math.max(80, layout.diagram.h - 52);
+            const pad = 100;
+            const sx = (inner_w - pad) / Math.max(1, size[0]);
+            const sy = (inner_h - pad) / Math.max(1, size[1]);
+            next_scale = Math.max(0.2, Math.min(sx, sy, 2.4));
+        }
+        if (Math.abs((diag.diagram_scale || 0) - next_scale) > 0.001) {
+            diag.diagram_scale = next_scale;
+            for (const sprite of diag.image_objects) {
+                sprite.scale_modifier = next_scale - this.world.scale;
+                sprite.reset_image = true;
+            }
+        } else {
+            for (const sprite of diag.image_objects) {
+                sprite.scale_modifier = next_scale - this.world.scale;
+            }
         }
     }
 
@@ -1469,15 +1509,25 @@ export class Graphics_2D_Pygame {
             return;
         }
 
+        this.vehicle_diagnostics.set_screen_size(
+            this.screen_size[0], this.screen_size[1]
+        );
+        this.fit_vehicle_diagnostics_diagram();
+
+        if (this.vehicle_diagnostics.current_tab !== "main") {
+            return;
+        }
+
         const vehicle = this.world.vehicle_diagnostics_vehicle;
-        const scale = this.world.scale;
+        const scale = this.vehicle_diagnostics.diagram_scale || this.world.scale;
+        const origin = this.vehicle_diagnostics.diagram_center || this.screen_center;
         let tx: number;
         let ty: number;
         if (vehicle && py_hasattr(vehicle, "world_coords")) {
             const cam_x = py_round_int(vehicle.world_coords[0] * scale);
             const cam_y = py_round_int(vehicle.world_coords[1] * scale);
-            tx = this.screen_center[0] - cam_x;
-            ty = this.screen_center[1] - cam_y;
+            tx = origin[0] - cam_x;
+            ty = origin[1] - cam_y;
         } else {
             tx = 0;
             ty = 0;
@@ -1492,8 +1542,8 @@ export class Graphics_2D_Pygame {
             ) {
                 if (c === objects[0]) {
                     c.screen_coords = [
-                        this.screen_center[0],
-                        this.screen_center[1],
+                        origin[0],
+                        origin[1],
                     ];
                 } else {
                     c.screen_coords[0] = py_round_int(c.world_coords[0] * scale) + tx;
@@ -1838,6 +1888,9 @@ export class Graphics_2D_Pygame {
             } else if (this.world.vehicle_diagnostics) {
                 this.world.vehicle_diagnostics = false;
                 this.saved_scale = this.world.scale;
+                this.vehicle_diagnostics.set_screen_size(
+                    this.screen_size[0], this.screen_size[1]
+                );
                 this.vehicle_diagnostics.load(
                     this.world.vehicle_diagnostics_vehicle, this.screen_center
                 );
@@ -1852,6 +1905,7 @@ export class Graphics_2D_Pygame {
 
             if (this.vehicle_diagnostics.exit) {
                 this.vehicle_diagnostics.exit = false;
+                this.vehicle_diagnostics.reset_session();
                 this.switch_mode(1);
                 if (this.saved_scale !== null) {
                     this.world.scale = this.saved_scale;
