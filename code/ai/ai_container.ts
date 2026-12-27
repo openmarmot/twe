@@ -10,6 +10,7 @@ import { py_round } from "../ts_compat/python_semantics.js";
 export class AIContainer {
     owner: any;
     inventory: any[];
+    inventory_version: number;
     contaminated: boolean;
     self_sealing: boolean;
     punctured: boolean;
@@ -19,6 +20,7 @@ export class AIContainer {
         this.owner = owner;
 
         this.inventory = [];
+        this.inventory_version = 0;
 
         // contaminated if liquid_type isn't the same as what is added
         this.contaminated = false;
@@ -96,6 +98,7 @@ export class AIContainer {
             if (existing_liquid === null) {
                 // no existing liquid so just add the new liquid
                 this.inventory.push(event_data);
+                this.inventory_version += 1;
             } else {
                 // combine them
                 existing_liquid.volume += event_data.volume;
@@ -103,6 +106,7 @@ export class AIContainer {
 
         } else {
             this.inventory.push(event_data);
+            this.inventory_version += 1;
         }
     }
 
@@ -116,6 +120,7 @@ export class AIContainer {
 
             const idx = this.inventory.indexOf(event_data);
             this.inventory.splice(idx, 1);
+            this.inventory_version += 1;
         }
     }
 

@@ -57,6 +57,7 @@ export class AIFactionTactical {
     faction: any;
     allied_factions: any;
     hostile_factions: any;
+    hostile_factions_set: Set<any>;
     radio_frequency: any;
     radio: any;
     initial_fire_missions: number;
@@ -95,6 +96,7 @@ export class AIFactionTactical {
 
         // hostile faction list [string,string]
         this.hostile_factions = hostile_factions;
+        this.hostile_factions_set = new Set(hostile_factions);
 
         // radio frequency
         this.radio_frequency = radio_frequency;

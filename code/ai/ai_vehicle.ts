@@ -52,6 +52,7 @@ export class AIVehicle {
     open_top: any;
     ammo_rack: any;
     ammo_rack_capacity: any;
+    inventory_version: number;
     max_wheels: any;
     min_wheels_per_side_front: any;
     min_wheels_per_side_rear: any;
@@ -185,6 +186,7 @@ export class AIVehicle {
         // only stores main gun ammo
         this.ammo_rack = [];
         this.ammo_rack_capacity = 0; // max capacity
+        this.inventory_version = 0;
         // wheels
         this.max_wheels = 0; // maximum wheels that can be fitted to the vehicle
         this.min_wheels_per_side_front = 0; // minimum number of healthy wheels to move
@@ -506,6 +508,7 @@ export class AIVehicle {
         // put whatever it is in the inventory
         } else {
             this.inventory.push(event_data);
+            this.inventory_version += 1;
         }
     }
     // ---------------------------------------------------------------------------
@@ -514,6 +517,7 @@ export class AIVehicle {
         const removed_index = this.inventory.indexOf(event_data);
         if (removed_index !== -1) {
             this.inventory.splice(removed_index, 1);
+            this.inventory_version += 1;
             if (event_data.is_radio) {
                 if (this.radio === event_data) {
                     this.radio = null;

@@ -407,6 +407,7 @@ export function fill_container(world: any, container: any, fill_name: any): void
     // need something more clever here.. maybe a density value per object
     fill.weight = container.volume;
     container.ai.inventory.push(fill);
+    container.ai.inventory_version = (container.ai.inventory_version ?? 0) + 1;
 }
 
 // ------------------------------------------------------------------------------
@@ -2325,6 +2326,7 @@ export function convert_map_objects_to_world_objects(world: any, map_objects: an
                             wo.ai.inventory.push(
                                 spawn_object(world, [0, 0], a, false)
                             );
+                            wo.ai.inventory_version = (wo.ai.inventory_version ?? 0) + 1;
                         }
                     }
                 }

@@ -160,6 +160,7 @@ export class AIHuman {
         this.max_distance_to_interact_with_object = 8;
         // -- equipment --
         this.inventory = [];
+        this.inventory_version = 0;
         this.primary_weapon = null;
         this.throwable = null;
         this.antitank = null;
@@ -545,9 +546,29 @@ export class AIHuman {
         } else if ((gun.ai.magazine !== null)) {
             ammo_gun = gun.ai.magazine.ai.projectiles.length;
         }
+        const holder_ai = object_with_inventory.ai;
+        const inventory = holder_ai.inventory;
+        const ammo_rack = object_with_inventory.is_vehicle ? holder_ai.ammo_rack : null;
+        const inventory_version = holder_ai.inventory_version ?? 0;
+        const inventory_length = inventory.length;
+        const rack_length = ammo_rack !== null ? ammo_rack.length : 0;
+        const gun_id = gun.world_builder_identity;
+        let cache = holder_ai._check_ammo_cache;
+        if (cache === undefined || cache === null) {
+            cache = new Map();
+            holder_ai._check_ammo_cache = cache;
+        }
+        const cached = cache.get(gun_id);
+        if (cached !== undefined &&
+            cached.inventory_version === inventory_version &&
+            cached.ammo_loaded === ammo_gun &&
+            cached.inventory_length === inventory_length &&
+            cached.rack_length === rack_length) {
+            return [ammo_gun, cached.ammo_inventory, cached.magazine_count];
+        }
         ammo_inventory = 0;
         magazine_count = 0;
-        for (b of object_with_inventory.ai.inventory) {
+        for (b of inventory) {
             if (b.is_gun_magazine) {
                 if (b.ai.compatible_guns.includes(gun.world_builder_identity)) {
                     ammo_inventory += b.ai.projectiles.length;
@@ -555,8 +576,8 @@ export class AIHuman {
                 }
             }
         }
-        if (object_with_inventory.is_vehicle) {
-            for (b of object_with_inventory.ai.ammo_rack) {
+        if (ammo_rack !== null) {
+            for (b of ammo_rack) {
                 if (b.is_gun_magazine) {
                     if (b.ai.compatible_guns.includes(gun.world_builder_identity)) {
                         ammo_inventory += b.ai.projectiles.length;
@@ -565,6 +586,15 @@ export class AIHuman {
                 }
             }
         }
+        cache.set(gun_id, {
+            inventory_version: inventory_version,
+            ammo_loaded: ammo_gun,
+            inventory_length: inventory_length,
+            rack_length: rack_length,
+            ammo_inventory: ammo_inventory,
+            magazine_count: magazine_count,
+        });
+        holder_ai._check_ammo_scan_count = (holder_ai._check_ammo_scan_count ?? 0) + 1;
         return [ammo_gun, ammo_inventory, magazine_count];
     }
     // ---------------------------------------------------------------------------
@@ -1034,9 +1064,19 @@ export class AIHuman {
         //         outside the search radius still get considered. Callers that
         //         evaluate diagonal targets should pass the farthest candidate
         //         distance, not the axis-aligned search radius.
+        //         Units in the same grid square share a cached scan until a
+        //         building is added or removed.
+        const grid_manager = this.owner.world.grid_manager;
+        if (typeof grid_manager.get_cached_nearby_buildings === "function") {
+            return grid_manager.get_cached_nearby_buildings(
+                this.owner.grid_square,
+                this.owner.world_coords,
+                max_search_distance,
+            );
+        }
         let pad: any, squares: any, origin: any, buildings: any, g: any, b: any, d: any, reach: any;
         pad = 600;
-        squares = this.owner.world.grid_manager.get_grid_squares_near_world_coords(this.owner.world_coords, (max_search_distance + pad));
+        squares = grid_manager.get_grid_squares_near_world_coords(this.owner.world_coords, (max_search_distance + pad));
         origin = this.owner.world_coords;
         buildings = [];
         for (g of squares) {
@@ -1127,7 +1167,12 @@ export class AIHuman {
             if ((b.ai.blood_pressure < 1)) {
                 continue;
             }
-            if (!(this.squad.faction_tactical.hostile_factions.includes(b.ai.squad.faction))) {
+            const hostile = this.squad.faction_tactical.hostile_factions_set;
+            if (hostile !== undefined) {
+                if (!(hostile.has(b.ai.squad.faction))) {
+                    continue;
+                }
+            } else if (!(this.squad.faction_tactical.hostile_factions.includes(b.ai.squad.faction))) {
                 continue;
             }
             if ((b.ai.memory["current_task"] === "task_vehicle_crew")) {
@@ -1301,6 +1346,7 @@ export class AIHuman {
                 this.large_pickup = event_data;
             } else {
                 this.inventory.push(event_data);
+                this.inventory_version += 1;
                 if (event_data.is_gun) {
                     if ((this.primary_weapon !== null)) {
                         if ((this.primary_weapon === event_data)) {
@@ -1388,6 +1434,7 @@ export class AIHuman {
         // remove object from inventory. does NOT add to world
         if (this.inventory.includes(event_data)) {
             { const _at = this.inventory.indexOf(event_data); if (_at !== -1) this.inventory.splice(_at, 1); }
+            this.inventory_version += 1;
             // NOTE - if this object is meant to be added to the world it should be done by whatever calls this
             if ((this.primary_weapon === event_data)) {
                 this.primary_weapon = null;

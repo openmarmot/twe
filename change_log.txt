@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 27 2026
+- finished tank-track and dirt decals leave the per-tick update list, the world keeps a cached update list, nearby building scans are reused per grid square, and ammo checks skip unchanged inventories
 - explosion, fire, and smoke sprites are redrawn as layered 90° top-down effects, light_smoke mixes with medium and dark smoke across blast tiers and burning vehicles, and light_smoke joins decorative sub-pixel culling
 - unclipped blits skip canvas save/restore, the sprite cache is a bounded LRU with coarser rotation steps when zoomed out, and sub-pixel decorative decals are skipped without dropping humans, vehicles, buildings, or terrain
 - world time now adds each frame's dt at full precision, so the clock stays accurate at 30-500 fps, and nearby grid lookups use numeric keys without allocating empty squares

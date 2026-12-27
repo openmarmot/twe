@@ -52,6 +52,7 @@ export class WorldGridSquare {
     overhanging_buildings: any[];
     projectile_collision_cache: any[] | null;
     last_gun_fired: number;
+    grid_manager: any;
 
     constructor(i: number, j: number, top_left: number[], bottom_right: number[], grid_size: number) {
         // Initialize a grid square.
@@ -105,6 +106,9 @@ export class WorldGridSquare {
         // set by ai_gun.fire. world.world_seconds when a fun was last fired
         // starts negative so no one immediately prones
         this.last_gun_fired = -100;
+
+        // set by WorldGridManager so add/remove can dirty the cached update list
+        this.grid_manager = null;
     }
 
     //---------------------------------------------------------------------------
@@ -115,6 +119,9 @@ export class WorldGridSquare {
 
             if (wo_object.no_update === false) {
                 this.wo_objects_update.push(wo_object);
+                if (this.grid_manager !== null) {
+                    this.grid_manager.mark_wo_update_dirty();
+                }
             }
 
             if (wo_object.is_human) {
@@ -125,6 +132,9 @@ export class WorldGridSquare {
                 this.wo_objects_building.push(wo_object);
                 this.wo_objects_projectile_collision.push(wo_object);
                 this.projectile_collision_cache = null;
+                if (this.grid_manager !== null) {
+                    this.grid_manager.mark_buildings_dirty();
+                }
             } else if (wo_object.is_vehicle) {
                 this.wo_objects_vehicle.push(wo_object);
                 this.wo_objects_projectile_collision.push(wo_object);
@@ -250,6 +260,9 @@ export class WorldGridSquare {
 
             if (wo_object.no_update === false) {
                 list_remove(this.wo_objects_update, wo_object);
+                if (this.grid_manager !== null) {
+                    this.grid_manager.mark_wo_update_dirty();
+                }
             }
 
             if (wo_object.is_human) {
@@ -260,6 +273,9 @@ export class WorldGridSquare {
                 list_remove(this.wo_objects_building, wo_object);
                 list_remove(this.wo_objects_projectile_collision, wo_object);
                 this.projectile_collision_cache = null;
+                if (this.grid_manager !== null) {
+                    this.grid_manager.mark_buildings_dirty();
+                }
             } else if (wo_object.is_vehicle) {
                 list_remove(this.wo_objects_vehicle, wo_object);
                 list_remove(this.wo_objects_projectile_collision, wo_object);
