@@ -1672,6 +1672,24 @@ export function spawn_flash(world: any, world_coords: any, heading: any, amount:
     }
 }
 
+// regular gun projectiles fly at muzzle_velocity 1000. keep every
+// fragment strictly slower so a burst cannot outrun a bullet.
+const SHRAPNEL_SPEED_MIN = 500;
+const SHRAPNEL_SPEED_MAX = 900;
+const HEAT_JET_SHRAPNEL_SPEED = 300;
+
+function shrapnel_speed(speed: any = null): number {
+    let fragment_speed = speed;
+    if (fragment_speed === null || fragment_speed === undefined) {
+        fragment_speed = random.uniform(SHRAPNEL_SPEED_MIN, SHRAPNEL_SPEED_MAX);
+    }
+    fragment_speed = Number(fragment_speed);
+    if (fragment_speed >= 1000) {
+        fragment_speed = SHRAPNEL_SPEED_MAX;
+    }
+    return fragment_speed;
+}
+
 // basically just a different kind of projectile
 export function spawn_shrapnel(
     world: any,
@@ -1684,14 +1702,17 @@ export function spawn_shrapnel(
     originator: any,
     weapon: any,
     fragment_pen_scale: any = 1,
+    speed: any = null,
 ): void {
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
     // MOUSE_AIM bool as to whether to use mouse aim for calculations
+    // min_time / max_time - flight lifetime. callers that care about reach
+    // pass distance / speed. omitted speed draws 500-900 units/s.
     const z = new WorldObject(world, ["shrapnel"], AIProjectile);
     z.name = "shrapnel";
     z.world_coords = copy(world_coords);
     z.ai.starting_coords = copy(world_coords);
-    z.ai.speed = 300.0;
+    z.ai.speed = shrapnel_speed(speed);
     z.ai.maxTime = random.uniform(min_time, max_time);
     z.is_projectile = true;
     z.render_level = 3;
@@ -1713,7 +1734,7 @@ export function spawn_shrapnel_cloud(
     // creates a shrapnel starburst pattern. used for grenades
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
     // fragment_range - game units a splinter can travel. None keeps the old
-    // short cloud (0.1-0.4 s at 300 units/s, about 1-4.5 m) used by shells.
+    // short cloud (30-120 units, previously 0.1-0.4 s at 300 units/s).
     // he_filler_grams - TNT-equivalent filler. 0 keeps grenade splinters.
     let ignore_list: any[] = [];
     if (originator !== null && world.friendly_fire_explosive === false) {
@@ -1728,33 +1749,42 @@ export function spawn_shrapnel_cloud(
         }
     }
 
-    // splinters move at 300 units/s. flight time is what sets the reach.
-    let min_time = 0.1;
-    let max_time = 0.4;
+    // each fragment gets its own speed and travel distance. lifetime is
+    // distance / speed so the configured fragment_range still sets reach.
+    let min_distance = 30;
+    let max_distance = 120;
     if (fragment_range !== null && fragment_range > 0) {
-        max_time = fragment_range / 300.0;
+        max_distance = fragment_range;
         // some pieces are light and fall short. the far ones make the radius.
-        min_time = max_time * 0.4;
+        min_distance = max_distance * 0.4;
     }
 
     const fragment_pen_scale = he_fragment_pen_scale(he_filler_grams);
 
     for (let x = 0; x < amount; x++) {
+        const spawn_coords = [
+            world_coords[0] + random.uniform(-4, 4),
+            world_coords[1] + random.uniform(-4, 4),
+        ];
         const target_coords = [
             Number(random.randint(-150, 150)) + world_coords[0],
             Number(random.randint(-150, 150)) + world_coords[1],
         ];
+        const speed = random.uniform(SHRAPNEL_SPEED_MIN, SHRAPNEL_SPEED_MAX);
+        const distance = random.uniform(min_distance, max_distance);
+        const flight_time = distance / speed;
         spawn_shrapnel(
             world,
-            world_coords,
+            spawn_coords,
             target_coords,
             ignore_list,
             "shrapnel",
-            min_time,
-            max_time,
+            flight_time,
+            flight_time,
             originator,
             weapon,
             fragment_pen_scale,
+            speed,
         );
     }
 }
@@ -1819,6 +1849,8 @@ export function spawn_heat_jet(
             0.3,
             originator,
             weapon,
+            1,
+            HEAT_JET_SHRAPNEL_SPEED,
         );
     }
 }
