@@ -288,7 +288,7 @@ export class AIThrowable {
 
                     // give it a little time to get away from the thrower
                     if (this.flightTime > 0.1) {
-                        const objects = this.owner.grid_square.wo_objects_projectile_collision;
+                        const objects = this.owner.world.grid_manager.get_projectile_collision_objects(this.owner);
                         const hit_object = this.owner.world.check_collision_return_object(this.owner, this.ignore_list, objects, true);
                         if (hit_object !== null) {
                             if (this.explode_on_contact) {

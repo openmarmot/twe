@@ -109,7 +109,7 @@ export class AIProjectile {
             // check collision
             if (this.flightTime > this.last_collision_check + this.collision_check_interval) {
                 this.last_collision_check = this.flightTime;
-                const objects = this.owner.grid_square.wo_objects_projectile_collision;
+                const objects = this.owner.world.grid_manager.get_projectile_collision_objects(this.owner);
                 const collide_obj = this.owner.world.check_collision_return_object(this.owner, this.ignore_list, objects, true);
                 if (collide_obj !== null) {
 

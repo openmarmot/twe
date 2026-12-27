@@ -443,6 +443,176 @@ export function segment_intersects_circle(p1: number[], p2: number[], center: nu
 }
 
 // ------------------------------------------------------------------------------
+export function ensure_building_collision_cache(building: any): void {
+    // Buildings keep a fixed wall layout, so footprint and interior bounds
+    // are computed once and reused by LOS and projectile collision.
+    if (building._collision_cache_ready === true) {
+        return;
+    }
+    let radius = Number(building.collision_radius) || 0;
+    let min_x = 0;
+    let max_x = 0;
+    let min_y = 0;
+    let max_y = 0;
+    let has_walls = false;
+    if (py_bool(building.bounding_circles)) {
+        has_walls = true;
+        min_x = Infinity;
+        max_x = -Infinity;
+        min_y = Infinity;
+        max_y = -Infinity;
+        for (const circle of building.bounding_circles) {
+            const offset = circle[0];
+            const extent = math.sqrt(offset[0] * offset[0] + offset[1] * offset[1]) + circle[1];
+            if (extent > radius) {
+                radius = extent;
+            }
+            if (offset[0] < min_x) {
+                min_x = offset[0];
+            }
+            if (offset[0] > max_x) {
+                max_x = offset[0];
+            }
+            if (offset[1] < min_y) {
+                min_y = offset[1];
+            }
+            if (offset[1] > max_y) {
+                max_y = offset[1];
+            }
+        }
+    }
+    building.footprint_radius = radius;
+    building.interior_min_x = min_x;
+    building.interior_max_x = max_x;
+    building.interior_min_y = min_y;
+    building.interior_max_y = max_y;
+    building._has_wall_circles = has_walls;
+    building._collision_cache_ready = true;
+}
+
+// ------------------------------------------------------------------------------
+export function building_footprint_radius(building: any): number {
+    // Broadphase radius that covers collision_radius and every rotated wall
+    // circle. Corners of rectangular buildings can sit past collision_radius.
+    ensure_building_collision_cache(building);
+    return building.footprint_radius;
+}
+
+// ------------------------------------------------------------------------------
+export function world_to_building_local(coords: number[], building: any): number[] {
+    // Inverse of calculate_relative_position for this building's rotation.
+    const dx = coords[0] - building.world_coords[0];
+    const dy = coords[1] - building.world_coords[1];
+    const angle_rad = math.radians(Number(building.rotation_angle) || 0);
+    const sin_a = math.sin(angle_rad);
+    const cos_a = math.cos(angle_rad);
+    return [
+        dx * sin_a + dy * cos_a,
+        dx * cos_a - dy * sin_a,
+    ];
+}
+
+// ------------------------------------------------------------------------------
+function local_ray_hits_wall(building: any, lx: number, ly: number, dx: number, dy: number, max_t: number): boolean {
+    // True if a local-frame ray hits any wall circle before max_t.
+    for (const circle of building.bounding_circles) {
+        const cx = circle[0][0];
+        const cy = circle[0][1];
+        const radius = circle[1];
+        const fx = lx - cx;
+        const fy = ly - cy;
+        const a = dx * dx + dy * dy;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - radius * radius;
+        const disc = b * b - 4 * a * c;
+        if (disc < 0) {
+            continue;
+        }
+        const sqrt_disc = math.sqrt(disc);
+        const t0 = (-b - sqrt_disc) / (2 * a);
+        const t1 = (-b + sqrt_disc) / (2 * a);
+        if ((t0 >= 0 && t0 <= max_t) || (t1 >= 0 && t1 <= max_t) || (t0 < 0 && t1 > 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ------------------------------------------------------------------------------
+export function point_inside_building(coords: number[], building: any): boolean {
+    // True only when the point is inside the wall-enclosed interior.
+    // collision_radius and building_list are too wide: they include ground
+    // just outside the walls, which must not get a free LOS exemption.
+    ensure_building_collision_cache(building);
+    if (building._has_wall_circles !== true) {
+        const radius = Number(building.collision_radius) || 0;
+        return radius > 0 && get_distance(coords, building.world_coords) < radius;
+    }
+
+    const local = world_to_building_local(coords, building);
+    const lx = local[0];
+    const ly = local[1];
+    if (
+        lx <= building.interior_min_x
+        || lx >= building.interior_max_x
+        || ly <= building.interior_min_y
+        || ly >= building.interior_max_y
+    ) {
+        return false;
+    }
+
+    // Courtyards and ruin gaps sit inside the wall AABB but are not enclosed.
+    // A doorway can open one side, so three blocked cardinal rays still count
+    // as interior.
+    let enclosed = 0;
+    if (local_ray_hits_wall(building, lx, ly, 1, 0, building.interior_max_x - lx + 1)) {
+        enclosed += 1;
+    }
+    if (local_ray_hits_wall(building, lx, ly, -1, 0, lx - building.interior_min_x + 1)) {
+        enclosed += 1;
+    }
+    if (local_ray_hits_wall(building, lx, ly, 0, 1, building.interior_max_y - ly + 1)) {
+        enclosed += 1;
+    }
+    if (local_ray_hits_wall(building, lx, ly, 0, -1, ly - building.interior_min_y + 1)) {
+        enclosed += 1;
+    }
+    return enclosed >= 3;
+}
+
+// ------------------------------------------------------------------------------
+export function segment_hits_building(p1: number[], p2: number[], building: any): boolean {
+    // True if segment p1-p2 hits a building wall.
+    //
+    // collision_radius (plus any corner overhang) is only a cheap reject.
+    // The actual test uses rotated bounding_circles so doorways, courtyards,
+    // and ruin gaps stay open. Buildings with no wall circles fall back to
+    // the collision_radius disk.
+    const footprint = building_footprint_radius(building);
+    if (footprint <= 0) {
+        return false;
+    }
+    if (segment_intersects_circle(p1, p2, building.world_coords, footprint) === false) {
+        return false;
+    }
+    if (py_bool(building.bounding_circles)) {
+        const rotation = Number(building.rotation_angle) || 0;
+        for (const circle of building.bounding_circles) {
+            const center = calculate_relative_position(
+                building.world_coords, rotation, circle[0]
+            );
+            if (segment_intersects_circle(p1, p2, center, circle[1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return segment_intersects_circle(
+        p1, p2, building.world_coords, building.collision_radius
+    );
+}
+
+// ------------------------------------------------------------------------------
 export function get_column_coords(initial_coords: number[], diameter: number, count: number, rotation_degrees: number, width: number): number[][] {
     // Returns an array of world coordinates to arrange 'count' of objects in columns.
     // The columns are rotated by 'rotation_degrees' and have 'width' number of objects wide.

@@ -1563,13 +1563,13 @@ export class AIVehicle {
                     base_coords = this.owner.world_coords;
                     base_rot = this.owner.rotation_angle;
                 }
-                // if position is visible and grid square we are in is visible
-                if (role.seat_visible && this.owner.grid_square.visible) {
-                    // set the world coords with the offset
+                // Seat position is simulation state. Camera visibility only
+                // decides whether the sprite is drawn, not where the crew
+                // member stands for LOS and targeting.
+                if (role.seat_visible) {
                     role.human.world_coords = math_2d.calculate_relative_position(base_coords, base_rot, role.seat_offset);
                     role.human.rotation_angle = (base_rot + role.seat_rotation);
                     role.human.reset_image = true;
-                // just a simple position
                 } else {
                     role.human.world_coords = copy(this.owner.world_coords);
                 }

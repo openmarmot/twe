@@ -15,6 +15,7 @@ import { WorldGridSquare } from "./world_grid_square.js";
 import * as log from "./log.js";
 import { py_floordiv, py_int } from "../ts_compat/python_semantics.js";
 import { is_road_identity, ROAD_SEGMENT_LENGTH } from "./road_types.js";
+import * as math_2d from "./math_2d.js";
 
 export class WorldGridManager {
     // (i, j) -> GridSquare. Tuple keys are a string "i,j" so negatives stay distinct.
@@ -173,6 +174,9 @@ export class WorldGridManager {
         if (wo_object.grid_square === null) {
             // pass
         } else {
+            if (wo_object.is_building) {
+                this.unindex_building_overhang(wo_object);
+            }
             wo_object.grid_square.remove_wo_object(wo_object);
             wo_object.grid_square = null;
         }
@@ -190,16 +194,116 @@ export class WorldGridManager {
         if (wo_object.grid_square === null) {
             wo_object.grid_square = new_square;
             wo_object.grid_square.add_wo_object(wo_object);
+            if (wo_object.is_building) {
+                this.index_building_overhang(wo_object);
+            }
             return;
         }
 
         if (wo_object.grid_square !== new_square) {
+            if (wo_object.is_building) {
+                this.unindex_building_overhang(wo_object);
+            }
             wo_object.grid_square.remove_wo_object(wo_object);
             wo_object.grid_square = new_square;
             wo_object.grid_square.add_wo_object(wo_object);
+            if (wo_object.is_building) {
+                this.index_building_overhang(wo_object);
+            }
         }
 
         // otherwise it is already in the right square
+    }
+
+    //---------------------------------------------------------------------------
+    circle_overlaps_square(cx: number, cy: number, radius: number, square: WorldGridSquare): boolean {
+        let closest_x = cx;
+        let closest_y = cy;
+        if (closest_x < square.top_left[0]) {
+            closest_x = square.top_left[0];
+        } else if (closest_x > square.bottom_right[0]) {
+            closest_x = square.bottom_right[0];
+        }
+        if (closest_y < square.top_left[1]) {
+            closest_y = square.top_left[1];
+        } else if (closest_y > square.bottom_right[1]) {
+            closest_y = square.bottom_right[1];
+        }
+        const dx = cx - closest_x;
+        const dy = cy - closest_y;
+        return (dx * dx + dy * dy) <= (radius * radius);
+    }
+
+    //---------------------------------------------------------------------------
+    index_building_overhang(building: any): void {
+        // Register a large building in every neighboring square its footprint
+        // overlaps, so projectile collision does not scan neighbors later.
+        math_2d.ensure_building_collision_cache(building);
+        this.unindex_building_overhang(building);
+        const radius = building.footprint_radius;
+        const squares = this.get_grid_squares_near_world_coords(building.world_coords, radius);
+        const overhang_squares = [];
+        for (const square of squares) {
+            if (square === building.grid_square) {
+                continue;
+            }
+            if (this.circle_overlaps_square(
+                building.world_coords[0], building.world_coords[1], radius, square
+            )) {
+                if (square.overhanging_buildings.indexOf(building) === -1) {
+                    square.overhanging_buildings.push(building);
+                    square.projectile_collision_cache = null;
+                }
+                overhang_squares.push(square);
+            }
+        }
+        building._overhang_squares = overhang_squares;
+    }
+
+    //---------------------------------------------------------------------------
+    unindex_building_overhang(building: any): void {
+        const squares = building._overhang_squares;
+        if (squares == null) {
+            return;
+        }
+        for (const square of squares) {
+            const idx = square.overhanging_buildings.indexOf(building);
+            if (idx !== -1) {
+                square.overhanging_buildings.splice(idx, 1);
+                square.projectile_collision_cache = null;
+            }
+        }
+        building._overhang_squares = [];
+    }
+
+    //---------------------------------------------------------------------------
+    get_buildings_near_world_coords(coord: number[], distance: number): any[] {
+        // Buildings whose centers sit in nearby squares, including large
+        // footprints whose center is in a neighboring square.
+        const squares = this.get_grid_squares_near_world_coords(coord, distance);
+        const buildings = [];
+        const seen = new Set();
+        for (const g of squares) {
+            for (const b of g.wo_objects_building) {
+                if (seen.has(b)) {
+                    continue;
+                }
+                seen.add(b);
+                buildings.push(b);
+            }
+        }
+        return buildings;
+    }
+
+    //---------------------------------------------------------------------------
+    get_projectile_collision_objects(wo_object: any): any[] {
+        // Collision candidates for a projectile or throwable.
+        // Overhanging buildings are pre-indexed onto the square, so this
+        // does not scan neighbors or recompute footprints.
+        if (wo_object.grid_square === null) {
+            return [];
+        }
+        return wo_object.grid_square.get_projectile_collision_objects();
     }
 
     //---------------------------------------------------------------------------

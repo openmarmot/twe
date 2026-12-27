@@ -49,6 +49,8 @@ export class WorldGridSquare {
     wo_objects_radio: any[];
     wo_objects_furniture: any[];
     wo_objects_projectile_collision: any[];
+    overhanging_buildings: any[];
+    projectile_collision_cache: any[] | null;
     last_gun_fired: number;
 
     constructor(i: number, j: number, top_left: number[], bottom_right: number[], grid_size: number) {
@@ -94,6 +96,11 @@ export class WorldGridSquare {
 
         // special selection for projectile collision. used by ai_projectile
         this.wo_objects_projectile_collision = [];
+        // buildings whose center is in another square but whose footprint
+        // overlaps this one. maintained by WorldGridManager.
+        this.overhanging_buildings = [];
+        // concat of the two lists above, rebuilt only when either changes
+        this.projectile_collision_cache = null;
 
         // set by ai_gun.fire. world.world_seconds when a fun was last fired
         // starts negative so no one immediately prones
@@ -113,12 +120,15 @@ export class WorldGridSquare {
             if (wo_object.is_human) {
                 this.wo_objects_human.push(wo_object);
                 this.wo_objects_projectile_collision.push(wo_object);
+                this.projectile_collision_cache = null;
             } else if (wo_object.is_building) {
                 this.wo_objects_building.push(wo_object);
                 this.wo_objects_projectile_collision.push(wo_object);
+                this.projectile_collision_cache = null;
             } else if (wo_object.is_vehicle) {
                 this.wo_objects_vehicle.push(wo_object);
                 this.wo_objects_projectile_collision.push(wo_object);
+                this.projectile_collision_cache = null;
             } else if (wo_object.is_gun_magazine) {
                 this.wo_objects_gun_magazine.push(wo_object);
             } else if (wo_object.is_gun) {
@@ -245,12 +255,15 @@ export class WorldGridSquare {
             if (wo_object.is_human) {
                 list_remove(this.wo_objects_human, wo_object);
                 list_remove(this.wo_objects_projectile_collision, wo_object);
+                this.projectile_collision_cache = null;
             } else if (wo_object.is_building) {
                 list_remove(this.wo_objects_building, wo_object);
                 list_remove(this.wo_objects_projectile_collision, wo_object);
+                this.projectile_collision_cache = null;
             } else if (wo_object.is_vehicle) {
                 list_remove(this.wo_objects_vehicle, wo_object);
                 list_remove(this.wo_objects_projectile_collision, wo_object);
+                this.projectile_collision_cache = null;
             } else if (wo_object.is_gun_magazine) {
                 list_remove(this.wo_objects_gun_magazine, wo_object);
             } else if (wo_object.is_gun) {
@@ -378,6 +391,22 @@ export class WorldGridSquare {
                 }
             }
         }
+    }
+
+    //---------------------------------------------------------------------------
+    get_projectile_collision_objects(): any[] {
+        // Hot path for bullets. Squares with no overhanging wings return the
+        // live collision list. Otherwise a concat is cached until the square
+        // or an overlapping building changes.
+        if (this.overhanging_buildings.length === 0) {
+            return this.wo_objects_projectile_collision;
+        }
+        if (this.projectile_collision_cache === null) {
+            this.projectile_collision_cache = this.wo_objects_projectile_collision.concat(
+                this.overhanging_buildings
+            );
+        }
+        return this.projectile_collision_cache;
     }
 
     //---------------------------------------------------------------------------

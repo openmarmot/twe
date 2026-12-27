@@ -140,6 +140,24 @@ export class AIHumanVehicleGunner {
         }
     }
 
+    direct_fire_line_of_sight_clear(turret: any, target: any) {
+        // Re-check LOS from the turret immediately before a direct-fire shot.
+        // Indirect fire skips this: those shells ignore collision.
+        const ai = this.owner.ai;
+        if ((ai === null) || (ai === undefined)) {
+            return true;
+        }
+        if ((typeof ai.has_line_of_sight !== "function") || (typeof ai._get_nearby_buildings !== "function")) {
+            return true;
+        }
+        if ((turret === null) || (target === null)) {
+            return true;
+        }
+        const distance = math_2d.get_distance(turret.world_coords, target.world_coords);
+        const buildings = ai._get_nearby_buildings(distance);
+        return ai.has_line_of_sight(target, buildings, turret.world_coords);
+    }
+
     action_engage_target() {
         // thats pretty much it. think can stop the engagement when we've fired enough as indirect fire weapons are fairly slow firing
 
@@ -165,6 +183,15 @@ export class AIHumanVehicleGunner {
                     crew.current_action = VehicleCrewAction.SCANNING;
                     return;
                 }
+            }
+
+            // turret may have traversed while the target stepped behind a wall
+            if (this.direct_fire_line_of_sight_clear(turret, target) === false) {
+                crew.engage_primary_weapon = false;
+                crew.engage_coaxial_weapon = false;
+                crew.target = null;
+                crew.current_action = VehicleCrewAction.SCANNING;
+                return;
             }
 
             // handle bursts and fire weapon
