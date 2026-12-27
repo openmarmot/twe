@@ -24,7 +24,7 @@ import { select_projectile_rows } from "../data/sqlite_data.js";
 export let loaded = false;
 
 // dictionary of ammo types
-// {name:{projectile_material,case_material,grain_weight,velocity,contact_effect,shrapnel_count},}
+// {name:{projectile_material,case_material,grain_weight,velocity,contact_effect,shrapnel_count,explosion_radius,he_filler_grams,fragment_range},}
 export let projectile_data: Record<string, any> = {};
 
 // the max distance in the penetration data
@@ -209,6 +209,16 @@ export function calculate_penetration(projectile: any, distance: number, armor_t
             const t = (distance - lower_distance) / (upper_distance - lower_distance);
             // Linearly interpolate between lower and upper penetration values
             max_penetration = py_round(lower_penetration + t * (upper_penetration - lower_penetration), 2);
+        }
+    }
+
+    // HE splinters keep the shared shrapnel row. Light 15-20 mm pieces
+    // penetrate less than grenade fragments; 75-122 mm pieces penetrate more.
+    // Grenades leave fragment_pen_scale unset, which is the old 1.0.
+    if (projectile.ai.projectile_type === "shrapnel") {
+        const scale = Number(projectile.ai.fragment_pen_scale);
+        if (scale > 0 && scale !== 1) {
+            max_penetration = max_penetration * scale;
         }
     }
 

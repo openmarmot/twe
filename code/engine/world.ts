@@ -144,11 +144,51 @@ function zoom_index(levels: number[], scale: number): number {
     return best;
 }
 
-export function explosion_power(distance: any, explosion_radius: any, lethal_radius: any = null, edge_power: any = 0): number {
+export function he_peak_blast_power(he_filler_grams: any): number {
+    // Hopkinson-Cranz scaling: peak overpressure follows the cube root of
+    // charge mass. Anchored so 100 g TNT-equivalent (a hand grenade or a
+    // 45-50 mm HE shell) peaks at 100, a kill on a standing man.
+    // 15-20 mm (~4-10 g) peaks near 34-46 and only wounds a man at the burst.
+    // 75-88 mm (~650-950 g) peaks near 187-212. 122 mm (3600 g) peaks near 330.
+    const filler = Number(he_filler_grams) || 0;
+    if (filler <= 0) {
+        return 100;
+    }
+    return 100 * Math.pow(filler / 100, 1 / 3);
+}
+
+export function he_fragment_pen_scale(he_filler_grams: any): number {
+    // Shell splinters keep the grenade "shrapnel" row and scale its
+    // penetration with the same cube-root of filler. Grenades pass 0 and
+    // stay at 1. The clamp keeps 15 mm fragments able to wound unarmored
+    // men and keeps 122 mm fragments from acting like armor-piercing shot.
+    const filler = Number(he_filler_grams) || 0;
+    if (filler <= 0) {
+        return 1;
+    }
+    const scale = Math.pow(filler / 100, 1 / 3);
+    if (scale < 0.5) {
+        return 0.5;
+    }
+    if (scale > 2.5) {
+        return 2.5;
+    }
+    return scale;
+}
+
+export function explosion_power(
+    distance: any,
+    explosion_radius: any,
+    lethal_radius: any = null,
+    edge_power: any = 0,
+    he_filler_grams: any = 0,
+): number {
     // blast power at distance. 100 is a kill on a standing man. 0 is outside the burst.
     //
-    // With no lethal radius the power falls in a straight line from 100 at the
-    // center to 0 at explosion_radius. That is the cannon-shell curve.
+    // With no lethal radius the power falls in a straight line from the peak
+    // at the center to 0 at explosion_radius. Cannon shells with
+    // he_filler_grams > 0 use he_peak_blast_power. Callers that omit filler
+    // keep the old peak of 100.
     //
     // A grenade passes a lethal radius. Inside it the power stays 100. From
     // there it falls to edge_power at explosion_radius, which is the casualty
@@ -157,7 +197,8 @@ export function explosion_power(distance: any, explosion_radius: any, lethal_rad
         return 0;
     }
     if (lethal_radius === null || lethal_radius <= 0 || lethal_radius >= explosion_radius) {
-        return 100 * (1 - (distance / explosion_radius));
+        const peak = he_peak_blast_power(he_filler_grams);
+        return peak * (1 - (distance / explosion_radius));
     }
     if (distance <= lethal_radius) {
         return 100;
@@ -544,6 +585,7 @@ export class World {
         lethal_radius: any = null,
         edge_power: any = 0,
         visual_caliber: any = 0,
+        he_filler_grams: any = 0,
     ): void {
         // create a explosion that deals damage
         // originator - the ai_human that fired the weapon
@@ -551,6 +593,8 @@ export class World {
         // fragment_range - how far splinters travel, in game units.
         //   None keeps the short cannon-shell cloud.
         // lethal_radius, edge_power - grenade blast curve. see explosion_power.
+        // he_filler_grams - TNT-equivalent filler. 0 keeps peak blast 100
+        //   and grenade-weight splinters.
 
         // damage objects within damage radius
         const possible = this.grid_manager.get_objects_from_grid_squares_near_world_coords(
@@ -561,7 +605,7 @@ export class World {
             const distance = math_2d.get_distance(world_coords, b.world_coords);
             if (distance < explosion_radius) {
                 const power = explosion_power(
-                    distance, explosion_radius, lethal_radius, edge_power
+                    distance, explosion_radius, lethal_radius, edge_power, he_filler_grams
                 );
                 if (b.is_human && !b.ai.in_vehicle()) {
                     // Outside the burst and the lethal-radius cap return ints
@@ -593,6 +637,7 @@ export class World {
                 originator,
                 weapon,
                 fragment_range,
+                he_filler_grams,
             );
         }
 
