@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 export class AIConsumable {
     owner: any;
     health_effect: number;
@@ -23,7 +17,6 @@ export class AIConsumable {
         this.spoiled = false;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
     }

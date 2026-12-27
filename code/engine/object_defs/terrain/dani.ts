@@ -1,9 +1,3 @@
-/**
- * dani object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../world_object.js";
 import { AIDani } from "../../../ai/ai_dani.js";
 import { register_object } from "../../object_registry.js";

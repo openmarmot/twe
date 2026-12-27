@@ -120,7 +120,7 @@ export function makedirs(folder: string, options?: { exist_ok?: boolean }): void
     if (!node_env) {
         return;
     }
-    node_fs.mkdirSync(folder, { recursive: !!(options && options.exist_ok) || true });
+    node_fs.mkdirSync(folder, { recursive: true });
 }
 
 interface DirNode {
@@ -221,13 +221,6 @@ export function read_bytes(file_path: string): Uint8Array | null {
         return null;
     }
     return node_fs.readFileSync(file_path);
-}
-
-export function write_bytes(file_path: string, bytes: Uint8Array): void {
-    if (!node_env) {
-        return;
-    }
-    node_fs.writeFileSync(file_path, bytes);
 }
 
 // Compiled modules live in ts_build/. Images live in the source tree.

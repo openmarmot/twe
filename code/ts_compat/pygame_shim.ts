@@ -646,12 +646,6 @@ export function rotozoom_size(width: number, height: number, angle: number, scal
     return [dw * 2, dh * 2];
 }
 
-export function rotate_center_offset(src_w: number, src_h: number, dst_w: number, dst_h: number): [number, number] {
-    const src = new Rect(0, 0, src_w, src_h);
-    const dst = new Rect(0, 0, dst_w, dst_h);
-    return [src.centerx - dst.centerx, src.centery - dst.centery];
-}
-
 function paint_transformed(src: Surface, dst: Surface, angle: number, scale_x: number, scale_y: number, smooth: boolean): void {
     if (!src.canvas || !dst._ctx) {
         return;
@@ -1503,14 +1497,6 @@ export class Clock {
 
     get_fps(): number {
         return this.fps;
-    }
-
-    get_time(): number {
-        return this.timepassed;
-    }
-
-    get_rawtime(): number {
-        return this.rawpassed;
     }
 }
 

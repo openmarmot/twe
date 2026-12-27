@@ -38,8 +38,6 @@ export class AIBank {
         // markup on currency exchange
         this.exchange_markup = 0;
 
-        // ------------
-
         // -- accounts --
         // the index for the account that the bank owns. normally 0
         this.bank_internal_account = 0;
@@ -59,7 +57,6 @@ export class AIBank {
         }
     }
 
-    //---------------------------------------------------------------------------
     create_account(): number {
         // creates a new account. returns the account number
         this.account_increment += 1;
@@ -67,11 +64,9 @@ export class AIBank {
         return this.account_increment;
     }
 
-    //---------------------------------------------------------------------------
     deposit(account_number: any, currency_name: any, amount: any): any[] {
         // deposity currency to an account
         // return [Bool as to whether it was accepted,'Flavor Text']
-
 
         // check that the account number exists
         if (!(account_number in this.accounts)) {
@@ -100,15 +95,10 @@ export class AIBank {
         return [true, "Deposit Accepted"];
     }
 
-
-    //---------------------------------------------------------------------------
     update(): void {
         //  overrides base update
     }
 
-    //---------------------------------------------------------------------------
-
-    //---------------------------------------------------------------------------
     withdrawl(account_number: any, currency_name: any, amount: any): any[] {
         // withdraw currency from an account
         // return [Bool as to whether it was accepted,'Flavor Text']

@@ -1,10 +1,3 @@
-/**
- * 
- * german_sd_kfz_222_camo object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as world_builder from "../../../../../engine/world_builder.js";
 import { register_object } from "../../../../../engine/object_registry.js";
 

@@ -195,7 +195,6 @@ export class AIHumanSquadLeader {
     review_orders() {
         // review tactical orders return true if a action was taken
 
-        // ---------------------------------------------------------------------------
         const close_distance = DEFEND_RADIUS;
 
         // note this can be called from inside a vehicle or from on foot
@@ -323,7 +322,6 @@ export class AIHumanSquadLeader {
     tactical_decision() {
         // the squad leader makes a tactical decision and generates a new order
 
-        // ---------------------------------------------------------------------------
         const human_targets = this.owner.ai.human_targets;
         const vehicle_targets = this.owner.ai.vehicle_targets;
         if (human_targets.length + vehicle_targets.length > 0) {
@@ -435,7 +433,6 @@ export class AIHumanSquadLeader {
     }
 
     think_fast() {
-        // ---------------------------------------------------------------------------
         if (is_set(this.owner.ai.in_building)) {
             this.owner.ai.squad.max_distance_human = 75;
         } else {
@@ -482,7 +479,6 @@ export class AIHumanSquadLeader {
 
     think_slow() {
 
-        // ---------------------------------------------------------------------------
         const task_mem = require_own(this.owner.ai.memory, "task_squad_leader");
         task_mem["last_think_time"] = this.owner.world.world_seconds;
 
@@ -496,7 +492,6 @@ export class AIHumanSquadLeader {
     update_task_squad_leader() {
         // Squad leader AI task for temporary tactical oversight
 
-        // ---------------------------------------------------------------------------
         if (is_set(this.owner.ai.is_civilian)) {
             const recent_fire = (this.owner.grid_square.last_gun_fired + 30) > this.owner.world.world_seconds;
             if (recent_fire) {

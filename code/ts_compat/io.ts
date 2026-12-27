@@ -7,8 +7,6 @@
  * similar) without editing strategic_map.ts.
  *
  * Node backend (tests and the desktop shell):
- *   read_text(path) -> string          Python open(path, encoding="utf-8").read()
- *   write_text(path, text) -> void     Python open(path, "w", encoding="utf-8").write(text)
  *   read_bytes(path) -> Uint8Array     Python open(path, "rb").read()
  *   write_bytes(path, data) -> void    Python open(path, "wb").write(data)
  *   list_dir(path) -> string[]         Python os.listdir (names, not paths; not sorted)
@@ -145,25 +143,6 @@ export class SqliteError extends Error {
         this.kind = "sqlite3.Error";
         this.name = "sqlite3.Error";
     }
-}
-
-export function read_text(file_path: string): string {
-    if (!is_node()) {
-        const bytes = browser_load(file_path);
-        if (!bytes) {
-            throw new Error("ENOENT: " + file_path);
-        }
-        return new TextDecoder().decode(bytes);
-    }
-    return fs.readFileSync(file_path, "utf8");
-}
-
-export function write_text(file_path: string, text: string): void {
-    if (!is_node()) {
-        browser_save(file_path, new TextEncoder().encode(text));
-        return;
-    }
-    fs.writeFileSync(file_path, text, "utf8");
 }
 
 export function read_bytes(file_path: string): Uint8Array {

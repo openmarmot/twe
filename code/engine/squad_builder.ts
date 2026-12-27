@@ -19,7 +19,6 @@ import { AISquad } from "../ai/ai_squad.js";
 void copy;
 void AISquad;
 
-//------------------------------------------------------------------------------
 export function create_squads(world_objects: any[]): any[][] {
     // new style create squads
     // -- 1. build the squad objects dict --

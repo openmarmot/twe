@@ -46,7 +46,6 @@ function column(row: any, key: string): any {
     return row[key];
 }
 
-// ---------------------------------------------------------------------------
 export function evaluate_spaced_armor(projectile_type: string, max_penetration: number, spaced_armor_thickness: number): [number, string] {
     // Evaluate effect of spaced armor on a projectile
     if (spaced_armor_thickness <= 0) {
@@ -76,27 +75,23 @@ export function evaluate_spaced_armor(projectile_type: string, max_penetration: 
     }
 }
 
-// ---------------------------------------------------------------------------
 export function projectile_diameter(projectile: any): number {
     // projectile diameter in mm
     return projectile_data[projectile.ai.projectile_type]["diameter"];
 }
 
-// ---------------------------------------------------------------------------
 export function is_internal_burst(projectile: any): boolean {
     // True for APHE that bursts only after it has defeated the plate
     const effect = projectile_data[projectile.ai.projectile_type]["contact_effect"];
     return effect === "internal_burst";
 }
 
-// ---------------------------------------------------------------------------
 export function is_explosive(projectile: any): boolean {
     // True for HE. The plate is tested, then the shell bursts once.
     const effect = projectile_data[projectile.ai.projectile_type]["contact_effect"];
     return effect === "explosion";
 }
 
-// ---------------------------------------------------------------------------
 export function bursts_on_contact(projectile_type: string): boolean {
     // True when the round detonates on the surface instead of being handed over as shot.
     const effect = projectile_data[projectile_type]["contact_effect"];
@@ -106,7 +101,6 @@ export function bursts_on_contact(projectile_type: string): boolean {
     return true;
 }
 
-// ---------------------------------------------------------------------------
 export function plate_throws_fragments(thickness_mm: number, diameter_mm: number): boolean {
     // raw plate thickness, not the sloped path.
     if (thickness_mm < 1 || diameter_mm <= 0) {
@@ -115,7 +109,6 @@ export function plate_throws_fragments(thickness_mm: number, diameter_mm: number
     return thickness_mm >= (0.5 * diameter_mm);
 }
 
-// ---------------------------------------------------------------------------
 export function overmatch_ratio(pen_value: number, armor_value: number): number {
     // penetration divided by effective armor. a missing plate is a gross overmatch.
     if (armor_value <= 0) {
@@ -124,7 +117,6 @@ export function overmatch_ratio(pen_value: number, armor_value: number): number 
     return pen_value / armor_value;
 }
 
-// ---------------------------------------------------------------------------
 export function perforation_fragment_attempts(thickness_mm: number, diameter_mm: number, pen_value: number, armor_value: number): number {
     // how many plate fragments a perforation throws. the caller keeps all of them.
     if (thickness_mm < 1) {
@@ -147,7 +139,6 @@ export function perforation_fragment_attempts(thickness_mm: number, diameter_mm:
     return 1;
 }
 
-// ---------------------------------------------------------------------------
 export function join_hit_result(result: string, phrase: any): string {
     // append one effect to the hit-log result string
     if (phrase === null || phrase === "") {
@@ -159,7 +150,6 @@ export function join_hit_result(result: string, phrase: any): string {
     return result + ", " + phrase;
 }
 
-// ---------------------------------------------------------------------------
 export function calculate_penetration(projectile: any, distance: number, armor_type: any, armor: number[], side: string, relative_angle_in: number): [boolean, number, number, string] {
     // calculate penetration
     // Returns: (penetrated, pen_value, armor_value, spaced_effect)
@@ -263,7 +253,6 @@ export function calculate_penetration(projectile: any, distance: number, armor_t
     }
 }
 
-// ---------------------------------------------------------------------------
 export function check_passthrough(projectile: any, target: any): boolean {
     // returns bool as to whether or not a projectile passed through (over pen) an object
     let passthrough = false;
@@ -276,7 +265,6 @@ export function check_passthrough(projectile: any, target: any): boolean {
     return passthrough;
 }
 
-// ---------------------------------------------------------------------------
 export function get_building_passthrough(PROJECTILE: any, TARGET: any): boolean {
     void TARGET;
     const proj_material = projectile_data[PROJECTILE.ai.projectile_type]["projectile_material"];
@@ -302,7 +290,6 @@ export function get_building_passthrough(PROJECTILE: any, TARGET: any): boolean 
     return passthrough;
 }
 
-// ---------------------------------------------------------------------------
 export function get_human_passthrough(PROJECTILE: any, TARGET: any): boolean {
     void TARGET;
     const proj_material = projectile_data[PROJECTILE.ai.projectile_type]["projectile_material"];
@@ -328,7 +315,6 @@ export function get_human_passthrough(PROJECTILE: any, TARGET: any): boolean {
     return passthrough;
 }
 
-// ---------------------------------------------------------------------------
 export function load_projectile_data(): void {
     if (loaded == false) {
         const rows = select_projectile_rows();

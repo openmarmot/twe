@@ -1,12 +1,4 @@
-/**
- * 
- * 234_2_turret object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_set } from "../../../../../ts_compat/py_runtime.js";
-import * as random from "../../../../../ts_compat/random.js";
 import * as world_builder from "../../../../../engine/world_builder.js";
 import { WorldObject } from "../../../../../engine/world_object.js";
 import { AITurret } from "../../../../../ai/ai_turret.js";

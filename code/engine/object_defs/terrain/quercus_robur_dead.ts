@@ -1,9 +1,3 @@
-/**
- * quercus_robur_dead object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../world_object.js";
 import { AINone } from "../../../ai/ai_none.js";

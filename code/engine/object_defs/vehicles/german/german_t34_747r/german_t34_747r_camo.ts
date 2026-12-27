@@ -1,10 +1,3 @@
-/**
- * 
- * german_t34_747r_camo object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_get } from "../../../../../ts_compat/py_runtime.js";
 import * as world_builder from "../../../../../engine/world_builder.js";
 import { register_object } from "../../../../../engine/object_registry.js";

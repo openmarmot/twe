@@ -19,7 +19,6 @@
  *     node ts_build/code/tools/image_tool.js path/to/object_def.ts
  */
 
-// import built in modules
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -296,7 +295,6 @@ export class ImageTool {
         this.load_all_images(path.join(code_dir, "images"), false);
     }
 
-    // ------------------------------------------------------------------------------
     add_image_object(image_list: any, kind: string, label: string, world_coords: number[], rotation_angle: number = 0,
             image_rotation_offset: any = null, offset_parent: any = null, bound_radius: any = null,
             role_name: any = null, def_position_offset: any = null, local_offset: any = null,
@@ -325,7 +323,6 @@ export class ImageTool {
         return obj;
     }
 
-    // ------------------------------------------------------------------------------
     add_turret_smoke(turret: any, parent: any, used_labels: Set<string>): void {
         // small_smoke at each cannon smoke_offset, parented to the turret
         for (const yielded of this.iter_cannon_smoke(turret)) {
@@ -351,7 +348,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     add_tracks(vehicle: any, parent: any, used_labels: Set<string>): void {
         // tank_tracks sprites for a vehicle that leaves them
         if (this.vehicle_leaves_tracks(vehicle) === false) {
@@ -384,7 +380,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     apply_held_nudge(): void {
         // repeat wasd / arrows after a short hold, without repeating every key
         const vector = this.held_nudge_vector();
@@ -404,7 +399,6 @@ export class ImageTool {
         this.nudge_selected(vector[0], vector[1]);
     }
 
-    // ------------------------------------------------------------------------------
     build_hud(): void {
         // corner panel: the selected part and the line 1 will print
         const lines = [];
@@ -455,7 +449,6 @@ export class ImageTool {
         this.hud_lines = lines;
     }
 
-    // ------------------------------------------------------------------------------
     cannon_smoke(weapon: any): boolean {
         // true when this gun spawns muzzle smoke from smoke_offset
         const ai = py_getattr(weapon, "ai", null, true);
@@ -472,7 +465,6 @@ export class ImageTool {
         return py_getattr(ai, "smoke_type", "", true) === "cannon";
     }
 
-    // ------------------------------------------------------------------------------
     capture_child_offsets(parent: any): void {
         // keep children where they are and store the new relative offsets.
         //
@@ -488,7 +480,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     config_lines(obj: any): string[] {
         // the def lines for the selected part
         const lines = [];
@@ -520,7 +511,6 @@ export class ImageTool {
         return lines;
     }
 
-    // ------------------------------------------------------------------------------
     cycle_guides(): void {
         const order = ["selected", "all", "off"];
         const index = order.indexOf(this.guide_mode);
@@ -528,7 +518,6 @@ export class ImageTool {
         this.notify("guides: " + this.guide_mode);
     }
 
-    // ------------------------------------------------------------------------------
     cycle_selected_image(): void {
         // cycle image_index for buildings / humans with multiple sprites
         const obj = this.selected_object;
@@ -541,7 +530,6 @@ export class ImageTool {
         this.notify("image " + name);
     }
 
-    // ------------------------------------------------------------------------------
     crew_image_name(object_type: string): string {
         // soldier sprite used as a visible-seat marker
         let name = "german_soldier";
@@ -558,7 +546,6 @@ export class ImageTool {
         return name;
     }
 
-    // ------------------------------------------------------------------------------
     drawable_objects(): any[] {
         // hull and fittings first, then tracks, then muzzle smoke on top
         const hull = [];
@@ -580,7 +567,6 @@ export class ImageTool {
         return hull.concat(tracks, smoke);
     }
 
-    // ------------------------------------------------------------------------------
     draw_guides(obj: any, color: any): void {
         // cross and box through the rotation origin
         const origin = this.image_top_left(obj);
@@ -597,7 +583,6 @@ export class ImageTool {
         pygame.draw.circle(this.screen, color, [py_int(pivot_x), py_int(pivot_y)], 4, 1);
     }
 
-    // ------------------------------------------------------------------------------
     draw_marker(obj: any): void {
         // screen-space handle. smoke and track art is only a few pixels
         if (obj.kind !== "smoke" && obj.kind !== "track") {
@@ -644,7 +629,6 @@ export class ImageTool {
         this.small_font.render_to(this.screen, [x + radius + 2, y - 16], tag, color);
     }
 
-    // ------------------------------------------------------------------------------
     draw_origin(): void {
         // faint cross at world 0,0
         const center = this.get_translation();
@@ -655,7 +639,6 @@ export class ImageTool {
         pygame.draw.line(this.screen, color, [0, y], [this.screen_size[0], y], 1);
     }
 
-    // ------------------------------------------------------------------------------
     ensure_bound_circle_image(radius: number): string {
         // return an image key for a bounding circle of this radius
         radius = py_int(radius);
@@ -673,7 +656,6 @@ export class ImageTool {
         return name;
     }
 
-    // ------------------------------------------------------------------------------
     facing(obj: any): number {
         // world rotation this part is drawn at, including parent preview spins
         if (obj === null) {
@@ -688,12 +670,10 @@ export class ImageTool {
         return py_mod(angle, 360);
     }
 
-    // ------------------------------------------------------------------------------
     format_pair(pair: number[]): string {
         return "[" + round_text(pair[0], 1) + ", " + round_text(pair[1], 1) + "]";
     }
 
-    // ------------------------------------------------------------------------------
     handle_key(event: any): void {
         const key = event.key;
         if (key === pygame.K_ESCAPE) {
@@ -754,7 +734,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     handle_mouse_down(event: any): void {
         if (event.button === 1) {
             if (this.pivot_set_mode) {
@@ -779,14 +758,12 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     handle_mouse_up(event: any): void {
         if (event.button === 1) {
             this.drag_object = null;
         }
     }
 
-    // ------------------------------------------------------------------------------
     handle_mouse_motion(): void {
         if (this.drag_object === null || this.pivot_set_mode) {
             return;
@@ -798,7 +775,6 @@ export class ImageTool {
         ]);
     }
 
-    // ------------------------------------------------------------------------------
     handleInput(): void {
         // single presses. hold-to-repeat for nudge keys is apply_held_nudge
         const events = pygame.event.get();
@@ -824,7 +800,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     held_nudge_vector(): any {
         const keys = pygame.key.get_pressed();
         let dx = 0;
@@ -847,7 +822,6 @@ export class ImageTool {
         return [dx, dy];
     }
 
-    // ------------------------------------------------------------------------------
     image_top_left(obj: any): any {
         if (obj.image_size === null) {
             return null;
@@ -865,7 +839,6 @@ export class ImageTool {
         ];
     }
 
-    // ------------------------------------------------------------------------------
     *iter_cannon_smoke(turret: any): Generator<any[]> {
         // yield (offset, config assignment, label) for turret muzzle smoke
         const ai = py_getattr(turret, "ai", null, true);
@@ -903,7 +876,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     layer_visible(obj: any): boolean {
         if (obj.kind === "bound_circle" && this.show_bound_circles === false) {
             return false;
@@ -917,7 +889,6 @@ export class ImageTool {
         return true;
     }
 
-    // ------------------------------------------------------------------------------
     load_all_images(folder_path: string, overwrite: boolean = true): void {
         // Recursively load PNG images from folder_path into pygame.
         //
@@ -975,7 +946,6 @@ export class ImageTool {
         console.log("Image loading complete: " + String(loaded) + " from " + folder_path);
     }
 
-    // ------------------------------------------------------------------------------
     load_object_def(object_type: string): boolean {
         // spawn an object_def and place its images using current values
         this.image_objects = [];
@@ -1124,7 +1094,6 @@ export class ImageTool {
         return true;
     }
 
-    // ------------------------------------------------------------------------------
     marker_style(obj: any): any[] {
         if (obj.kind === "smoke") {
             let tag = "smoke";
@@ -1144,13 +1113,11 @@ export class ImageTool {
         return [[110, 198, 255], "R"];
     }
 
-    // ------------------------------------------------------------------------------
     notify(text: string): void {
         this.notice = text;
         this.notice_until = this.elapsed + 2.4;
     }
 
-    // ------------------------------------------------------------------------------
     nudge_selected(dx: number, dy: number): void {
         const obj = this.selected_object;
         if (obj === null) {
@@ -1163,7 +1130,6 @@ export class ImageTool {
         ]);
     }
 
-    // ------------------------------------------------------------------------------
     offset_to_world(parent: any, offset: number[]): number[] {
         // world coords for a def-space offset.
         //
@@ -1184,7 +1150,6 @@ export class ImageTool {
         return [parent_coords[0] + rotated[0], parent_coords[1] + rotated[1]];
     }
 
-    // ------------------------------------------------------------------------------
     world_to_offset(obj: any): number[] {
         // def-space offset of obj relative to its parent (or the base).
         //
@@ -1205,7 +1170,6 @@ export class ImageTool {
         return this.get_vector_rotation(delta, this.facing(parent));
     }
 
-    // ------------------------------------------------------------------------------
     pick_object(screen_pos: number[]): any {
         // marker first, then the sprite under the cursor, then a nearby pivot
         let best = null;
@@ -1260,7 +1224,6 @@ export class ImageTool {
         return best;
     }
 
-    // ------------------------------------------------------------------------------
     point_toward(start: number[], end: number[], stop_radius: number): number[] {
         // point on the segment from start to end, stop_radius short of end
         const dx = start[0] - end[0];
@@ -1273,7 +1236,6 @@ export class ImageTool {
         return [py_int(end[0] + dx * scale), py_int(end[1] + dy * scale)];
     }
 
-    // ------------------------------------------------------------------------------
     place_object(obj: any, coords: number[]): void {
         // move one part. attached parts keep their offsets and follow on sync
         obj.world_coords = [coords[0], coords[1]];
@@ -1282,7 +1244,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     preview_rotated(): boolean {
         for (let i = 0; i < this.image_objects.length; i++) {
             const obj = this.image_objects[i];
@@ -1293,7 +1254,6 @@ export class ImageTool {
         return false;
     }
 
-    // ------------------------------------------------------------------------------
     print_offsets(): void {
         if (this.selected_object === null && !py_bool(this.image_objects)) {
             return;
@@ -1376,7 +1336,6 @@ export class ImageTool {
         this.notify("printed offsets to the console");
     }
 
-    // ------------------------------------------------------------------------------
     render(): void {
         this.update_render_info();
         for (let i = 0; i < this.image_objects.length; i++) {
@@ -1450,7 +1409,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     render_hud(): void {
         if (!py_bool(this.hud_lines)) {
             return;
@@ -1479,7 +1437,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     reset_pygame_image(wo: any): void {
         // reset the image for a world object
         const name = wo.image_list[wo.image_index];
@@ -1514,7 +1471,6 @@ export class ImageTool {
         this.update_image_blit_offset(wo, obj_scale, angle);
     }
 
-    // ------------------------------------------------------------------------------
     reset_selected_pivot(): void {
         // move rotation origin back to the source image center
         const obj = this.selected_object;
@@ -1543,7 +1499,6 @@ export class ImageTool {
         this.notify("pivot reset to image center");
     }
 
-    // ------------------------------------------------------------------------------
     rotate_selected(degrees: number): void {
         const obj = this.selected_object;
         if (obj === null) {
@@ -1556,7 +1511,6 @@ export class ImageTool {
         obj.rotation_angle = py_mod(obj.rotation_angle + degrees, 360);
     }
 
-    // ------------------------------------------------------------------------------
     select_adjacent(direction: number): void {
         // q/e selection, skipping hidden layers
         this.drag_object = null;
@@ -1577,7 +1531,6 @@ export class ImageTool {
         this.selected_object = this.image_objects[this.selection_index];
     }
 
-    // ------------------------------------------------------------------------------
     set_selected_pivot(click_world: number[]): void {
         // set rotation origin to the clicked point. rotation must be 0
         const obj = this.selected_object;
@@ -1606,14 +1559,12 @@ export class ImageTool {
         this.notify("pivot " + this.format_pair(obj.image_rotation_offset));
     }
 
-    // ------------------------------------------------------------------------------
     skip_hidden_selection(): void {
         if (this.selected_object !== null && this.layer_visible(this.selected_object) === false) {
             this.select_adjacent(1);
         }
     }
 
-    // ------------------------------------------------------------------------------
     stacked_smoke_note(obj: any): any {
         if (obj.kind !== "smoke") {
             return null;
@@ -1630,7 +1581,6 @@ export class ImageTool {
         return null;
     }
 
-    // ------------------------------------------------------------------------------
     sync_attached(): void {
         // place attached parts from their stored offsets.
         //
@@ -1650,7 +1600,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     unique_label(base: string, used: Set<string>): string {
         if (!used.has(base)) {
             used.add(base);
@@ -1667,7 +1616,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     update(): void {
         // any misc updating that needs to be done
         this.time_passed = this.clock.tick(this.max_fps);
@@ -1680,7 +1628,6 @@ export class ImageTool {
         this.build_hud();
     }
 
-    // ------------------------------------------------------------------------------
     update_image_blit_offset(wo: any, obj_scale: number, angle: number): void {
         // set blit offset so image_rotation_offset stays on screen_coords
         const center = wo.image_center;
@@ -1694,7 +1641,6 @@ export class ImageTool {
         wo.image_blit_offset = [center[0] + rotated.x, center[1] + rotated.y];
     }
 
-    // ------------------------------------------------------------------------------
     update_render_info(): void {
         // -checks if world objects are within the viewable
         //  screen area, and if so, translates their world coordinates
@@ -1708,7 +1654,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     vehicle_leaves_tracks(wo: any): boolean {
         // same gate as ai_vehicle.update: heavy enough, and it has wheels
         if (py_getattr(wo, "is_vehicle", false, true) === false) {
@@ -1730,7 +1675,6 @@ export class ImageTool {
         return true;
     }
 
-    // ------------------------------------------------------------------------------
     warn_missing_images(obj: any): void {
         for (let i = 0; i < obj.image_list.length; i++) {
             const name = obj.image_list[i];
@@ -1740,7 +1684,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     get_distance(coords1: number[], coords2: number[], round_number: boolean = false): number {
         const x = coords1[0] - coords2[0];
         const y = coords1[1] - coords2[1];
@@ -1752,7 +1695,6 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     get_mouse_world_coords(): number[] {
         // return world coords of mouse
         const mouse = pygame.mouse.get_pos();
@@ -1764,7 +1706,6 @@ export class ImageTool {
         return [world_x, world_y];
     }
 
-    // ------------------------------------------------------------------------------
     get_translation(): number[] {
         // returns the translation for world to screen coords
         const center_x = this.screen_size[0] / 2;
@@ -1776,7 +1717,6 @@ export class ImageTool {
         return translate;
     }
 
-    // ------------------------------------------------------------------------------
     get_vector_rotation(vector: number[], angle_degrees: number): number[] {
         // note this is adjusted to match how in game coordinates work
         // in the original code x and y were flipped
@@ -1790,7 +1730,6 @@ export class ImageTool {
         return [x, y];
     }
 
-    // ------------------------------------------------------------------------------
     zoom_level_index(): number {
         const rounded = py_round(this.scale, 3);
         const found = this.zoom_levels.indexOf(rounded);
@@ -1804,7 +1743,6 @@ export class ImageTool {
         return py_min_key(indexes, (i: number) => Math.abs(this.zoom_levels[i] - this.scale));
     }
 
-    // ------------------------------------------------------------------------------
     zoom_out(): void {
         // zoom out
         const idx = this.zoom_level_index();
@@ -1814,9 +1752,7 @@ export class ImageTool {
         }
     }
 
-    // ------------------------------------------------------------------------------
     zoom_in(): void {
-        // zoom in
         const idx = this.zoom_level_index();
         if (idx < this.zoom_levels.length - 1) {
             this.scale = this.zoom_levels[idx + 1];
@@ -1828,8 +1764,6 @@ export class ImageTool {
         }
     }
 }
-
-// ------------------------------------------------------------------------------
 
 export class ImageObject {
     image_list: any;
@@ -1879,9 +1813,7 @@ export class ImageObject {
     }
 }
 
-// ------------------------------------------------------------------------------
 // startup code
-// ------------------------------------------------------------------------------
 
 export function setup_code_path(): string[] {
     // put code/ on sys.path and chdir there so engine asset paths resolve

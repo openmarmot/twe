@@ -1,10 +1,3 @@
-/**
- * 
- * panzer_vi_ausf_e_hull_mg object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_set } from "../../../../../ts_compat/py_runtime.js";
 import * as world_builder from "../../../../../engine/world_builder.js";
 import { WorldObject } from "../../../../../engine/world_object.js";

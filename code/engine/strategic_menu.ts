@@ -21,7 +21,6 @@ void random;
 void world_builder;
 void math_2d;
 
-
 export class StrategicMenu {
     // in game menu
 
@@ -33,7 +32,6 @@ export class StrategicMenu {
     strategic_map: any;
     selected_object: any;
 
-    //---------------------------------------------------------------------------
     constructor(strategic_map: any) {
 
         this.active_menu = "start"; // which menu type (debug/weapon/vehicle/etc)
@@ -51,7 +49,6 @@ export class StrategicMenu {
         this.start_menu("none");
     }
 
-    //---------------------------------------------------------------------------
     activate_menu(selected_object: any): void {
         // takes in a object that was mouse clicked on and returns a appropriate context menu
 
@@ -68,7 +65,6 @@ export class StrategicMenu {
         this.map_square_menu(null);
     }
 
-    //---------------------------------------------------------------------------
     handle_input(key: any): void {
         // called by graphics_2d_pygame when there is a suitable key press
         // key is a string corresponding to the actual key being pressed
@@ -80,7 +76,6 @@ export class StrategicMenu {
             this.deactivate_menu();
             this.change_menu("start");
         }
-
 
         if (this.active_menu === "start") {
             this.start_menu(key);
@@ -94,7 +89,6 @@ export class StrategicMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     change_menu(menu_name: any): void {
         // change the menu to the specified menu
         this.menu_state = "none";
@@ -104,7 +98,6 @@ export class StrategicMenu {
         this.handle_input(null);
     }
 
-    //---------------------------------------------------------------------------
     deactivate_menu(): void {
         this.selected_object = null;
         this.active_menu = "none";
@@ -112,7 +105,6 @@ export class StrategicMenu {
         this.text_queue = [];
     }
 
-    //---------------------------------------------------------------------------
     map_square_menu(key: any): void {
 
         this.text_queue = [];
@@ -140,13 +132,11 @@ export class StrategicMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     spawn_menu(key: any): void {
         this.text_queue = [];
         this.text_queue.push("Spawn on map " + this.selected_object.name);
         this.text_queue.push("-----------");
         this.text_queue.push("Esc - back to main menu");
-
 
         if (this.selected_object.german_count > 0) {
             this.text_queue.push("1 - Spawn German");
@@ -182,7 +172,6 @@ export class StrategicMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     start_menu(key: any): void {
         if (this.menu_state === "none") {
             this.text_queue = [];
@@ -229,7 +218,6 @@ export class StrategicMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     update(time_passed_seconds: any): void {
 
         // make the menu auto close after a period of time

@@ -34,7 +34,6 @@ export class AIContainer {
         this.container_integrity = 1;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
 
@@ -82,7 +81,6 @@ export class AIContainer {
         }
     }
 
-    // ---------------------------------------------------------------------------
     event_add_inventory(event_data: any): void {
 
         // merge liquids
@@ -110,7 +108,6 @@ export class AIContainer {
         }
     }
 
-    // ---------------------------------------------------------------------------
     event_remove_inventory(event_data: any): void {
 
         if (this.inventory.indexOf(event_data) !== -1) {
@@ -124,7 +121,6 @@ export class AIContainer {
         }
     }
 
-    // ---------------------------------------------------------------------------
     handle_event(event: string, event_data: any): void {
         // overrides base handle_event
         // event - text describing event

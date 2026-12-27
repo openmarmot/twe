@@ -1,10 +1,3 @@
-/**
- *
- * civilian_man object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_bool, py_eq, py_round, py_set } from "../../../../ts_compat/py_runtime.js";
 
 import * as random from "../../../../ts_compat/random.js";
@@ -13,8 +6,6 @@ import { AIHuman } from "../../../../ai/ai_human.js";
 import * as name_gen from "../../../name_gen.js";
 import { register_object } from "../../../object_registry.js";
 
-// import built in modules
-// import custom packages
 export const create = register_object("civilian_man")(function create(world: any, world_coords: any): any {
     let z: any;
     z = new WorldObject(world, ["civilian_man", "civilian_prone", "civilian_dead"], AIHuman);

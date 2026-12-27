@@ -1,10 +1,3 @@
-/**
- * 
- * fa_223_rotor object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../../../../engine/world_object.js";
 import { AIRotor } from "../../../../../ai/ai_rotor.js";
 import { register_object } from "../../../../../engine/object_registry.js";

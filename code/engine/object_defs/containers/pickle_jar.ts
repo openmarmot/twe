@@ -1,10 +1,3 @@
-/**
- * pickle_jar object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
-import * as random from "../../../ts_compat/random.js";
 import * as world_builder from "../../world_builder.js";
 import { register_object } from "../../object_registry.js";
 

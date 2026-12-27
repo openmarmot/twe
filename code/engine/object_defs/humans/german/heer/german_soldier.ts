@@ -14,8 +14,6 @@ import { AIHuman } from "../../../../../ai/ai_human.js";
 import * as name_gen from "../../../../name_gen.js";
 import { register_object } from "../../../../object_registry.js";
 
-// import built in modules
-// import custom packages
 export const create = register_object("german_soldier")(function create(world: any, world_coords: any): any {
     let z: any;
     z = new WorldObject(world, ["german_soldier", "german_soldier_prone", "german_dead"], AIHuman);

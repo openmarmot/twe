@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 import * as random from "../ts_compat/random.js";
 import * as math_2d from "../engine/math_2d.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
@@ -42,7 +36,6 @@ export class AIProjectile {
         // matches up with the projectile_data dict in penetration_calculator.ts
         this.projectile_type = null;
 
-
         // the weapon that created this
         this.weapon = null;
         // the equipper of the gun that fired the projectile. this can be a human or a turret
@@ -55,7 +48,6 @@ export class AIProjectile {
         this.indirect_fire_mode = false;
     }
 
-    //---------------------------------------------------------------------------
     contact_effect(): void {
         // add the shrapnel
         const target_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, 2);
@@ -86,7 +78,6 @@ export class AIProjectile {
         this.owner.world.remove_queue.push(this.owner);
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
         // update
         const time_passed = this.owner.world.time_passed_seconds;
@@ -97,7 +88,6 @@ export class AIProjectile {
                 this.contact_effect();
             } else {
                 world_builder.spawn_object(this.owner.world, this.owner.world_coords, 'dirt', true);
-                // remove from world
                 this.owner.world.remove_queue.push(this.owner);
             }
         } else {

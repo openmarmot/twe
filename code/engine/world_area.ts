@@ -70,7 +70,6 @@ export class WorldArea {
         this.used_locations = [];
     }
 
-    //---------------------------------------------------------------------------
     compute_locations(): void {
         // compute locations, avoiding existing objects
         // note this is called by world.start and is pre-computed before the game starts
@@ -98,7 +97,6 @@ export class WorldArea {
             this.size, seperation, count, coords_to_avoid, 600);
     }
 
-    //---------------------------------------------------------------------------
     get_location(): any {
         // get a random unused location
 
@@ -114,7 +112,6 @@ export class WorldArea {
         return copy(location);
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
         const time_passed = this.world.time_passed_seconds;
         this.time_since_control_update += time_passed;
@@ -126,7 +123,6 @@ export class WorldArea {
         }
     }
 
-    //---------------------------------------------------------------------------
     update_control(): void {
         //  determine who is in control of the world area
         this.german_count = 0;

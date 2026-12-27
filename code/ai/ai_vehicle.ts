@@ -8,16 +8,14 @@
  */
 
 import { py_mark_float } from "../ts_compat/py_runtime.js";
-import { copy, deepcopy } from "../ts_compat/copy.js";
+import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
-import * as math from "../ts_compat/math.js";
 import * as math_2d from "../engine/math_2d.js";
 import * as log from "../engine/log.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
 import * as world_builder from "../engine/world_builder.js";
 import { HitData } from "../engine/hit_data.js";
 
-// global variables
 function visual_hit_diameter(projectile: any): number {
     // stub shots in older tests may omit projectile_type. treat those as
     // small-arms so hit feedback stays at the light spark count.
@@ -154,7 +152,6 @@ export class AIVehicle {
         // when True and the passenger compartment is hit there is a greatly increased
         // chance of crew being damaged due to tight spacing
         this.cramped_crew_compartment = false;
-        // ---
         // gears
         this.transmission = {};
         this.current_gear = "drive";
@@ -300,7 +297,6 @@ export class AIVehicle {
         this.tracks_left_offset = [0, (-(15))];
         this.tracks_right_offset = [0, 15];
     }
-    // ---------------------------------------------------------------------------
     add_hit_data(projectile: any, penetration: any, side: any, distance: any, compartment_hit: any, result: any, pen_value: any, armor_value: any) {
         // add hit data to the collision log
         let hit: any;
@@ -320,7 +316,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     attach_tow_object(tow_object: any) {
         // attach an object for towing
         if (this.towed_object !== null) {
@@ -331,7 +326,6 @@ export class AIVehicle {
             this.towed_object.ai.in_tow = true;
         }
     }
-    // ---------------------------------------------------------------------------
     check_if_human_in_vehicle(human: any) {
         // returns a bool as to whether a specific human is in the vehicle
         let role: any;
@@ -345,7 +339,6 @@ export class AIVehicle {
         }
         return false;
     }
-    // ---------------------------------------------------------------------------
     check_if_vehicle_is_full() {
         // returns a bool as to whether the vehicle is full
         let role: any;
@@ -357,7 +350,6 @@ export class AIVehicle {
         }
         return true;
     }
-    // ---------------------------------------------------------------------------
     check_if_vehicle_is_occupied() {
         // returns bool as to whether any humans are crewing the vehicle
         let role: any;
@@ -369,7 +361,6 @@ export class AIVehicle {
         }
         return false;
     }
-    // ---------------------------------------------------------------------------
     get_primary_gun_penetration(distance: any) {
         // get the penetration value of the vehicle's primary gun at a given distance
         //         returns penetration in mm, or 0 if vehicle has no functional gun
@@ -427,7 +418,6 @@ export class AIVehicle {
         penetration = (lower_pen + (t * (upper_pen - lower_pen)));
         return penetration;
     }
-    // ---------------------------------------------------------------------------
     check_wheel_health() {
         // check the health of all the wheels against minimums
         let wheel_count: any;
@@ -478,7 +468,6 @@ export class AIVehicle {
             return;
         }
     }
-    // ---------------------------------------------------------------------------
     detach_tow_object() {
         // detach an object that we are towing
         if (this.towed_object !== null) {
@@ -488,7 +477,6 @@ export class AIVehicle {
             this.towed_object = null;
         }
     }
-    // ---------------------------------------------------------------------------
     event_collision(event_data: any) {
         // handle a collision event
         if (event_data.is_projectile) {
@@ -499,7 +487,6 @@ export class AIVehicle {
             log.add_data("error", ("ai_vehicle event_collision - unhandled collision type" + event_data.name), true);
         }
     }
-    // ---------------------------------------------------------------------------
     event_add_inventory(event_data: any) {
         // add an object to the inventory
         if (event_data.is_human) {
@@ -511,7 +498,6 @@ export class AIVehicle {
             this.inventory_version += 1;
         }
     }
-    // ---------------------------------------------------------------------------
     event_remove_inventory(event_data: any) {
         // remove an object from the inventory
         const removed_index = this.inventory.indexOf(event_data);
@@ -527,7 +513,6 @@ export class AIVehicle {
             event_data.world_coords = copy(this.owner.world_coords);
         }
     }
-    // ---------------------------------------------------------------------------
     event_throwable_explosion_on_top_of_vehicle(throwable: any) {
         // handle a throwable exploding on the top of the vehicle
         let compartment: any;
@@ -552,7 +537,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     handle_component_damage(damaged_component: any, projectile: any) {
         // handle damage to a component
         let role: any;
@@ -678,27 +662,22 @@ export class AIVehicle {
             log.add_data("error", `ai_vehicle.handle_component_damage unrecognized damage:${damaged_component}`, true);
         }
     }
-    // ---------------------------------------------------------------------------
     handle_aileron_left() {
         // handle left aileron input
         this.ailerons = 1;
     }
-    // ---------------------------------------------------------------------------
     handle_aileron_right() {
         // handle right aileron input
         this.ailerons = (-(1));
     }
-    // ---------------------------------------------------------------------------
     handle_elevator_up() {
         // handle elevator up event
         this.elevator = (-(1));
     }
-    // ---------------------------------------------------------------------------
     handle_elevator_down() {
         // handle elevator down event
         this.elevator = 1;
     }
-    // ---------------------------------------------------------------------------
     handle_event(event: any, event_data: any) {
         // overrides base handle_event
         // EVENT - text describing event
@@ -717,17 +696,6 @@ export class AIVehicle {
             console.log("Error: " + this.owner.name + " cannot handle event " + event);
         }
     }
-    // ---------------------------------------------------------------------------
-    handle_flaps_down() {
-        // handle flaps down event
-        this.flaps = 1;
-    }
-    // ---------------------------------------------------------------------------
-    handle_flaps_up() {
-        // handle flaps up event
-        this.flaps = 0;
-    }
-    // ---------------------------------------------------------------------------
     handle_explosion(event_data: any) {
         // handle the vehicle being hit by an explosion
         let power: any;
@@ -735,7 +703,6 @@ export class AIVehicle {
         let half_length: any;
         let half_width: any;
         let hit_side: any;
-        let relative_angle: any;
         let armor_thickness: any;
 
         power = event_data.power;
@@ -746,7 +713,6 @@ export class AIVehicle {
         half_width = _u1[1];
         const _u2 = math_2d.calculate_hit_side(this.owner.rotation_angle, math_2d.get_rotation(this.owner.world_coords, explosion_coords), this.owner.world_coords, explosion_coords, half_length, half_width);
         hit_side = _u2[0];
-        relative_angle = _u2[1];
         // Get armor thickness for the hit side (including spaced armor)
         armor_thickness = (this.vehicle_armor[hit_side][0] + this.vehicle_armor[hit_side][2]);
         // plate stops the blast. an open compartment, or a skin under 5 mm, does not.
@@ -756,7 +722,6 @@ export class AIVehicle {
             this.handle_component_damage("random_crew_explosion", null);
         }
     }
-    // ---------------------------------------------------------------------------
     handle_hit_with_flame() {
         // handle the vehicle being hit with flame
         if (this.open_top) {
@@ -766,7 +731,6 @@ export class AIVehicle {
             this.handle_component_damage("random_crew_fire", null);
         }
     }
-    // ---------------------------------------------------------------------------
     handle_internal_burst(projectile: any) {
         // APHE shell body breaks up after the plate is defeated.
         // 
@@ -781,7 +745,6 @@ export class AIVehicle {
             world_builder.spawn_internal_burst_visual(this.owner.world, projectile.world_coords);
         }
     }
-    // ---------------------------------------------------------------------------
     roll_ammo_detonation(projectile: any, has_racks: any, internal_burst: any) {
         // chance the round finds stowed ammunition.
         // 
@@ -805,7 +768,6 @@ export class AIVehicle {
         }
         return (this.handle_component_damage("ammo_rack", projectile) === true);
     }
-    // ---------------------------------------------------------------------------
     hull_machinery_hit(side: any, projectile: any) {
         // one extra component behind the hull plate that was defeated.
         // 
@@ -843,7 +805,6 @@ export class AIVehicle {
         }
         return "fuel tank";
     }
-    // ---------------------------------------------------------------------------
     handle_spalling_damage(compartment: any, projectile: any, attempts: any = null, keep_all: any = false) {
         // throw armor fragments into the compartment.
         // 
@@ -879,17 +840,14 @@ export class AIVehicle {
         }
         return spawned;
     }
-    // ---------------------------------------------------------------------------
     handle_rudder_left() {
         // handle left rudder input
         this.rudder = (-(1));
     }
-    // ---------------------------------------------------------------------------
     handle_rudder_right() {
         // handle right rudder input
         this.rudder = 1;
     }
-    // ---------------------------------------------------------------------------
     handle_start_engines() {
         // handle starting the engines
         let b: any;
@@ -922,7 +880,6 @@ export class AIVehicle {
             this.spawn_engine_exhaust();
         }
     }
-    // ---------------------------------------------------------------------------
     handle_stop_engines() {
         // handle stopping the engines
         let b: any;
@@ -935,26 +892,22 @@ export class AIVehicle {
         // every engine is off, so the alternator must stop charging
         this.engines_on = false;
     }
-    // ---------------------------------------------------------------------------
     handle_steer_left() {
         // recieve left steering input
         if (this.owner.altitude < 1) {
             this.wheel_steering = 1;
         }
     }
-    // ---------------------------------------------------------------------------
     handle_steer_right() {
         // recieve left steering input
         if (this.owner.altitude < 1) {
             this.wheel_steering = (-(1));
         }
     }
-    // ---------------------------------------------------------------------------
     handle_steer_neutral() {
         // reset steerign to zero
         this.wheel_steering = 0;
     }
-    // ---------------------------------------------------------------------------
     handle_throttle_up() {
         // adjust the throttle a bit over time
         // ! note - nothing actually uses this apparently..
@@ -969,7 +922,6 @@ export class AIVehicle {
         // throttle_zero stays as set. true is the ground-vehicle default and
         // means neutral_controls eases the pedal back to idle. that is not a fault.
     }
-    // ---------------------------------------------------------------------------
     handle_throttle_down() {
         // adjust the throttle a bit over time
         // note nothing actuall uses this apparently
@@ -978,7 +930,6 @@ export class AIVehicle {
             this.throttle = 0;
         }
     }
-    // ---------------------------------------------------------------------------
     neutral_controls() {
         // return controls to neutral over time
         let time_passed: any;
@@ -1003,7 +954,6 @@ export class AIVehicle {
         // rudder
         this.rudder = math_2d.regress_to_zero(this.rudder, time_passed);
     }
-    // ---------------------------------------------------------------------------
     projectile_bounce(projectile: any) {
         // bounce/deflect a projectile
         const diameter = visual_hit_diameter(projectile);
@@ -1022,7 +972,6 @@ export class AIVehicle {
             projectile.wo_stop();
         }
     }
-    // ---------------------------------------------------------------------------
     find_turret_along_ray(
         lx: number,
         ly: number,
@@ -1099,7 +1048,6 @@ export class AIVehicle {
         }
         return [null, small_vertical_miss];
     }
-    // ---------------------------------------------------------------------------
     projectile_collision(projectile: any) {
         let half_length: any;
         let half_width: any;
@@ -1154,7 +1102,6 @@ export class AIVehicle {
         const diameter = visual_hit_diameter(projectile);
         world_builder.spawn_caliber_hit_feedback(this.owner.world, projectile.world_coords, diameter);
     }
-    // ---------------------------------------------------------------------------
     projectile_hit_passenger_compartment(projectile: any, side: any, relative_angle: any) {
         // handle a projectile hit to the passenger compartment
         let distance: any;
@@ -1265,7 +1212,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     projectile_hit_vehicle_body(projectile: any, side: any, relative_angle: any, armor_override: any = null, burst_already: any = false) {
         // handle a projectile hit to the vehicle body.
         // 
@@ -1353,7 +1299,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     projectile_hit_wheel(projectile: any, side: any, relative_angle: any) {
         // handle a projectile hit to a wheel
         let wheel: any;
@@ -1438,7 +1383,6 @@ export class AIVehicle {
             this.projectile_hit_vehicle_body(projectile, side, relative_angle);
         }
     }
-    // ---------------------------------------------------------------------------
     read_fuel_gauge() {
         // returns current fuel volume and maximum fuel volume combined across all tanks
         let max_volume: any;
@@ -1457,7 +1401,6 @@ export class AIVehicle {
         }
         return [current_volume, max_volume];
     }
-    // ---------------------------------------------------------------------------
     spawn_engine_exhaust() {
         // spawn engine smoke
         let b: any;
@@ -1475,7 +1418,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update() {
         // overrides base update
         let b: any;
@@ -1529,7 +1471,6 @@ export class AIVehicle {
         } else {
             this.acceleration = 0;
         }
-        // update rate of climb
         this.update_rate_of_climb_calculation();
         this.update_physics();
         // bring controls back to neutral slowly over time
@@ -1540,7 +1481,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_child_position_rotation() {
         // update the position and rotation of child objects
         let turret: any;
@@ -1594,7 +1534,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_electrical_system() {
         // update the electrical system
         let b: any;
@@ -1622,7 +1561,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_fuel_system() {
         // distributes fuel from the tanks to the engines
         let b: any;
@@ -1664,7 +1602,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_heading() {
         // normalize rotation and update heading
         // mostly called by update_physics when rotation changes, but also
@@ -1673,7 +1610,6 @@ export class AIVehicle {
         this.owner.heading = math_2d.get_heading_from_rotation(this.owner.rotation_angle);
         this.owner.reset_image = true;
     }
-    // ---------------------------------------------------------------------------
     update_max_dynamic_speed() {
         let terrain: any;
         let terrain_max: any;
@@ -1702,7 +1638,6 @@ export class AIVehicle {
         }
         this.max_dynamic_speed = terrain_max;
     }
-    // ---------------------------------------------------------------------------
     update_physics() {
         // update the physics of the vehicle - FIXED & IMPROVED VERSION
         let time_passed: any;
@@ -1727,9 +1662,7 @@ export class AIVehicle {
             this.first_update = false;
             heading_changed = true;
         }
-        // --------------------------------------------------------------
         // 1. ROTATION (ground + air)
-        // --------------------------------------------------------------
         if (this.owner.altitude < 1) {
             // Ground steering (wheels)
             rotation_change = ((this.rotation_speed * this.wheel_steering) * time_passed);
@@ -1746,18 +1679,14 @@ export class AIVehicle {
             this.owner.rotation_angle += rotation_change;
             heading_changed = true;
         }
-        // --------------------------------------------------------------
         // 2. CALCULATE TOTAL ENGINE FORCE
-        // --------------------------------------------------------------
         total_engine_force = 0.0;
         for (e of this.engines) {
             if (e.ai.engine_on && !e.ai.damaged) {
                 total_engine_force += (e.ai.max_engine_force * e.ai.throttle_control);
             }
         }
-        // --------------------------------------------------------------
         // 3. DETERMINE EFFECTIVE ROLLING RESISTANCE (terrain + wheel damage)
-        // --------------------------------------------------------------
         effective_rolling_coeff = this.rolling_resistance_coeff;
         // Count damaged/destroyed wheels
         const _u9 = 0;
@@ -1777,9 +1706,7 @@ export class AIVehicle {
         effective_rolling_coeff += (destroyed * 0.08);
         // Hard cap so a totally wrecked vehicle can still crawl a tiny bit
         effective_rolling_coeff = Math.min(effective_rolling_coeff, 0.6);
-        // --------------------------------------------------------------
         // 4. ACCELERATION / DECELERATION LOGIC
-        // --------------------------------------------------------------
         speed_magnitude = Math.abs(this.current_speed);
         if ((this.throttle > 0) && (total_engine_force > 0)) {
             // ---- POWERED ACCELERATION ----
@@ -1811,9 +1738,7 @@ export class AIVehicle {
                 }
             }
         }
-        // --------------------------------------------------------------
         // 5. SPEED CLAMPING & DEAD-ZONE CLEANUP
-        // --------------------------------------------------------------
         if (this.current_speed > this.max_dynamic_speed) {
             this.current_speed = this.max_dynamic_speed;
         } else if (this.current_speed < (-(this.max_dynamic_speed))) {
@@ -1824,19 +1749,13 @@ export class AIVehicle {
             this.current_speed = 0.0;
             this.acceleration = 0.0;
         }
-        // --------------------------------------------------------------
         // 6. ALTITUDE (aircraft climb)
-        // --------------------------------------------------------------
         this.owner.altitude += (this.rate_of_climb * time_passed);
-        // --------------------------------------------------------------
         // 7. HEADING UPDATE
-        // --------------------------------------------------------------
         if (heading_changed) {
             this.update_heading();
         }
-        // --------------------------------------------------------------
         // 8. MOVEMENT
-        // --------------------------------------------------------------
         if (Math.abs(this.current_speed) > 0.01) {
             this.recent_noise_or_move = true;
             this.last_noise_or_move_time = this.owner.world.world_seconds;
@@ -1844,14 +1763,11 @@ export class AIVehicle {
             gear_velocity = (this.current_speed * this.transmission[this.current_gear][0]);
             this.owner.world_coords = math_2d.moveAlongVector(gear_velocity, this.owner.world_coords, this.owner.heading, time_passed);
         }
-        // --------------------------------------------------------------
         // 9. UPDATE CHILDREN (crew, towed objects, etc.)
-        // --------------------------------------------------------------
         if ((Math.abs(this.current_speed) > 0.01) || heading_changed) {
             this.update_child_position_rotation();
         }
     }
-    // ---------------------------------------------------------------------------
     update_rate_of_climb_calculation() {
         // update the rate of climb calculation
         let lift: any;
@@ -1869,7 +1785,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_tracks() {
         let coords: any;
         let track: any;
@@ -1892,7 +1807,6 @@ export class AIVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_vehicle_fire() {
         let heading: any;
         let chance: any;

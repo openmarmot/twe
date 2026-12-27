@@ -8,11 +8,9 @@
  *
  */
 
-// import built in modules
 import * as random from "../ts_compat/random.js";
 import { py_float_str, py_is_float_field, py_round, py_str, py_str_round } from "../ts_compat/py_runtime.js";
 
-// import custom packages
 import { World_Menu } from "./world_menu.js";
 import * as math_2d from "./math_2d.js";
 import * as world_builder from "./world_builder.js";
@@ -26,8 +24,6 @@ import * as self_debug_world from "./self_debug_world.js";
 import { VehicleCrewAction } from "../ai/ai_human_vehicle_crew_action.js";
 void self_debug_world;
 void VehicleCrewAction;
-
-// global variables
 
 // threading.Thread targets run to completion inside start(), in the order
 // start() is called. The Python threads share one random stream, so a real
@@ -272,7 +268,6 @@ export class World {
     scale_limit: number[];
     scale: number;
 
-    // ---------------------------------------------------------------------------
     constructor() {
         // initialize world
         // name of the map square that world was loaded from. set by strategic_map.load_world()
@@ -436,7 +431,6 @@ export class World {
         this.scale = this.zoom_levels[this.zoom_levels.length - 1];
     }
 
-    // ---------------------------------------------------------------------------
     activate_context_menu(): void {
         // called when player hits tab, activates a menu based on the context
 
@@ -455,7 +449,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     add_object(world_object: any): void {
         // add object to the world
         // !! NOTE this should not be called by objects directly. use the add_queue instead
@@ -472,7 +465,6 @@ export class World {
         world_object.spawn_time = this.world_seconds;
     }
 
-    // ---------------------------------------------------------------------------
     check_collision_return_object(
         collider: any, ignore_list: any, objects: any, consider_prone: boolean = false
     ): any {
@@ -511,7 +503,6 @@ export class World {
         return collided;
     }
 
-    // ---------------------------------------------------------------------------
     check_map_bounds(): void {
         // check if anything is out of bounds.
         // humans and vehicles, and loose objects such as a wood_log that was
@@ -533,7 +524,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     check_object_exists(wo_obj: any): boolean {
         // returns a bool as to whether the object is in the world
 
@@ -583,7 +573,6 @@ export class World {
         }
     }
 
-    // ------------------------------------------------------------------------------
     create_explosion(
         world_coords: any,
         explosion_radius: any,
@@ -663,7 +652,6 @@ export class World {
         }
     }
 
-    // ------------------------------------------------------------------------------
     create_fire(
         world_coords: any, flame_amount: any, flame_radius: any, fire_duration: any, smoke_duration: any
     ): void {
@@ -694,7 +682,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     generate_ignore_list(obj: any): any[] {
         // generates a ignore list for collision checking
         // obj - the world object that needs the ignore list
@@ -774,7 +761,6 @@ export class World {
         return ignore_list;
     }
 
-    // ---------------------------------------------------------------------------
     get_closest_object(world_coords: any, object_list: any, max_distance: any): any {
         // can be used on its own or referenced like get_closest_gun() does
         let best_distance = max_distance;
@@ -790,7 +776,6 @@ export class World {
         return best_object;
     }
 
-    // ---------------------------------------------------------------------------
     get_closest_vehicle(human: any, max_distance: any): any {
         // gets the closest vehicle that has passenger space and is the right faction
         // human - the bot that wants to get in the vehicle
@@ -850,7 +835,6 @@ export class World {
         return best_object;
     }
 
-    // ---------------------------------------------------------------------------
     get_objects_within_range(WORLD_COORDS: any, object_list: any, max_distance: any): any[] {
         // check distance on objects from an array and returns the ones that are in range
         const near_objects = [];
@@ -863,7 +847,6 @@ export class World {
         return near_objects;
     }
 
-    // ---------------------------------------------------------------------------
     handle_keydown(key: any, mouse_screen_coords: any = null): void {
         // handle keydown events. called by graphics engine
         // these are for one off (not repeating) key presses
@@ -921,7 +904,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     handle_key_press(key: any, mouse_screen_coords: any = null): void {
         // handle key press
         // these are for key presses that can be continuous
@@ -1059,7 +1041,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     kill_all_nonplayer_humans(): void {
         // kill all nonplayer humans
         for (const b of this.grid_manager.get_objects_from_all_grid_squares(true, false)) {
@@ -1070,7 +1051,6 @@ export class World {
         log.add_data("note", "world.kill_all_nonplayer_humans executed", true);
     }
 
-    // ---------------------------------------------------------------------------
     process_add_remove_queue(): void {
         // processes the add and remove queues
         if (this.add_queue.length > 0) {
@@ -1088,7 +1068,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     dismount_vehicle_occupants(vehicle: any): void {
         // clear every occupied seat. uses the human's own exit-vehicle task
         // when that memory is present, then makes sure the seat is empty.
@@ -1133,7 +1112,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     process_exit_queue(): void {
         // process objects that need to leave the map
 
@@ -1179,7 +1157,6 @@ export class World {
         this.exit_queue = [];
     }
 
-    // ---------------------------------------------------------------------------
     remove_hit_markers(): void {
         // Remove hit marker objects from grid
 
@@ -1191,7 +1168,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     remove_object(world_object: any): void {
         // remove object from world.
         // !! note - objects should add themselves to the remove_queue instead of calling this directly
@@ -1204,7 +1180,6 @@ export class World {
         this.grid_manager.remove_object_from_world_grid(world_object);
     }
 
-    // ---------------------------------------------------------------------------
     sweep_pending_decal_cleanup(): void {
         // Drop finished decals that are off-screen or below their zoom floor.
         // Visible on-screen marks stay until a later sweep.
@@ -1228,7 +1203,6 @@ export class World {
         }
     }
 
-    // ------------------------------------------------------------------------------
     reset_all(): void {
         // resize all world_objects
         for (const b of this.grid_manager.get_all_objects()) {
@@ -1236,7 +1210,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     set_spawn_positions(): void {
         // sets initial tactical ai spawn positions
         let x_positive = 0;
@@ -1288,7 +1261,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     spawn_hit_markers(): void {
         // Spawn hit markers on damaged or wrecked vehicles
 
@@ -1304,7 +1276,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     spawn_player(): boolean {
         // spawns player
         // ! note - this should be done after squads are created
@@ -1337,7 +1308,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     start(): void {
         // performs world tasks necessary for a new world to start
         // called by world_builder.load_world()
@@ -1373,11 +1343,9 @@ export class World {
             ai.start();
         }
 
-        // spawn player
         this.spawn_player();
     }
 
-    // ---------------------------------------------------------------------------
     toggle_hit_markers(): void {
         // enable/disable hit markers
         if (this.hit_markers) {
@@ -1391,7 +1359,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     toggle_map(): void {
         // enable/disable map features
 
@@ -1412,7 +1379,6 @@ export class World {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update(time_passed_seconds: any, fps: any): void {
         // Update world simulation state
 
@@ -1433,7 +1399,6 @@ export class World {
                 }
             }
 
-            // update the world objects
             this.grid_manager.update_world_objects();
 
             // finished decals no longer tick every frame. sweep them slowly
@@ -1452,7 +1417,6 @@ export class World {
                 ai.update();
             }
 
-            // update world menu -
             this.world_menu.update();
 
             if (this.debug_mode) {
@@ -1478,7 +1442,6 @@ export class World {
         }
     }
 
-    // ------------------------------------------------------------------------------
     update_debug_info(): void {
         // Update debug information display
 
@@ -1555,7 +1518,6 @@ export class World {
         }
     }
 
-    // ------------------------------------------------------------------------------
     update_vehicle_text(): void {
         // this is the vehicle HUD text. basically debug text
         // at the moment this is turned on from the vehicle context menu
@@ -1691,7 +1653,6 @@ export class World {
         }
     }
 
-    // ------------------------------------------------------------------------------
     zoom_out(): void {
         // zoom out (see more of the world)
         const idx = zoom_index(this.zoom_levels, this.scale);
@@ -1701,7 +1662,6 @@ export class World {
         }
     }
 
-    // ------------------------------------------------------------------------------
     zoom_in(): void {
         // zoom in (see less of the world)
         const idx = zoom_index(this.zoom_levels, this.scale);

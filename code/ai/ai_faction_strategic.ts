@@ -28,7 +28,6 @@ function positive_squad_cost(raw: any): number {
     return cost;
 }
 
-
 export class AIFactionStrategic {
     faction: any;
     strategic_map: any;
@@ -60,7 +59,6 @@ export class AIFactionStrategic {
         this.treasury_account_number = null; // the account number with the bank
     }
 
-    //---------------------------------------------------------------------------
     advance_turn(): void {
         // take a strategic map turn
 
@@ -73,7 +71,6 @@ export class AIFactionStrategic {
         // so maybe 50% in the future
         this.buy_and_place_units(500);
 
-
         // something else?
 
         // move existing units
@@ -82,7 +79,6 @@ export class AIFactionStrategic {
         }
     }
 
-    //---------------------------------------------------------------------------
     buy_and_place_units(funds: any): void {
         // buy and place units at the beginning of a turn
 
@@ -96,7 +92,6 @@ export class AIFactionStrategic {
                 squad_options[key] = value;
             }
         }
-
 
         const squad_names = Object.keys(squad_options);
 
@@ -152,7 +147,6 @@ export class AIFactionStrategic {
         }
     }
 
-    //---------------------------------------------------------------------------
     evaluate_neighbor(current_square: any, neighbor: any): any[] {
         // evaluate a neighboring map square
         if (neighbor === null) {
@@ -217,7 +211,6 @@ export class AIFactionStrategic {
         return [priority_score, moving_troops_needed];
     }
 
-    //---------------------------------------------------------------------------
     move_units(): void {
         const movement_orders = [];
 
@@ -285,7 +278,6 @@ export class AIFactionStrategic {
                 }
             }
 
-
             // move the troops
             for (let b = 0; b < troops_to_move.length; b++) {
                 const obj = troops_to_move[b];
@@ -298,7 +290,6 @@ export class AIFactionStrategic {
         }
     }
 
-    //---------------------------------------------------------------------------
     set_initial_units(squads: any[]): void {
         // get the most recent data
         this.update_map_square_data();
@@ -333,7 +324,6 @@ export class AIFactionStrategic {
         }
     }
 
-    //---------------------------------------------------------------------------
     update_map_square_data(): void {
         // zero out everything
         this.squares_owned = [];
@@ -363,7 +353,6 @@ export class AIFactionStrategic {
         }
     }
 
-    //---------------------------------------------------------------------------
     is_faction_troop(obj: any): boolean {
         // this faction's humans and vehicles. equipment with the same prefix
         // (german_fuel_can, german_field_rations) is not a troop.

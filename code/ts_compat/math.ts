@@ -7,7 +7,6 @@
 
 export const pi = Math.PI;
 export const tau = Math.PI * 2;
-export const e = Math.E;
 
 export function sqrt(x: number): number {
     return Math.sqrt(x);

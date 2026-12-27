@@ -4,10 +4,7 @@
  * notes : the ai_human code for operating a radio
  */
 
-// import built in modules
-
 // import custom modules
-
 
 export class AIHumanRadioOperator {
     owner: any;
@@ -16,7 +13,6 @@ export class AIHumanRadioOperator {
         this.owner = owner;
     }
 
-    //---------------------------------------------------------------------------
     get_radio(): any {
         // get the radio object that we are using
         if (this.owner.ai.in_vehicle()) {
@@ -34,7 +30,6 @@ export class AIHumanRadioOperator {
         return null;
     }
 
-    //---------------------------------------------------------------------------
     send_message(message: any): void {
         // send a radio message
         // message is a string in the format from ai_radio.ts
@@ -47,7 +42,6 @@ export class AIHumanRadioOperator {
         }
     }
 
-    //---------------------------------------------------------------------------
     turn_on_and_tune_radio(radio: any, frequency: any): void {
         // turn on and tune radio to the given frequency
 
@@ -57,7 +51,6 @@ export class AIHumanRadioOperator {
         }
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
 
         const radio = this.get_radio();
@@ -69,7 +62,6 @@ export class AIHumanRadioOperator {
         this.turn_on_and_tune_radio(radio, this.owner.ai.squad.faction_tactical.radio_frequency);
 
         // process recieve queue
-
 
     }
 }

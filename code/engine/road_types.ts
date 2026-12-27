@@ -8,7 +8,6 @@
 export const ROAD_SEGMENT_LENGTH = 300;
 export const ROAD_CLEARANCE_MARGIN = 28;
 export const ROAD_SHOULDER_MARGIN = 12;
-export const UNITS_PER_FOOT = 8.0608;
 
 export type RoadKind = "straight" | "t" | "cross" | "end" | "join";
 
@@ -152,15 +151,6 @@ export function corridor_from_road_object(obj: any): RoadCorridor | null {
         half_width: road_half_width(def),
         corridor_half: road_corridor_half(def),
     };
-}
-
-export function axis_heading(rotation: number): number[] {
-    return heading_from_rotation(rotation);
-}
-
-export function road_runs_along_x(rotation: number): boolean {
-    const r = ((rotation % 360) + 360) % 360;
-    return (r >= 45 && r < 135) || (r >= 225 && r < 315);
 }
 
 export function point_in_corridor(

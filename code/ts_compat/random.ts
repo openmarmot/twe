@@ -431,14 +431,6 @@ export function random(): number {
     return _inst.random();
 }
 
-export function getrandbits(k: number): number {
-    return _inst.getrandbits(k);
-}
-
-export function randrange(start: number, stop?: number, step?: number): number {
-    return _inst.randrange(start, stop, step);
-}
-
 export function randint(a: number, b: number): number {
     return _inst.randint(a, b);
 }
@@ -461,8 +453,4 @@ export function choices(population: any, weights?: number[] | null, cum_weights?
 
 export function uniform(a: number, b: number): number {
     return _inst.uniform(a, b);
-}
-
-export function gauss(mu?: number, sigma?: number): number {
-    return _inst.gauss(mu, sigma);
 }

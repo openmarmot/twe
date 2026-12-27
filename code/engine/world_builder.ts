@@ -26,12 +26,7 @@
 
 import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
-import { AICoffeeGrinder } from "../ai/ai_coffee_grinder.js";
 import { AIProjectile } from "../ai/ai_projectile.js";
-import { AIGun } from "../ai/ai_gun.js";
-import { AIGunMulti } from "../ai/ai_gun_multi.js";
-import { AIThrowable } from "../ai/ai_throwable.js";
-import { AITurret } from "../ai/ai_turret.js";
 import { OBJECT_REGISTRY } from "./object_registry.js";
 import { WorldObject } from "./world_object.js";
 import * as math_2d from "./math_2d.js";
@@ -318,31 +313,6 @@ import { AIContainer } from "../ai/ai_container.js";
 import "./object_defs/humans/register_humans.js";
 import "./object_defs/vehicles/register_vehicles.js";
 
-// keeps the AI class imports live. their methods are the other direction.
-export function _cycle_ai_coffee_grinder(): any {
-    return AICoffeeGrinder;
-}
-
-export function _cycle_ai_projectile(): any {
-    return AIProjectile;
-}
-
-export function _cycle_ai_gun(): any {
-    return AIGun;
-}
-
-export function _cycle_ai_gun_multi(): any {
-    return AIGunMulti;
-}
-
-export function _cycle_ai_throwable(): any {
-    return AIThrowable;
-}
-
-export function _cycle_ai_turret(): any {
-    return AITurret;
-}
-
 function coords_are_origin(coords: any): boolean {
     // Python: z.world_coords == [0, 0] compares list values, not identity.
     return Array.isArray(coords)
@@ -350,7 +320,6 @@ function coords_are_origin(coords: any): boolean {
         && coords[0] === 0
         && coords[1] === 0;
 }
-
 
 // ------ object rarity lists -----------------------------------
 export const list_consumables = [
@@ -396,7 +365,6 @@ export const list_consumables = [
 
 export const list_household_items = ["blue_coffee_cup", "coffee_tin", "coffee_grinder", "pickle_jar"];
 
-// ------------------------------------------------------------------------------
 export function fill_container(world: any, container: any, fill_name: any): void {
     // fill container with an object (liquid)
     // CONTAINER - should be empty
@@ -410,7 +378,6 @@ export function fill_container(world: any, container: any, fill_name: any): void
     container.ai.inventory_version = (container.ai.inventory_version ?? 0) + 1;
 }
 
-// ------------------------------------------------------------------------------
 export function get_random_from_list(world: any, world_coords: any, OBJECT_LIST: any, spawn: boolean): any {
     // returns a random object from a list
     // OBJECT_LIST : a list of strings that correspond to an object_Type for the
@@ -419,7 +386,6 @@ export function get_random_from_list(world: any, world_coords: any, OBJECT_LIST:
     return spawn_object(world, world_coords, OBJECT_LIST[index], spawn);
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_object(world: any, world_coords: any, object_type: any, spawn: boolean): any {
     // returns new object. optionally spawns it in the world
     const original_type = object_type;
@@ -454,7 +420,6 @@ export function spawn_object(world: any, world_coords: any, object_type: any, sp
     return z;
 }
 
-// ------------------------------------------------------------------------------
 // Squad data and the helpers game_menu / strategic AI call.
 // Kept in one block here, beside spawn_object, so later ports can append
 // at the end of this file without colliding with it.
@@ -484,11 +449,10 @@ import {
     py_str,
 } from "../ts_compat/py_runtime.js";
 
-// ------ variables that get pulled from sqlite -----------------------------------
+// squad and scenario tables loaded from game_data.ts
 export let squad_data: Record<string, any> = {};
 export let scenario_data: any[] = [];
 
-// ------------------------------------------------------------------------------
 // map object world_coords marker for reinforcement units (main force uses [0, 0]).
 // create_squads reads this before positions are reassigned.
 export const REINFORCEMENT_MAP_COORDS: number[] = [1, 0];
@@ -642,7 +606,6 @@ export function get_squad_map_objects(squad_name: any, world_coords: any = null)
     return map_objects;
 }
 
-// ------------------------------------------------------------------------------
 export function squad_unit_cost(name: any): number {
     // Point cost of one squad. Unknown names cost nothing.
 
@@ -661,7 +624,6 @@ export function squad_unit_cost(name: any): number {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function squad_counts_from_names(names: any): any[] {
     // Collapse a squad name list into first-seen order and counts
 
@@ -688,7 +650,6 @@ export function squad_counts_from_names(names: any): any[] {
     return [order, counts];
 }
 
-// ------------------------------------------------------------------------------
 export function squad_force_cost(order: any, counts: any): number {
     // Point total for a counted squad list
 
@@ -715,7 +676,6 @@ export function squad_force_cost(order: any, counts: any): number {
     return total;
 }
 
-// ------------------------------------------------------------------------------
 export function expand_squad_counts(order: any, counts: any): any[] {
     // Expand counted squads into the name list the map loader expects
 
@@ -750,7 +710,6 @@ export function expand_squad_counts(order: any, counts: any): any[] {
     return squads;
 }
 
-// ------------------------------------------------------------------------------
 export function custom_scenario_budget_range(points: any, year: any): number[] {
     // German budget and the low and high soviet budgets. No roll.
 
@@ -786,7 +745,6 @@ export function custom_scenario_budgets(points: any, year: any = 1944): number[]
     return [german_budget, soviet_budget];
 }
 
-// ------------------------------------------------------------------------------
 export function custom_scenario_squad_choices(faction: any, year: any): string[] {
     // Base squads a faction can field in this year. Camo skins are left out.
 
@@ -837,7 +795,6 @@ export function custom_scenario_squad_choices(faction: any, year: any): string[]
     return names;
 }
 
-// ------------------------------------------------------------------------------
 export function generate_custom_scenario_forces(points: any, year: any): any {
     // Roll a german and soviet squad list the way a quick battle does.
     //
@@ -875,7 +832,6 @@ export function generate_custom_scenario_forces(points: any, year: any): any {
 // of the same count. the old 10% point roll could buy rifles only.
 export const QUICK_BATTLE_REINFORCEMENT_FRACTION = 0.1;
 
-// ------------------------------------------------------------------------------
 export function pull_reinforcements(squad_names: any, fraction: any = QUICK_BATTLE_REINFORCEMENT_FRACTION): any[] {
     // Hold back a random share of a battlegroup as reinforcements.
     //
@@ -926,7 +882,6 @@ export function pull_reinforcements(squad_names: any, fraction: any = QUICK_BATT
     return [main, reinforcements];
 }
 
-// ------------------------------------------------------------------------------
 export function split_reinforcements_by_faction(
     squad_names: any, fraction: any = QUICK_BATTLE_REINFORCEMENT_FRACTION
 ): any[] {
@@ -960,7 +915,6 @@ export function split_reinforcements_by_faction(
     return [main, reinforcements];
 }
 
-// ------------------------------------------------------------------------------
 export function roll_quick_battle_forces(battle_option: any): any {
     // Roll the quick battle year, map, defender, and squad lists.
     //
@@ -1091,7 +1045,6 @@ export const quick_battle_summary_factions = [
     ["american", "AMERICAN"],
 ];
 
-// ------------------------------------------------------------------------------
 export function squad_summary_faction(squad_name: any): string {
     // Faction key for a squad name. Unknown names stay unknown.
 
@@ -1111,7 +1064,6 @@ export function squad_summary_faction(squad_name: any): string {
     return "unknown";
 }
 
-// ------------------------------------------------------------------------------
 export function squad_summary_type(squad_name: any): string {
     // Squad type for the battle summary. Camo names use the base squad.
 
@@ -1132,7 +1084,6 @@ export function squad_summary_type(squad_name: any): string {
     return py_str(unit_type);
 }
 
-// ------------------------------------------------------------------------------
 export function squad_summary_type_sort_key(unit_type: any): any[] {
     // Known types keep the summary order. Anything else sorts after them.
 
@@ -1143,7 +1094,6 @@ export function squad_summary_type_sort_key(unit_type: any): any[] {
     return [0, rank];
 }
 
-// ------------------------------------------------------------------------------
 export function count_squad_names(squad_list: any): Record<string, number> {
     // Count squad names. Missing lists count as empty.
 
@@ -1158,7 +1108,6 @@ export function count_squad_names(squad_list: any): Record<string, number> {
     return counts;
 }
 
-// ------------------------------------------------------------------------------
 export function group_squad_counts(counts: any): any[] {
     // Group counted squads by type, summary order, then count and name.
 
@@ -1187,7 +1136,6 @@ export function group_squad_counts(counts: any): any[] {
     return grouped;
 }
 
-// ------------------------------------------------------------------------------
 export function filter_squad_counts(counts: any, faction: any): Record<string, number> {
     // Keep the squads that belong to one faction.
 
@@ -1205,7 +1153,6 @@ export function filter_squad_counts(counts: any, faction: any): Record<string, n
     return kept;
 }
 
-// ------------------------------------------------------------------------------
 export function print_quick_battle_squad_summary(
     year: any, squads: any, reinforcement_squads: any, title: any = "QUICK BATTLE SUMMARY"
 ): void {
@@ -1296,9 +1243,8 @@ function py_sort_inplace_return(arr: any[], keyFn: any): any[] {
     return arr;
 }
 
-// ------------------------------------------------------------------------------
 export function load_sqlite_squad_data(): void {
-    // builds a squad_data dictionary from sqlite data
+    // builds a squad_data dictionary from game_data.ts rows
     squad_data = {};
 
     const rows = select_squad_rows();
@@ -1318,9 +1264,8 @@ export function load_sqlite_squad_data(): void {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function load_sqlite_scenario_data(): void {
-    // load scenario_data from sqlite. the game does not write this table
+    // load scenario_data from game_data.ts. the game does not write this table
     scenario_data = [];
 
     // game_data.ts is the query-only export. sort_order, then original row
@@ -1352,11 +1297,9 @@ export function load_sqlite_scenario_data(): void {
     }
 }
 
-// load squad data
 load_sqlite_squad_data();
 load_sqlite_scenario_data();
 
-// ------------------------------------------------------------------------------
 export function load_magazine(world: any, magazine: any, projectile_type: any = null, tracers: boolean = false): void {
     // loads a magazine with bullets
     // wipe whatever is in there
@@ -1433,7 +1376,6 @@ export function load_magazine(world: any, magazine: any, projectile_type: any = 
     }
 }
 
-// ------------------------------------------------------------------------------
 export function explosion_visual_tier(explosion_radius: any, visual_caliber: any = 0): string {
     // grenades and create_fire pass caliber 0 and stay compact even when
     // their blast radius overlaps a larger shell. 15-37 mm HE stays small,
@@ -1450,7 +1392,6 @@ export function explosion_visual_tier(explosion_radius: any, visual_caliber: any
     return "small";
 }
 
-// ------------------------------------------------------------------------------
 function spawn_offset_effect(
     world: any,
     world_coords: any,
@@ -1479,7 +1420,6 @@ function spawn_offset_effect(
     return z;
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_explosion_and_fire(
     world: any,
     world_coords: any,
@@ -1600,7 +1540,6 @@ export function spawn_explosion_and_fire(
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_scorch_marks(world: any, world_coords: any, amount: number = 2): void {
     // lasting crater/scorch under a large blast. dirt already waits until
     // the mark is off-screen before it is removed.
@@ -1617,7 +1556,6 @@ export function spawn_scorch_marks(world: any, world_coords: any, amount: number
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_dark_smoke_cloud(
     world: any, world_coords: any, heading: any, amount: number = 4, life_min: number = 4, life_max: number = 6,
 ): void {
@@ -1629,7 +1567,6 @@ export function spawn_dark_smoke_cloud(
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_mixed_smoke_cloud(
     world: any, world_coords: any, heading: any, amount: number = 4, life_min: number = 3, life_max: number = 5,
 ): void {
@@ -1650,7 +1587,6 @@ export function spawn_mixed_smoke_cloud(
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_ammo_cookoff(world: any, world_coords: any): void {
     // ammo-rack detonation: several offset fireballs, flashes, dark smoke, sparks
     const heading = [0, 0];
@@ -1674,7 +1610,6 @@ export function spawn_ammo_cookoff(world: any, world_coords: any): void {
     spawn_sparks(world, world_coords, random.randint(15, 25));
 }
 
-// ------------------------------------------------------------------------------
 export function spark_amount_for_diameter(diameter: number): number {
     if (diameter <= 15) {
         return random.randint(1, 2);
@@ -1688,7 +1623,6 @@ export function spark_amount_for_diameter(diameter: number): number {
     return random.randint(12, 16);
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_caliber_hit_feedback(world: any, world_coords: any, diameter: number): void {
     spawn_sparks(world, world_coords, spark_amount_for_diameter(diameter));
     if (diameter > 20) {
@@ -1696,7 +1630,6 @@ export function spawn_caliber_hit_feedback(world: any, world_coords: any, diamet
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_bounce_puff(world: any, world_coords: any): void {
     if (random.randint(0, 1) === 0) {
         const z = spawn_object(world, world_coords, "small_smoke", true);
@@ -1708,7 +1641,6 @@ export function spawn_bounce_puff(world: any, world_coords: any): void {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_internal_burst_visual(world: any, world_coords: any): void {
     spawn_flash(world, world_coords, [0, 0], random.randint(1, 2));
     const dark = spawn_object(world, world_coords, "dark_smoke", true);
@@ -1722,7 +1654,6 @@ export function spawn_internal_burst_visual(world: any, world_coords: any): void
     light.ai.alive_time_max = random.uniform(1.0, 1.8);
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_flash(world: any, world_coords: any, heading: any, amount: number = 2): void {
     // spawn flash cloud
 
@@ -1741,7 +1672,6 @@ export function spawn_flash(world: any, world_coords: any, heading: any, amount:
     }
 }
 
-// ------------------------------------------------------------------------------
 // basically just a different kind of projectile
 export function spawn_shrapnel(
     world: any,
@@ -1777,7 +1707,6 @@ export function spawn_shrapnel(
     z.wo_start();
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_shrapnel_cloud(
     world: any, world_coords: any, amount: any, originator: any, weapon: any, fragment_range: any = null, he_filler_grams: any = 0
 ): void {
@@ -1830,7 +1759,6 @@ export function spawn_shrapnel_cloud(
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_smoke_cloud(world: any, world_coords: any, heading: any, amount: number = 30): void {
     // spawn smoke cloud
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
@@ -1850,7 +1778,6 @@ export function spawn_smoke_cloud(world: any, world_coords: any, heading: any, a
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_sparks(world: any, world_coords: any, amount: number = 30): void {
     // spawn spark
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
@@ -1870,7 +1797,6 @@ export function spawn_sparks(world: any, world_coords: any, amount: number = 30)
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_heat_jet(
     world: any, world_coords: any, target_coords: any, AMOUNT: any, heat_projectile_type: any, originator: any, weapon: any
 ): void {
@@ -1897,7 +1823,6 @@ export function spawn_heat_jet(
     }
 }
 
-// ------------------------------------------------------------------------------
 // Human loadouts. Chunk 4B. These are the world_builder helpers the human
 // object definitions and ai_human call. Kept in one block so the vehicle
 // and menu ports can land around them.
@@ -1915,7 +1840,6 @@ export const list_guns_pistols = [
     "nagant_m1895",
 ];
 
-// ------------------------------------------------------------------------------
 export function add_random_pistol_to_inventory(wo: any, world: any): void {
     // adds a random pistol to the inventory
 
@@ -1928,7 +1852,6 @@ export function add_random_pistol_to_inventory(wo: any, world: any): void {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function add_standard_loadout(wo: any, world: any, loadout: any): void {
     // adds a standard loadout to the world object
     // loadout - list of strings that correspond to the loadout
@@ -2090,7 +2013,6 @@ export function add_standard_loadout(wo: any, world: any, loadout: any): void {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_container_body(name: any, world_object: any, image_index: any): void {
     // spawns a custom container for a body
     // name
@@ -2118,116 +2040,6 @@ export function spawn_container_body(name: any, world_object: any, image_index: 
 // Chunk 4A vehicle lists. The vehicle definitions read these by name.
 export const list_medical = ["bandage", "german_officer_first_aid_kit"];
 export const list_german_military_equipment = ["german_folding_shovel", "german_field_shovel"];
-
-export const list_consumables_rare = [
-    "adler-cheese",
-    "german_schmalzfleisch",
-    "german_rinderbraten",
-    "german_chicken",
-    "german_sardinen",
-    "german_linsen",
-    "german_erbsensuppe",
-    "german_gulaschsuppe",
-    "german_tomatencremesuppe",
-    "soviet_corned_beef",
-    "soviet_beef_stew",
-    "soviet_chicken",
-    "soviet_sardines",
-    "soviet_solyanka",
-    "soviet_borscht",
-    "camembert-cheese",
-    "champignon-cheese",
-    "karwendel-cheese",
-    "wine",
-    "beer",
-    "vodka",
-    "coffee",
-    "schnaps",
-    "kvass",
-    "canned_peas",
-    "canned_carrots",
-    "sauerkraut",
-];
-export const list_consumables_ultra_rare = ["schokakola", "spam"];
-
-export const list_guns = [
-    "kar98k",
-    "stg44",
-    "mp40",
-    "mg34",
-    "mg42",
-    "mg26t",
-    "mp35",
-    "stg44-zf4",
-    "mosin_nagant",
-    "mosin_nagant-sniper",
-    "pps43",
-    "ppsh41",
-    "dp28",
-    "1911",
-    "ppk",
-    "tt33",
-    "g41w",
-    "k43",
-    "svt40",
-    "svt40-sniper",
-    "kar98k-sniper",
-    "kar98k-zf41",
-    "k43-sniper",
-    "mg15",
-    "fg42-type1",
-    "fg42-type2",
-    "c96",
-    "c96_red_9",
-    "vg1_5",
-    "mp3008",
-    "nagant_m1895",
-];
-export const list_guns_common = ["kar98k", "mosin_nagant", "pps43", "ppsh41", "tt33", "svt40"];
-export const list_guns_rare = ["mp40", "mp35", "ppk", "stg44", "mg34", "mg26t", "dp28", "k43", "g41w", "c96", "kar98k-zf41", "vg1_5", "mp3008"];
-export const list_guns_ultra_rare = [
-    "fg42-type1",
-    "fg42-type2",
-    "svt40-sniper",
-    "kar98k-sniper",
-    "k43-sniper",
-    "mosin_nagant-sniper",
-    "stg44-zf4",
-    "1911",
-    "mg15",
-    "c96_red_9",
-];
-export const list_german_guns = [
-    "kar98k",
-    "stg44",
-    "mp40",
-    "mg34",
-    "ppk",
-    "k43",
-    "g41w",
-    "fg42-type1",
-    "fg42-type2",
-    "walther_p38",
-];
-export const list_guns_rifles = [
-    "kar98k",
-    "kar98k-zf41",
-    "kar98k-sniper",
-    "mosin_nagant",
-    "mosin_nagant-sniper",
-    "g41w",
-    "k43",
-    "k43-sniper",
-    "svt40",
-    "svt40-sniper",
-];
-export const list_guns_smg = ["mp40", "mp35", "mp3008", "pps43", "ppsh41"];
-export const list_guns_assault_rifles = ["stg44", "stg44-zf4"];
-export const list_guns_machine_guns = ["mg34", "mg42", "mg26t", "dp28", "mg15", "fg42-type1", "fg42-type2"];
-export const list_guns_at_rifles = ["ptrs_41"];
-export const list_medical_common = ["bandage"];
-export const list_medical_rare = ["german_officer_first_aid_kit"];
-export const list_medical_ultra_rare: any[] = [];
 
 // Defenders a campaign or quick battle may roll. load_world handles each one.
 // german / soviet / american hold every area. none and contested are meeting
@@ -2264,7 +2076,6 @@ function as_list(value: any): any[] {
     return Array.prototype.slice.call(value);
 }
 
-// ------------------------------------------------------------------------------
 export function _load_object_definitions(): void {
     // Object definitions register when their modules load.
     // Those imports are the static import lines at the top of this file
@@ -2272,7 +2083,6 @@ export function _load_object_definitions(): void {
     // does not re-run them.
 }
 
-// ------------------------------------------------------------------------------
 export function convert_map_objects_to_world_objects(world: any, map_objects: any): void {
     // handles converting map_objects to world_objects and spawns them
 
@@ -2338,7 +2148,6 @@ export function convert_map_objects_to_world_objects(world: any, map_objects: an
     world.process_add_remove_queue();
 }
 
-// ------------------------------------------------------------------------------
 export function convert_world_objects_to_map_objects(world: any, map_square: any): void {
     // converts all world objects to map objects
 
@@ -2378,7 +2187,6 @@ export function convert_world_objects_to_map_objects(world: any, map_square: any
     // TBD - handle objects that exited the map
 }
 
-// ------------------------------------------------------------------------------
 export function generate_dynamic_world_areas(world: any): void {
     // generates dynamic world areas
     // create some world areas after the world loaded
@@ -2411,7 +2219,6 @@ export function generate_dynamic_world_areas(world: any): void {
     world.world_areas.push(w);
 }
 
-// ------------------------------------------------------------------------------
 export function parse_squad_list(text: any): any[] {
     // Parse 'Squad Name:3, Other Squad:1' into a list of squad names
 
@@ -2466,7 +2273,6 @@ export function parse_squad_list(text: any): any[] {
     return squads;
 }
 
-// ------------------------------------------------------------------------------
 export function parse_map_areas(text: any): string[] {
     // Parse a comma list of map area types
 
@@ -2495,7 +2301,6 @@ export function parse_map_areas(text: any): string[] {
     return areas;
 }
 
-// ------------------------------------------------------------------------------
 export function assemble_battle_map_objects(
     map_areas: any, squads: any, reinforcement_squads: any, defending_faction: any, name: any, year: any
 ): any {
@@ -2533,7 +2338,6 @@ export function assemble_battle_map_objects(
     };
 }
 
-// ------------------------------------------------------------------------------
 export function load_quick_battle_from_forces(forces: any, result_container: any): void {
     // Build the map from a quick battle roll the menu already showed
 
@@ -2557,7 +2361,6 @@ export function load_quick_battle_from_forces(forces: any, result_container: any
     );
 }
 
-// ------------------------------------------------------------------------------
 export function load_quick_battle_map_objects(battle_option: any, result_container: any): void {
     // load quick battle map objects without the pre-battle squad screen
 
@@ -2568,7 +2371,6 @@ export function load_quick_battle_map_objects(battle_option: any, result_contain
     load_quick_battle_from_forces(forces, result_container);
 }
 
-// ------------------------------------------------------------------------------
 export function load_scenario_map_objects(scenario: any, result_container: any): void {
     // load a predefined scenario plus a small random battlegroup attachment
 
@@ -2616,7 +2418,6 @@ export function load_scenario_map_objects(scenario: any, result_container: any):
     );
 }
 
-// ------------------------------------------------------------------------------
 export function load_custom_scenario_map_objects(
     year: any, german_squads: any, soviet_squads: any, result_container: any
 ): void {
@@ -2656,7 +2457,6 @@ export function load_custom_scenario_map_objects(
     );
 }
 
-// ------------------------------------------------------------------------------
 export function load_world(world: any, map_objects: any, defending_faction: any): void {
     // coverts map_objects to world_objects and does everything necessary to load the world
 
@@ -2703,7 +2503,6 @@ export function load_world(world: any, map_objects: any, defending_faction: any)
     world.start();
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_map_pointer(world: any, TARGET_COORDS: any, TYPE: any): void {
     // snapshot so the pin does not share a live object world_coords list
     const pin_coords = copy(TARGET_COORDS);

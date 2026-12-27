@@ -1,9 +1,3 @@
-/**
- * hit_marker object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../world_object.js";
 import { AIHitMarker } from "../../../ai/ai_hit_marker.js";
 import { register_object } from "../../object_registry.js";

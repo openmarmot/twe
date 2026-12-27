@@ -1,10 +1,3 @@
-/**
- * 
- * gun_carriage_wheel object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../../../../engine/world_object.js";
 import { AIWheel } from "../../../../../ai/ai_wheel.js";
 import { register_object } from "../../../../../engine/object_registry.js";

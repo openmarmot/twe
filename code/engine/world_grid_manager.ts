@@ -52,18 +52,15 @@ export class WorldGridManager {
         this.nearby_buildings_cache = new Map();
     }
 
-    //---------------------------------------------------------------------------
     mark_wo_update_dirty(): void {
         this.wo_update_dirty = true;
     }
 
-    //---------------------------------------------------------------------------
     mark_buildings_dirty(): void {
         this.buildings_version += 1;
         this.nearby_buildings_cache.clear();
     }
 
-    //---------------------------------------------------------------------------
     nearby_index_bounds(coord: number[], distance: number): number[] {
         const min_x = coord[0] - distance;
         const max_x = coord[0] + distance;
@@ -76,19 +73,16 @@ export class WorldGridManager {
         return [min_i, max_i, min_j, max_j];
     }
 
-    //---------------------------------------------------------------------------
     get_square(i: number, j: number): WorldGridSquare | undefined {
         // read-only lookup. missing cells stay absent
         return this.index_map.get(grid_square_key(i, j));
     }
 
-    //---------------------------------------------------------------------------
     add_square(i: number, j: number): WorldGridSquare {
         // added a new square in the coordinates or returns the existing square
         return this.get_or_create_square(i, j);
     }
 
-    //---------------------------------------------------------------------------
     get_or_create_square(i: number, j: number): WorldGridSquare {
         const key = grid_square_key(i, j);
         const existing = this.index_map.get(key);
@@ -108,7 +102,6 @@ export class WorldGridManager {
         return square;
     }
 
-    //---------------------------------------------------------------------------
     stamp_nearby_roads_onto_square(square: WorldGridSquare): void {
         // A road can spill ROAD_SEGMENT_LENGTH past its own square. Search far
         // enough from this square's center to catch those segments.
@@ -128,7 +121,6 @@ export class WorldGridManager {
         }
     }
 
-    //---------------------------------------------------------------------------
     compute_terrain_values(): void {
         // sequential: pure-Python stamps + GIL make one-thread-per-square much slower
         log.add_data("note", "Computing grid square terrain values..", true);
@@ -158,7 +150,6 @@ export class WorldGridManager {
         this.terrain_ready = true;
     }
 
-    //---------------------------------------------------------------------------
     get_all_objects(): any[] {
         // return a list of all world objects in the grids
         const return_objects = [];
@@ -170,7 +161,6 @@ export class WorldGridManager {
         return return_objects;
     }
 
-    //---------------------------------------------------------------------------
     get_all_wo_update(): any[] {
         // get all objects that have no_update=False
         if (this.wo_update_dirty) {
@@ -179,7 +169,6 @@ export class WorldGridManager {
         return this.cached_wo_update;
     }
 
-    //---------------------------------------------------------------------------
     rebuild_wo_update_cache(): void {
         const return_objects = [];
         for (const g of this.index_map.values()) {
@@ -191,7 +180,6 @@ export class WorldGridManager {
         this.wo_update_dirty = false;
     }
 
-    //---------------------------------------------------------------------------
     set_object_no_update(wo_object: any, no_update: boolean): void {
         // Keep the square update list and the cached world update list in
         // sync when no_update changes after the object is already in a square.
@@ -215,7 +203,6 @@ export class WorldGridManager {
         this.mark_wo_update_dirty();
     }
 
-    //---------------------------------------------------------------------------
     get_grid_square_for_world_coords(coord: number[]): WorldGridSquare {
         // get the grid square for the supplied world coordinates
         const j = py_int(py_floordiv(coord[0] - this.min_coord, this.grid_size));
@@ -223,7 +210,6 @@ export class WorldGridManager {
         return this.add_square(i, j);
     }
 
-    //---------------------------------------------------------------------------
     get_grid_squares_near_world_coords(coord: number[], distance: number): WorldGridSquare[] {
         // return existing grid squares within range of the supplied coordinates.
         // read-only: missing cells are skipped and never allocated.
@@ -245,7 +231,6 @@ export class WorldGridManager {
         return squares;
     }
 
-    //---------------------------------------------------------------------------
     get_objects_from_all_grid_squares(get_humans: boolean, get_vehicles: boolean): any[] {
         // get a list of specified objects from all grid squares
         const return_objects = [];
@@ -264,7 +249,6 @@ export class WorldGridManager {
         return return_objects;
     }
 
-    //---------------------------------------------------------------------------
     get_objects_from_grid_squares_near_world_coords(coord: number[], range: number, get_humans: boolean, get_vehicles: boolean): any[] {
         // get a list of the specified objects from nearby grid_squares
         const grid_square = this.get_grid_squares_near_world_coords(coord, range);
@@ -284,7 +268,6 @@ export class WorldGridManager {
         return return_objects;
     }
 
-    //---------------------------------------------------------------------------
     remove_object_from_world_grid(wo_object: any): void {
         if (wo_object.grid_square === null) {
             // pass
@@ -297,7 +280,6 @@ export class WorldGridManager {
         }
     }
 
-    //---------------------------------------------------------------------------
     update_wo_object_square(wo_object: any): void {
         // update the square the wo object is in
 
@@ -331,16 +313,6 @@ export class WorldGridManager {
         // otherwise it is already in the right square
     }
 
-    //---------------------------------------------------------------------------
-    circle_overlaps_square(cx: number, cy: number, radius: number, square: WorldGridSquare): boolean {
-        return this.circle_overlaps_bounds(
-            cx, cy, radius,
-            square.top_left[0], square.top_left[1],
-            square.bottom_right[0], square.bottom_right[1]
-        );
-    }
-
-    //---------------------------------------------------------------------------
     circle_overlaps_cell(cx: number, cy: number, radius: number, i: number, j: number): boolean {
         const top_left_x = this.min_coord + j * this.grid_size;
         const top_left_y = this.min_coord + i * this.grid_size;
@@ -351,7 +323,6 @@ export class WorldGridManager {
         );
     }
 
-    //---------------------------------------------------------------------------
     circle_overlaps_bounds(
         cx: number, cy: number, radius: number,
         left: number, top: number, right: number, bottom: number
@@ -373,7 +344,6 @@ export class WorldGridManager {
         return (dx * dx + dy * dy) <= (radius * radius);
     }
 
-    //---------------------------------------------------------------------------
     index_building_overhang(building: any): void {
         // Register a large building in every neighboring square its footprint
         // overlaps, so projectile collision does not scan neighbors later.
@@ -409,7 +379,6 @@ export class WorldGridManager {
         building._overhang_squares = overhang_squares;
     }
 
-    //---------------------------------------------------------------------------
     unindex_building_overhang(building: any): void {
         const squares = building._overhang_squares;
         if (squares == null) {
@@ -425,7 +394,6 @@ export class WorldGridManager {
         building._overhang_squares = [];
     }
 
-    //---------------------------------------------------------------------------
     get_buildings_near_world_coords(coord: number[], distance: number): any[] {
         // Buildings whose centers sit in nearby squares, including large
         // footprints whose center is in a neighboring square.
@@ -444,7 +412,6 @@ export class WorldGridManager {
         return buildings;
     }
 
-    //---------------------------------------------------------------------------
     scan_nearby_buildings(coord: number[], max_search_distance: number): any[] {
         // Same scan AIHuman._get_nearby_buildings used to run every think:
         // pad the grid query so large footprints still get considered, then
@@ -466,7 +433,6 @@ export class WorldGridManager {
         return buildings;
     }
 
-    //---------------------------------------------------------------------------
     get_cached_nearby_buildings(square: any, coord: number[], max_search_distance: number): any[] {
         // Units in the same grid square share one nearby-building scan.
         // The scan is from the square center, with enough extra radius to
@@ -489,7 +455,6 @@ export class WorldGridManager {
         return buildings;
     }
 
-    //---------------------------------------------------------------------------
     get_projectile_collision_objects(wo_object: any): any[] {
         // Collision candidates for a projectile or throwable.
         // Overhanging buildings are pre-indexed onto the square, so this
@@ -500,7 +465,6 @@ export class WorldGridManager {
         return wo_object.grid_square.get_projectile_collision_objects();
     }
 
-    //---------------------------------------------------------------------------
     update_world_objects(): void {
         // update the world objects in the grid
         const objects = this.get_all_wo_update();

@@ -50,7 +50,6 @@ export class AIGunMulti extends AIGun {
         this._fire_mode_warned = false;
     }
 
-    // ---------------------------------------------------------------------------
     adopt_barrels(barrels: any): void {
         // take ownership of the barrel guns and copy the gunner-facing stats.
         this.barrels = Array.from(barrels);
@@ -76,7 +75,6 @@ export class AIGunMulti extends AIGun {
         this.reload_speed = first.reload_speed;
     }
 
-    // ---------------------------------------------------------------------------
     rounds_loaded(): number {
         // rounds currently in all barrels
         let total = 0;
@@ -89,7 +87,6 @@ export class AIGunMulti extends AIGun {
         return total;
     }
 
-    // ---------------------------------------------------------------------------
     check_if_can_fire(): boolean {
         // bool as to whether the mount can fire
         if (this.damaged || this.action_jammed) {
@@ -112,7 +109,6 @@ export class AIGunMulti extends AIGun {
         return this._next_ready_barrel() !== null;
     }
 
-    // ---------------------------------------------------------------------------
     fire(): void {
         // fire one barrel, or every ready barrel, depending on fire_mode
         if (this.check_if_can_fire() === false) {
@@ -142,7 +138,6 @@ export class AIGunMulti extends AIGun {
         }
     }
 
-    // ---------------------------------------------------------------------------
     reload_all(holder: any, preferred: any): boolean {
         // load every barrel from the vehicle's stores. return bool.
         //
@@ -189,7 +184,6 @@ export class AIGunMulti extends AIGun {
         return loaded_any;
     }
 
-    // ---------------------------------------------------------------------------
     _mode(): string {
         if (this.fire_mode === "simultaneous") {
             return "simultaneous";
@@ -205,7 +199,6 @@ export class AIGunMulti extends AIGun {
         return "sequential";
     }
 
-    // ---------------------------------------------------------------------------
     _interval_elapsed(): boolean {
         // same comparison as AIGun: a rate of 0 still waits for a new timestamp
         return (
@@ -213,7 +206,6 @@ export class AIGunMulti extends AIGun {
         );
     }
 
-    // ---------------------------------------------------------------------------
     _next_ready_barrel(): any {
         const count = this.barrels.length;
         for (let offset = 0; offset < count; offset++) {
@@ -226,7 +218,6 @@ export class AIGunMulti extends AIGun {
         return null;
     }
 
-    // ---------------------------------------------------------------------------
     _prepare_barrel(barrel: any): void {
         // copy the mount aim onto one barrel before it fires
         barrel.rotation_angle = this.owner.rotation_angle;
@@ -235,7 +226,6 @@ export class AIGunMulti extends AIGun {
         barrel.ai.equipper = this.equipper;
     }
 
-    // ---------------------------------------------------------------------------
     _barrel_keeps_magazine(barrel: any, desired: any): boolean {
         const mag = barrel.ai.magazine;
         if (mag === null || mag.ai.projectiles.length === 0) {
@@ -247,7 +237,6 @@ export class AIGunMulti extends AIGun {
         return this._projectile_type(mag) === desired;
     }
 
-    // ---------------------------------------------------------------------------
     _projectile_type(magazine: any): any {
         if (magazine === null || magazine.ai.projectiles.length === 0) {
             return null;
@@ -255,7 +244,6 @@ export class AIGunMulti extends AIGun {
         return magazine.ai.projectiles[0].ai.projectile_type;
     }
 
-    // ---------------------------------------------------------------------------
     _compatible(magazine: any): boolean {
         if (magazine === null || magazine.is_gun_magazine === false) {
             return false;
@@ -266,7 +254,6 @@ export class AIGunMulti extends AIGun {
         return magazine.ai.projectiles.length > 0;
     }
 
-    // ---------------------------------------------------------------------------
     _stored_magazines(holder: any): any[] {
         const found = [];
         const containers = [holder.ai.inventory];
@@ -283,7 +270,6 @@ export class AIGunMulti extends AIGun {
         return found;
     }
 
-    // ---------------------------------------------------------------------------
     _pick_stored(holder: any, desired: any): any {
         let best = null;
         let best_count = -1;
@@ -300,7 +286,6 @@ export class AIGunMulti extends AIGun {
         return best;
     }
 
-    // ---------------------------------------------------------------------------
     _stash(barrel: any, holder: any): void {
         const old = barrel.ai.magazine;
         if (old === null) {
@@ -316,7 +301,6 @@ export class AIGunMulti extends AIGun {
         holder.ai.event_add_inventory(old);
     }
 
-    // ---------------------------------------------------------------------------
     _take(magazine: any, holder: any): void {
         if (holder.ai.inventory.indexOf(magazine) !== -1) {
             holder.ai.event_remove_inventory(magazine);

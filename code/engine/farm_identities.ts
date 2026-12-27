@@ -27,7 +27,3 @@ export const FARM_PROP_IDENTITIES = [
 export function is_field_identity(identity: any): boolean {
     return FIELD_IDENTITIES.indexOf(identity) !== -1;
 }
-
-export function is_farm_prop_identity(identity: any): boolean {
-    return FARM_PROP_IDENTITIES.indexOf(identity) !== -1;
-}

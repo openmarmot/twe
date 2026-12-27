@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 //import built in modules
 
 //import custom packages
@@ -76,7 +70,6 @@ export class MapSquare {
         this.map_objects = [];
     }
 
-    // ---------------------------------------------------------------------------
     update_hostile_count(): void {
         // returns a count of how many hostile squares border the square
         this.hostile_count = 0;
@@ -102,7 +95,6 @@ export class MapSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     update_map_control(): void {
         //  check who controls the map and update the map image
 
@@ -167,7 +159,6 @@ export class MapSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     update_map_features(): void {
         // update the map features based on world_area in map objects
 

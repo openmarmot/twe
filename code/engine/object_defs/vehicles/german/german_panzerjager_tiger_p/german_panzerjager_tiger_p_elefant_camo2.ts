@@ -1,10 +1,3 @@
-/**
- * 
- * german_panzerjager_tiger_p_elefant_camo2 object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as world_builder from "../../../../../engine/world_builder.js";
 import { register_object } from "../../../../../engine/object_registry.js";
 

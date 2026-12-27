@@ -19,7 +19,6 @@
  *     node ts_build/code/tools/squad_data_tool.js
  */
 
-// import built in modules
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -53,7 +52,6 @@ export const PANEL = [252, 251, 247];
 export const INK = [42, 40, 36];
 export const MUTED = [110, 104, 96];
 export const LINE = [196, 190, 180];
-export const GRID = [226, 222, 214];
 export const ACCENT = [36, 72, 112];
 export const WARN = [140, 72, 24];
 export const FOCUS = [255, 244, 214];
@@ -228,22 +226,18 @@ function code_directory(): string {
     return path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 }
 
-// ------------------------------------------------------------------------------
 // code_directory is above. Python defines it here.
 
-// ------------------------------------------------------------------------------
 export function database_path(): string {
     // default game_data.ts next to this script's code directory
     return path.join(code_directory(), "data", "game_data.ts");
 }
 
-// ------------------------------------------------------------------------------
 export function object_defs_directory(): string {
     // object definition tree. member identities are registered here
     return path.join(code_directory(), "engine", "object_defs");
 }
 
-// ------------------------------------------------------------------------------
 export function prettify_identity(identity: string): string {
     // german_kar98k -> kar98k, kept readable when a definition has no z.name
     let text = identity;
@@ -262,7 +256,6 @@ export function prettify_identity(identity: string): string {
     return text.replace(/_/g, " ");
 }
 
-// ------------------------------------------------------------------------------
 export function camo_base_name(squad_name: string): string | null {
     // base squad when this name is a camo skin, else None
     //
@@ -279,7 +272,6 @@ export function camo_base_name(squad_name: string): string | null {
     return null;
 }
 
-// ------------------------------------------------------------------------------
 export function category_for_type(unit_type: string): string {
     // budget bucket used by the quick battle generator
     const categories = Object.keys(CATEGORY_TYPES);
@@ -292,7 +284,6 @@ export function category_for_type(unit_type: string): string {
     return "other";
 }
 
-// ------------------------------------------------------------------------------
 export function parse_count_list(text: any): any[] {
     // parse "Squad:2, Other:1" into (name, count) pairs
     const entries = [];
@@ -332,7 +323,6 @@ export function parse_count_list(text: any): any[] {
     return entries;
 }
 
-// ------------------------------------------------------------------------------
 export function split_members(text: any): string[] {
     // comma list used by get_squad_map_objects. empties are dropped
     const members = [];
@@ -350,7 +340,6 @@ export function split_members(text: any): string[] {
     return members;
 }
 
-// ------------------------------------------------------------------------------
 export function looks_like_display_name(text: any): boolean {
     // a builder argument that is a name rather than an object identity
     if (text === null || text === undefined || text === "") {
@@ -367,7 +356,6 @@ export function looks_like_display_name(text: any): boolean {
     return false;
 }
 
-// ------------------------------------------------------------------------------
 export function spawn_identities(body: string): string[] {
     // object types passed to spawn_object, in order
     const found = [];
@@ -387,7 +375,6 @@ export function spawn_identities(body: string): string[] {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function return_display_name(body: string): string | null {
     // display name passed into a helper, as in return _create(..., "Sd.Kfz.251/21", ...)
     const start = body.indexOf("return ");
@@ -405,7 +392,6 @@ export function return_display_name(body: string): string | null {
     return null;
 }
 
-// ------------------------------------------------------------------------------
 export function classify_object(item: any): string {
     // soldier, vehicle, weapon, magazine, or other. from the file path and flags
     const file_path = item["file"].replace(/\\/g, "/");
@@ -427,7 +413,6 @@ export function classify_object(item: any): string {
     return "other";
 }
 
-// ------------------------------------------------------------------------------
 export function load_object_index(defs_dir: string): any {
     // map world_builder identity -> display name, kind, gear, skin parent
     //
@@ -507,7 +492,6 @@ export function load_object_index(defs_dir: string): any {
     return index;
 }
 
-// ------------------------------------------------------------------------------
 export function resolve_display(index: any, identity: string, stack: Set<string>): string {
     // fill display. a camo wrapper with no name of its own keeps the parent name
     const item = dict_get(index, identity);
@@ -535,7 +519,6 @@ export function resolve_display(index: any, identity: string, stack: Set<string>
     return item["display"];
 }
 
-// ------------------------------------------------------------------------------
 export function gear_label(token: string, index: any): string {
     // loadout or weapon identity -> the name stored on that weapon
     const candidates = [token, token.replace(/-/g, "_"), token.replace(/_/g, "-")];
@@ -549,7 +532,6 @@ export function gear_label(token: string, index: any): string {
     return token.replace(/_/g, " ");
 }
 
-// ------------------------------------------------------------------------------
 export function gear_text(item: any, index: any): string {
     // weapons and radios carried by a soldier definition. vehicles stay blank
     if (item["kind"] !== "soldier") {
@@ -607,7 +589,6 @@ export function gear_text(item: any, index: any): string {
     return text;
 }
 
-// ------------------------------------------------------------------------------
 export function blank_object(identity: string): any {
     // placeholder when members names an identity with no definition
     return {
@@ -621,7 +602,6 @@ export function blank_object(identity: string): any {
     };
 }
 
-// ------------------------------------------------------------------------------
 export function object_info(index: any, identity: string): any {
     // resolved member, or a missing placeholder
     const item = dict_get(index, identity);
@@ -639,7 +619,6 @@ export function object_info(index: any, identity: string): any {
     };
 }
 
-// ------------------------------------------------------------------------------
 export function member_groups(members: string[], index: any): any[] {
     // collapse repeats, keep the first-seen order
     const groups = [];
@@ -660,7 +639,6 @@ export function member_groups(members: string[], index: any): any[] {
     return groups;
 }
 
-// ------------------------------------------------------------------------------
 export function skin_root(identity: string, index: any): string {
     // follow camo wrappers back to the vehicle they reskin
     const seen = [];
@@ -679,7 +657,6 @@ export function skin_root(identity: string, index: any): string {
     return identity;
 }
 
-// ------------------------------------------------------------------------------
 export function same_piece(left_id: string, right_id: string, index: any): boolean {
     // true when two member identities are the same vehicle or a skin of it
     //
@@ -706,7 +683,6 @@ export function same_piece(left_id: string, right_id: string, index: any): boole
     return false;
 }
 
-// ------------------------------------------------------------------------------
 export function member_difference(members: string[], base_members: string[], index: any): any[] {
     // how a camo squad's members differ from its base squad
     //
@@ -790,7 +766,6 @@ export function member_difference(members: string[], base_members: string[], ind
     return ["", "members differ from the base squad"];
 }
 
-// ------------------------------------------------------------------------------
 export function chance_value(row: any, column: string): number {
     const value = dict_get(row, column);
     if (value === null) {
@@ -806,7 +781,6 @@ export function chance_value(row: any, column: string): number {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function load_squads(db_path?: string): any[] {
     // read squad_data and resolve members, camo skins, and scenario use
     const data_path = db_path === undefined ? database_path() : db_path;
@@ -1063,7 +1037,6 @@ export function load_squads(db_path?: string): any[] {
     return rows;
 }
 
-// ------------------------------------------------------------------------------
 export function chance_color(value: any): number[] {
     // fixed color scale so a 100 chance looks the same in every view
     if (value === null || value === undefined || value <= 0) {
@@ -1099,7 +1072,6 @@ export function chance_color(value: any): number[] {
     return stops[stops.length - 1][1];
 }
 
-// ------------------------------------------------------------------------------
 export function readable_ink(color: number[]): number[] {
     // dark text on pale cells, light text on a deep fill
     const luminance = (color[0] * 0.30) + (color[1] * 0.59) + (color[2] * 0.11);
@@ -1109,7 +1081,6 @@ export function readable_ink(color: number[]): number[] {
     return INK;
 }
 
-// ------------------------------------------------------------------------------
 export function text_width(font: any, text: string): number {
     if (text === "") {
         return 0;
@@ -1117,7 +1088,6 @@ export function text_width(font: any, text: string): number {
     return font.get_rect(text).width;
 }
 
-// ------------------------------------------------------------------------------
 export function fit_text(font: any, text: any, max_width: number): string {
     // truncate with an ellipsis so a label stays inside its cell
     if (text === null || text === undefined) {
@@ -1133,7 +1103,6 @@ export function fit_text(font: any, text: any, max_width: number): string {
     return trimmed + "...";
 }
 
-// ------------------------------------------------------------------------------
 export function wrap_text(font: any, text: string, max_width: number): string[] {
     // word wrap. long single words are truncated
     const lines = [];
@@ -1162,7 +1131,6 @@ export function wrap_text(font: any, text: string, max_width: number): string[] 
     return lines;
 }
 
-// ------------------------------------------------------------------------------
 export class SquadReview {
     // pygame browser for squad_data
 
@@ -1229,7 +1197,6 @@ export class SquadReview {
         this.font_value = pygame.freetype.SysFont(null, 16);
     }
 
-    // --------------------------------------------------------------------------
     sort_value(row: any): any {
         const key = this.sort_column;
         if (py_in(["name", "faction", "type", "members_text", "category"], key)) {
@@ -1241,14 +1208,12 @@ export class SquadReview {
         return row["name"].toLowerCase();
     }
 
-    // --------------------------------------------------------------------------
     ordered_rows(): any[] {
         const rows = this.rows.slice();
         py_sort_inplace(rows, (row: any) => [this.sort_value(row), row["name"].toLowerCase()], this.sort_reverse);
         return rows;
     }
 
-    // --------------------------------------------------------------------------
     matches(row: any, query: string): boolean {
         const parts = [
             row["name"],
@@ -1276,7 +1241,6 @@ export class SquadReview {
         return py_in(haystack, query);
     }
 
-    // --------------------------------------------------------------------------
     filtered_rows(): any[] {
         const query = this.filter_text.trim().toLowerCase();
         const result = [];
@@ -1303,7 +1267,6 @@ export class SquadReview {
         return result;
     }
 
-    // --------------------------------------------------------------------------
     rows_on_screen(): number {
         if (this.mode === "table") {
             return Math.max(1, py_floordiv(BODY_H - TABLE_HEADER_H, TABLE_ROW_H));
@@ -1311,7 +1274,6 @@ export class SquadReview {
         return Math.max(1, py_floordiv(BODY_H - LIST_HEADER_H, LIST_ROW_H));
     }
 
-    // --------------------------------------------------------------------------
     clamp_scroll(): void {
         const window = this.rows_on_screen();
         const limit = Math.max(0, this.filtered_rows().length - window);
@@ -1323,7 +1285,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     reveal_focus(): void {
         const filtered = this.filtered_rows();
         const names = [];
@@ -1342,7 +1303,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     move_focus(delta: number): void {
         const rows = this.filtered_rows();
         if (!py_bool(rows)) {
@@ -1365,14 +1325,12 @@ export class SquadReview {
         this.reveal_focus();
     }
 
-    // --------------------------------------------------------------------------
     show_only(name: string): void {
         this.compared = [name];
         this.focus_name = name;
         this.status = "";
     }
 
-    // --------------------------------------------------------------------------
     show_toggle(name: string): void {
         this.focus_name = name;
         if (py_in(this.compared, name)) {
@@ -1388,7 +1346,6 @@ export class SquadReview {
         this.status = "";
     }
 
-    // --------------------------------------------------------------------------
     compare_visible(): void {
         const rows = this.filtered_rows();
         if (!py_bool(rows)) {
@@ -1411,7 +1368,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     color_for(name: string): any {
         if (!py_in(this.compared, name)) {
             return null;
@@ -1419,7 +1375,6 @@ export class SquadReview {
         return PLOT_COLORS[this.compared.indexOf(name) % PLOT_COLORS.length];
     }
 
-    // --------------------------------------------------------------------------
     set_sort(key: string): void {
         if (this.sort_column === key) {
             this.sort_reverse = !this.sort_reverse;
@@ -1431,7 +1386,6 @@ export class SquadReview {
         this.scroll = 0;
     }
 
-    // --------------------------------------------------------------------------
     mark_header(rect: any, key: string): void {
         // tint the sorted column
         if (this.sort_column !== key) {
@@ -1444,7 +1398,6 @@ export class SquadReview {
         );
     }
 
-    // --------------------------------------------------------------------------
     hit(pos: any): any[] {
         for (let i = this.hot.length - 1; i >= 0; i--) {
             const rect = this.hot[i][0];
@@ -1457,7 +1410,6 @@ export class SquadReview {
         return [null, null];
     }
 
-    // --------------------------------------------------------------------------
     handle_click(pos: any, toggle: boolean): void {
         const found = this.hit(pos);
         const action = found[0];
@@ -1492,7 +1444,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     handle_event(event: any): void {
         if (event.type === pygame.QUIT) {
             this.quit = true;
@@ -1574,7 +1525,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     blit(font: any, text: any, pos: any, color: any): number {
         if (text === null || text === undefined || text === "") {
             return 0;
@@ -1585,7 +1535,6 @@ export class SquadReview {
         return rendered.get_width();
     }
 
-    // --------------------------------------------------------------------------
     blit_in(font: any, text: any, rect: any, color: any, align: string): void {
         if (text === null || text === undefined) {
             text = "";
@@ -1604,7 +1553,6 @@ export class SquadReview {
         this.screen.blit(rendered, [x, y]);
     }
 
-    // --------------------------------------------------------------------------
     chip(label: string, x: number, y: number, active: boolean, action: any, payload: any): number {
         const width = text_width(this.font, label) + 18;
         const rect = pygame.Rect(x, y, width, 26);
@@ -1627,7 +1575,6 @@ export class SquadReview {
         return width;
     }
 
-    // --------------------------------------------------------------------------
     draw_bar(rect: any, fraction: number, color: any): void {
         pygame.draw.rect(this.screen, [232, 230, 224], rect, 0, 3);
         fraction = Math.max(0.0, Math.min(1.0, fraction));
@@ -1639,7 +1586,6 @@ export class SquadReview {
         pygame.draw.rect(this.screen, LINE, rect, 1, 3);
     }
 
-    // --------------------------------------------------------------------------
     render_top(): void {
         this.blit(this.font_title, "squad data", [MARGIN, 12], INK);
         const shown = this.filtered_rows().length;
@@ -1712,13 +1658,11 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     faction_mark(row: any, x: number, y: number, height: number): void {
         const color = dict_get(FACTION_COLOR, row["faction"], MUTED);
         pygame.draw.rect(this.screen, color, pygame.Rect(x, y + 4, 6, height - 8));
     }
 
-    // --------------------------------------------------------------------------
     list_header_rects(panel: any): any[] {
         const y = panel.y;
         const height = LIST_HEADER_H;
@@ -1741,7 +1685,6 @@ export class SquadReview {
         return headers;
     }
 
-    // --------------------------------------------------------------------------
     render_list(): void {
         const panel = pygame.Rect(MARGIN, BODY_Y, LIST_W, BODY_H);
         pygame.draw.rect(this.screen, PANEL, panel);
@@ -1828,7 +1771,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     table_columns(panel: any): any[] {
         const columns: any[] = [
             ["name", "name", 280],
@@ -1857,7 +1799,6 @@ export class SquadReview {
         return laid;
     }
 
-    // --------------------------------------------------------------------------
     render_table(): void {
         const panel = pygame.Rect(MARGIN, BODY_Y, SCREEN_W - MARGIN * 2, BODY_H);
         pygame.draw.rect(this.screen, PANEL, panel);
@@ -1944,7 +1885,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     render_chance_block(rect: any, row: any, swatch: any): void {
         // one squad's 1944 and 1945 chances as two bars
         const label_w = 36;
@@ -1971,7 +1911,6 @@ export class SquadReview {
         this.blit(this.font_small, String(row["chance_1945"]), [bar2.right + 4, y], INK);
     }
 
-    // --------------------------------------------------------------------------
     render_chances(panel: any): void {
         this.blit(this.font, "year chance", [panel.x + 12, panel.y + 8], INK);
         this.blit(
@@ -2023,7 +1962,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     render_roster(panel: any): void {
         pygame.draw.line(
             this.screen, LINE,
@@ -2095,7 +2033,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     render_side(): void {
         const panel = pygame.Rect(
             MARGIN + LIST_W + 10, BODY_Y,
@@ -2114,7 +2051,6 @@ export class SquadReview {
         this.render_roster(pygame.Rect(panel.x, panel.y + chart_h, panel.width, panel.height - chart_h));
     }
 
-    // --------------------------------------------------------------------------
     render_detail(): void {
         const rect = pygame.Rect(MARGIN, DETAIL_Y, SCREEN_W - MARGIN * 2, DETAIL_H);
         pygame.draw.rect(this.screen, PANEL, rect);
@@ -2232,7 +2168,6 @@ export class SquadReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     render_help(): void {
         if (py_bool(this.status)) {
             this.blit(this.font_small, this.status, [MARGIN, SCREEN_H - 18], WARN);
@@ -2247,7 +2182,6 @@ export class SquadReview {
         this.blit(this.font_small, help_text, [MARGIN, SCREEN_H - 18], MUTED);
     }
 
-    // --------------------------------------------------------------------------
     render(): void {
         this.hot = [];
         this.clamp_scroll();
@@ -2267,7 +2201,6 @@ export class SquadReview {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function print_usage(): void {
     console.log("Usage: node ts_build/code/tools/squad_data_tool.js");
     console.log("  http://127.0.0.1:8080/play.html?tool=squad_data_tool");
@@ -2276,7 +2209,6 @@ export function print_usage(): void {
     console.log("  --shots <folder> open a window, save the same views, and exit");
 }
 
-// ------------------------------------------------------------------------------
 export function select_squad(tool: SquadReview, name: string): boolean {
     // focus one squad. returns False when that name is not in the table
     if (!py_in(tool.by_name, name)) {
@@ -2288,7 +2220,6 @@ export function select_squad(tool: SquadReview, name: string): boolean {
     return true;
 }
 
-// ------------------------------------------------------------------------------
 export function save_view(tool: SquadReview, folder: string, filename: string): string {
     tool.render();
     // let the window map before the pixels are copied out
@@ -2302,7 +2233,6 @@ export function save_view(tool: SquadReview, folder: string, filename: string): 
     return out_path;
 }
 
-// ------------------------------------------------------------------------------
 export function render_sample_views(tool: SquadReview, folder: string): void {
     // three views: the squad list, one squad's roster, and the full table
     if (fs.existsSync(folder) === false || fs.statSync(folder).isDirectory() === false) {
@@ -2368,7 +2298,6 @@ export function render_sample_views(tool: SquadReview, folder: string): void {
     console.log("squads with warnings " + String(flagged));
 }
 
-// ------------------------------------------------------------------------------
 export function main(argv?: string[]): void {
     const args = argv === undefined ? process.argv.slice(2) : argv;
     let check = false;

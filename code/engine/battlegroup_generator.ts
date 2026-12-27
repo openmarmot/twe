@@ -94,8 +94,6 @@ function list_has(items: any[], value: any): boolean {
     return items.indexOf(value) !== -1;
 }
 
-// ------------------------------------------------------------------------------
-
 export function get_camo_base_name(squad_name: string): string | null {
     // Return base squad name if this is a camo variant, else None
 
@@ -334,8 +332,6 @@ export function roll_soviet_budget(german_budget_in: any, year: any): number {
     }
     return random.randint(soviet_low, soviet_high);
 }
-
-// ------------------------------------------------------------------------------
 
 export function create_random_battlegroup(faction: string, funds: number, squad_data: any, year: number = 1944): string[] {
     // Create random battlegroup for a faction

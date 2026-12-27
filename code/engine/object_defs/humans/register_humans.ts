@@ -12,7 +12,6 @@ import "./civilian/civilian_shovel_man.js";
 import "./german/heer/german_afv_crew_expert.js";
 import "./german/heer/german_afv_crew_mp40.js";
 import "./german/heer/german_afv_crew_pistol.js";
-import "./german/heer/german_fg42_type2.js";
 import "./german/heer/german_field_commander.js";
 import "./german/heer/german_g41w.js";
 import "./german/heer/german_k43.js";

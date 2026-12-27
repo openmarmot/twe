@@ -106,7 +106,6 @@ export class StrategicMap {
         this.strategic_menu = new StrategicMenu(this);
     }
 
-    //---------------------------------------------------------------------------
     advance_turn(): void {
         // have all the strategic ai take one turn and then update the map
 
@@ -118,7 +117,6 @@ export class StrategicMap {
         }
     }
 
-    //---------------------------------------------------------------------------
     auto_resolve_battles(): void {
 
         this.update_map_data();
@@ -185,7 +183,6 @@ export class StrategicMap {
         this.update_map_data();
     }
 
-    //---------------------------------------------------------------------------
     create_banks(): void {
         // create banks for a new campaign
 
@@ -258,7 +255,6 @@ export class StrategicMap {
         this.banks[bank.name] = bank;
     }
 
-    //---------------------------------------------------------------------------
     create_map_squares(): void {
         // create the map squares and screen positions
 
@@ -327,7 +323,6 @@ export class StrategicMap {
         this.map_squares = flat;
     }
 
-    //------------------------------------------------------------------------------
     create_new_save_file(): void {
         // create a new campaign save file
 
@@ -368,7 +363,6 @@ export class StrategicMap {
         conn.close();
     }
 
-    //---------------------------------------------------------------------------
     create_strategic_ai(): void {
         this.strategic_ai["german"] = new AIFactionStrategic(this, "german");
         this.strategic_ai["german"].treasury_bank_name = "Reichsbank";
@@ -388,7 +382,6 @@ export class StrategicMap {
         this.strategic_ai["civilian"].treasury_account_number = this.banks["Alpen Kreditbank"].create_account();
     }
 
-    //---------------------------------------------------------------------------
     generate_initial_civilians(): void {
 
         // regular civilians are added as part of initial map object generation
@@ -406,7 +399,6 @@ export class StrategicMap {
         random.choice(this.map_squares).map_objects.push(new MapObject("civilian_shovel_man", "", coords, rotation, []));
     }
 
-    //---------------------------------------------------------------------------
     generate_initial_map_features(): void {
         // generate map feature placement
 
@@ -461,7 +453,6 @@ export class StrategicMap {
         }
     }
 
-    //---------------------------------------------------------------------------
     generate_initial_map_objects(): void {
         // generate objects for the map features
 
@@ -485,7 +476,6 @@ export class StrategicMap {
         }
     }
 
-    //------------------------------------------------------------------------------
     generate_initial_units(): void {
         // generate and place the inital units for each side
         // - german -
@@ -547,7 +537,6 @@ export class StrategicMap {
         // - civilian -
     }
 
-    //---------------------------------------------------------------------------
     generate_save_filename(length: number = 8): string {
         // Characters to choose from
         const chars = ASCII_LETTERS + DIGITS;
@@ -563,7 +552,6 @@ export class StrategicMap {
         return "saves/save_" + timestamp + "_" + random_part + ".sqlite";
     }
 
-    //---------------------------------------------------------------------------
     get_map_names_from_tables(): string[] {
         const connection = sqlite_connect(this.save_file_name);
 
@@ -585,7 +573,6 @@ export class StrategicMap {
         return table_names;
     }
 
-    //---------------------------------------------------------------------------
     handle_keydown(key: any): void {
         // handle keydown events. called by graphics engine
         // these are for one off (not repeating) key presses
@@ -593,7 +580,6 @@ export class StrategicMap {
         this.strategic_menu.handle_input(key);
     }
 
-    //---------------------------------------------------------------------------
     load_campaign_from_save(save_file_name: any): void {
         // load a campaign from file and initialize strategic map
         this.save_file_name = save_file_name;
@@ -602,7 +588,6 @@ export class StrategicMap {
         const conn = sqlite_connect(this.save_file_name);
         const cursor = conn.cursor();
 
-        // create map squares
         this.create_map_squares();
 
         // -- load map square data --
@@ -639,7 +624,6 @@ export class StrategicMap {
             }
         }
 
-        // update map data
         this.update_map_data();
 
         // -- load bank data --
@@ -721,7 +705,6 @@ export class StrategicMap {
         conn.close();
     }
 
-    //------------------------------------------------------------------------------
     load_world(map_square: any, spawn_faction: any): void {
         // called by strategic_menu. handles handoff from strategic map to world mode and loads a map->world
 
@@ -733,7 +716,6 @@ export class StrategicMap {
         this.graphics_engine.load_world(spawn_faction, map_square.name, map_square.map_objects, defending_faction);
     }
 
-    //------------------------------------------------------------------------------
     save_all_maps(): void {
         // save all maps to sqlite
 
@@ -790,7 +772,6 @@ export class StrategicMap {
         conn.close();
     }
 
-    //------------------------------------------------------------------------------
     save_and_exit_game(): void {
         // saves all maps and exits game
 
@@ -806,7 +787,6 @@ export class StrategicMap {
         this.graphics_engine.quit = true;
     }
 
-    //------------------------------------------------------------------------------
     save_banks(): void {
         // save banks and bank accounts
 
@@ -894,7 +874,6 @@ export class StrategicMap {
         conn.close();
     }
 
-    //---------------------------------------------------------------------------
     save_everything(): void {
         // save all the campaign things
         this.save_all_maps();
@@ -902,7 +881,6 @@ export class StrategicMap {
         this.save_strategic_ai();
     }
 
-    //------------------------------------------------------------------------------
     save_strategic_ai(): void {
         const conn = sqlite_connect(this.save_file_name);
         const cursor = conn.cursor();
@@ -938,44 +916,34 @@ export class StrategicMap {
         conn.close();
     }
 
-    //---------------------------------------------------------------------------
     start_new_campaign(): void {
         this.save_file_name = this.generate_save_filename();
 
         // create the sql database file
         this.create_new_save_file();
 
-        // create map squares
         this.create_map_squares();
 
-        // create banks
         this.create_banks();
 
-        // create strategic ai
         this.create_strategic_ai();
 
-        // generate initial map features
         this.generate_initial_map_features();
 
-        // generate map objects for the features
         this.generate_initial_map_objects();
 
-        // generate initial civilian pop
         this.generate_initial_civilians();
 
         // decide on and place initial troops
         this.generate_initial_units();
 
-        // update map data
         this.update_map_data();
 
-        // save everything
         this.save_everything();
 
         // load specific map player is in
     }
 
-    //------------------------------------------------------------------------------
     unload_world(): void {
         // unload world to the correct map_square and make the transition to the strategic map
 
@@ -1001,7 +969,6 @@ export class StrategicMap {
             // update map data everywhere
             this.update_map_data();
 
-            // save everything
             this.save_everything();
 
             // reset strategic menus
@@ -1012,11 +979,9 @@ export class StrategicMap {
         }
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
     }
 
-    //---------------------------------------------------------------------------
     update_map_data(): void {
         // update map_square data that is map_object dependent
         // once all map objects are loaded, update the map control

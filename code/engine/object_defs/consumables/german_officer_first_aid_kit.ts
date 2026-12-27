@@ -1,9 +1,3 @@
-/**
- * german_officer_first_aid_kit object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../world_object.js";
 import { AIMedical } from "../../../ai/ai_medical.js";

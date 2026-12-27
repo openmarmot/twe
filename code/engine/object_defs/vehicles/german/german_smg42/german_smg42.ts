@@ -1,10 +1,3 @@
-/**
- * 
- * german_smg42 object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_bool, py_eq, py_float } from "../../../../../ts_compat/py_runtime.js";
 import { py_range } from "../../../../../ts_compat/python_semantics.js";
 import * as random from "../../../../../ts_compat/random.js";

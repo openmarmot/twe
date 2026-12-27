@@ -61,7 +61,6 @@ export function csv_string(dict_list: any[]): string {
     return lines.join("\r\n") + "\r\n";
 }
 
-// ---------------------------------------------------------------------------
 export function add_data(classification: string, data: string, print_message: boolean): void {
     // add log data
     // classification : error/warn/info
@@ -78,7 +77,6 @@ export function add_data(classification: string, data: string, print_message: bo
     }
 }
 
-// ---------------------------------------------------------------------------
 export function export_to_csv(dict_list: any[], filename_prefix: string): string | undefined {
     // export to csv
     // Get current date and time for filename
@@ -99,7 +97,6 @@ export function export_to_csv(dict_list: any[], filename_prefix: string): string
     return filename;
 }
 
-// ---------------------------------------------------------------------------
 export function export_all(): void {
     // export all data
     // this is called when exiting the world from world_menu human menu

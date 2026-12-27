@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 //import built in modules
 
 //import custom packages
@@ -115,7 +109,6 @@ export class WorldGridSquare {
         this.grid_manager = null;
     }
 
-    //---------------------------------------------------------------------------
     add_wo_object(wo_object: any): void {
         //  add a wo_object to the grid square
         if (this.wo_objects.indexOf(wo_object) === -1) {
@@ -161,12 +154,10 @@ export class WorldGridSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     compute_terrain_values(): void {
         // compute terrain values
 
         // this is a layered overwriting approach.
-
 
         // terrain types
         // 0 -(default) open ground
@@ -216,7 +207,6 @@ export class WorldGridSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     stamp_road(wo: any): void {
         const def = road_type_for_identity(wo.world_builder_identity);
         if (def === null) {
@@ -238,7 +228,6 @@ export class WorldGridSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     get_terrain_type(world_coords: number[]): number {
         // Get terrain type at local coordinates within this square (0..grid_size).
         //
@@ -261,7 +250,6 @@ export class WorldGridSquare {
         return this.terrain_types[idx];
     }
 
-    //---------------------------------------------------------------------------
     remove_wo_object(wo_object: any): void {
         if (this.wo_objects.indexOf(wo_object) !== -1) {
             list_remove(this.wo_objects, wo_object);
@@ -306,7 +294,6 @@ export class WorldGridSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     set_terrain_in_oriented_rect(
         world_coords: number[], rotation: number,
         half_length: number, half_width: number, new_type: number
@@ -337,7 +324,6 @@ export class WorldGridSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     set_terrain_in_axis_rect(
         world_coords: number[], along_x: boolean,
         half_length: number, half_width: number, new_type: number
@@ -365,7 +351,6 @@ export class WorldGridSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     set_terrain_in_t_branch(
         world_coords: number[], rotation: number,
         half_length: number, half_width: number
@@ -392,7 +377,6 @@ export class WorldGridSquare {
         );
     }
 
-    //---------------------------------------------------------------------------
     set_terrain_in_radius(world_coords: number[], radius: number, new_type: number): void {
         const local_x = world_coords[0] - this.top_left[0];
         const local_y = world_coords[1] - this.top_left[1];
@@ -417,7 +401,6 @@ export class WorldGridSquare {
         }
     }
 
-    //---------------------------------------------------------------------------
     get_projectile_collision_objects(): any[] {
         // Hot path for bullets. Squares with no overhanging wings return the
         // live collision list. Otherwise a concat is cached until the square
@@ -433,7 +416,6 @@ export class WorldGridSquare {
         return this.projectile_collision_cache;
     }
 
-    //---------------------------------------------------------------------------
     switch_to_visible(): void {
         // switch to visible and handle any one off visual updates
 

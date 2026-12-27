@@ -69,7 +69,6 @@ function py_in(seq: any[], item: any): boolean {
     return seq.indexOf(item) !== -1;
 }
 
-// ------------------------------------------------------------------------------
 export function wrap_menu_text(text: any, width: number = 58): string[] {
     // word wrap a block of text for the menu text_queue
     const lines: string[] = [];
@@ -106,7 +105,6 @@ export function wrap_menu_text(text: any, width: number = 58): string[] {
     return lines;
 }
 
-
 // rows on one custom-scenario page. up and down move the selection.
 // left and right change page.
 export const CUSTOM_PAGE_SIZE = 8;
@@ -114,8 +112,6 @@ export const CUSTOM_PAGE_SIZE = 8;
 // wide enough for a German column and a Soviet column on the briefing
 export const QUICK_BATTLE_TWO_COLUMN_WIDTH = 1000;
 
-
-// ------------------------------------------------------------------------------
 export function format_squad_amount_header(cost_label: any): string {
     // column titles aligned with format_squad_amount_line
     return (
@@ -129,8 +125,6 @@ export function format_squad_amount_header(cost_label: any): string {
     );
 }
 
-
-// ------------------------------------------------------------------------------
 export function format_squad_amount_line(selected: any, slot: any, count: any, cost: any, squad_type: any, name: any): string {
     // one custom-scenario row. the point figure sits on the left.
     let marker: string;
@@ -156,8 +150,6 @@ export function format_squad_amount_line(selected: any, slot: any, count: any, c
     );
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_side_label(faction: any): string {
     // display name for a quick-battle faction key
     if (faction === "german") {
@@ -175,8 +167,6 @@ export function quick_battle_side_label(faction: any): string {
     return py_capitalize(py_str(faction));
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_names_for_faction(names: any, faction: any): string[] {
     // squad names from a mixed list that belong to one faction
     const picked: string[] = [];
@@ -192,8 +182,6 @@ export function quick_battle_names_for_faction(names: any, faction: any): string
     return picked;
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_force_lines(names: any): any[] {
     // count lines for one force list, still grouped by squad type
     if (!py_bool(names)) {
@@ -219,8 +207,6 @@ export function quick_battle_force_lines(names: any): any[] {
     return lines;
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_count_label(count: number): string {
     // squad count for a section header
     let word: string;
@@ -232,8 +218,6 @@ export function quick_battle_count_label(count: number): string {
     return py_str(count) + " " + word;
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_section_line(label: any, count: any): any {
     // a section header the briefing underlines. the rule is shorter than
     // the line under the faction name.
@@ -243,8 +227,6 @@ export function quick_battle_section_line(label: any, count: any): any {
     };
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_side_lines(main_names: any, rein_names: any): any[] {
     // main force, then reinforcements when that side has any
     let main_count: number;
@@ -269,8 +251,6 @@ export function quick_battle_side_lines(main_names: any, rein_names: any): any[]
     return lines;
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_page_count(lengths: any, page_size: number): number {
     // how many pages the longer column needs
     if (page_size < 1) {
@@ -290,8 +270,6 @@ export function quick_battle_page_count(lengths: any, page_size: number): number
     return pages;
 }
 
-
-// ------------------------------------------------------------------------------
 export function quick_battle_page_slice(lines: any[], page: number, page_size: number): any[] {
     // one page of column lines. a short column is blank on later pages.
     if (page < 0) {
@@ -306,7 +284,6 @@ export function quick_battle_page_slice(lines: any[], page: number, page_size: n
     }
     return lines.slice(start, start + page_size);
 }
-
 
 export class GameMenu {
     // in game menu
@@ -334,7 +311,6 @@ export class GameMenu {
     quick_side: any;
     quick_columns: any;
 
-    //---------------------------------------------------------------------------
     constructor(graphics_engine: any) {
 
         this.active_menu = "start"; // which menu type (debug/weapon/vehicle/etc)
@@ -375,7 +351,6 @@ export class GameMenu {
         this.start_menu("none");
     }
 
-    //---------------------------------------------------------------------------
     handle_input(key: any): void {
         // handle input from the user
         // called by graphics_2d_pygame when there is a suitable key press
@@ -400,7 +375,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     change_menu(menu_name: any): void {
         // change the menu to the specified menu
         this.menu_state = "none";
@@ -412,7 +386,6 @@ export class GameMenu {
         this.handle_input(null);
     }
 
-    //---------------------------------------------------------------------------
     deactivate_menu(): void {
         // deactivate the menu
         this.active_menu = "none";
@@ -421,7 +394,6 @@ export class GameMenu {
         this.quick_columns = null;
     }
 
-    //---------------------------------------------------------------------------
     load_save_menu(key: any): void {
         // load save menu
         if (this.menu_state === "none") {
@@ -470,7 +442,6 @@ export class GameMenu {
                     }
                 }
 
-
                 if (key !== null) {
                     if (py_isdigit(key)) {
                         const key_index = py_int(key) - 1;
@@ -492,7 +463,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     start_menu(key: any): void {
         // start menu
         if (this.menu_state === "none") {
@@ -586,7 +556,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     scenario_menu(key: any): void {
         // browse and start a predefined scenario
 
@@ -678,7 +647,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_menu(key: any): void {
         // pick a year and points, edit the rolled squad lists, then start
 
@@ -718,7 +686,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_reset(): void {
         // default year, points, and empty lists
         this.custom_year = 1944;
@@ -733,7 +700,6 @@ export class GameMenu {
         this.custom_notice = "";
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_set_points(points: any): void {
         // keep the budget on a 500 point step between 500 and 20000
         try {
@@ -753,7 +719,6 @@ export class GameMenu {
         this.custom_points = py_int(points / 500) * 500;
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_apply_roll(result: any): void {
         // store a fresh roll for both sides
         const sides = ["german", "soviet"];
@@ -772,7 +737,6 @@ export class GameMenu {
         this.custom_side = "german";
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_side_total_line(side: any, mark: boolean = true): string {
         // live point total for one side, next to the budget it was rolled from
         const total = world_builder.squad_force_cost(
@@ -804,7 +768,6 @@ export class GameMenu {
         );
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_clamp_index(): void {
         // keep the selected row inside the side that is on screen
         const side = this.custom_side;
@@ -823,7 +786,6 @@ export class GameMenu {
         this.custom_index[side] = index;
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_selected_name(): any {
         // squad name on the selected row, or None when that side is empty
         const order = this.custom_order[this.custom_side];
@@ -834,7 +796,6 @@ export class GameMenu {
         return order[this.custom_index[this.custom_side]];
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_page(length: number, index: number): number[] {
         // page, page count, and the slice of rows that fit on one screen
         const page_size = CUSTOM_PAGE_SIZE;
@@ -857,7 +818,6 @@ export class GameMenu {
         return [page, pages, start, end];
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_shift_index(index: number, length: number, key: any): number {
         // move a list cursor. up and down by one, left and right by a page.
         if (length <= 0) {
@@ -900,7 +860,6 @@ export class GameMenu {
         return index;
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_related_count(name: any): number {
         // copies of this squad already fielded, including camo skins
         const counts = this.custom_counts[this.custom_side];
@@ -915,7 +874,6 @@ export class GameMenu {
         return total;
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_give_squad(name: any, amount: number): void {
         // add or remove copies of one squad on the side being edited
         if (name === null || amount === 0) {
@@ -950,7 +908,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_open_add(): void {
         // catalog of squads this side can field in the chosen year
         this.custom_catalog = world_builder.custom_scenario_squad_choices(
@@ -960,7 +917,6 @@ export class GameMenu {
         this.menu_state = "add";
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_choice_line(key_label: any, text: any, selected: any): string {
         // a setup-screen choice. the current one is marked
         let line = key_label + " - " + text;
@@ -970,7 +926,6 @@ export class GameMenu {
         return line;
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_draw_setup(): void {
         // year and point budget
         const ranged = world_builder.custom_scenario_budget_range(
@@ -1027,7 +982,6 @@ export class GameMenu {
         this.text_queue.push("Esc - Main menu");
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_draw_edit(): void {
         // squad counts for the side being edited, and both point totals
         this.custom_scenario_clamp_index();
@@ -1112,7 +1066,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_draw_add(): void {
         // every squad this side can field. adding one updates the point total.
         const length = this.custom_catalog.length;
@@ -1190,7 +1143,6 @@ export class GameMenu {
         this.text_queue.push("Esc - Main menu");
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_draw_confirm_roll(): void {
         // confirm replacing both edited lists
         this.text_queue = [];
@@ -1211,7 +1163,6 @@ export class GameMenu {
         this.text_queue.push("0 - Keep the current lists");
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_draw_play_as(): void {
         // who the player spawns as
         this.text_queue = [];
@@ -1232,7 +1183,6 @@ export class GameMenu {
         this.text_queue.push("0 - Back");
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_handle_setup(key: any): void {
         // year, budget, then roll
         if (key === null || key === "none") {
@@ -1262,7 +1212,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_handle_edit(key: any): void {
         // change counts, switch side, or leave for add / roll / start
         if (key === null || key === "none") {
@@ -1310,7 +1259,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_handle_add(key: any): void {
         // add one copy of a catalog squad. the point total updates on the draw.
         if (key === null || key === "none") {
@@ -1340,7 +1288,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_handle_confirm_roll(key: any): void {
         // replace both lists, or go back
         if (key === null || key === "none") {
@@ -1358,7 +1305,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     custom_scenario_handle_play_as(key: any): void {
         // spawn faction, then load the battle from the edited lists
         if (key === null || key === "none") {
@@ -1391,7 +1337,6 @@ export class GameMenu {
         );
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_roll(): void {
         // roll both sides. the map is built later, when the battle starts.
         this.quick_forces = world_builder.roll_quick_battle_forces(
@@ -1401,7 +1346,6 @@ export class GameMenu {
         this.quick_side = "german";
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_two_columns(): boolean {
         // true when the window can show German and Soviet side by side
         const size = this.graphics_engine.screen_size;
@@ -1411,7 +1355,6 @@ export class GameMenu {
         return py_int(size[0]) >= QUICK_BATTLE_TWO_COLUMN_WIDTH;
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_sides(): string[] {
         // german and soviet, plus any other faction that actually rolled
         const sides = ["german", "soviet"];
@@ -1433,7 +1376,6 @@ export class GameMenu {
         return sides;
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_side_names(faction: any): any[] {
         // main-force names and reinforcement names for one side
         const forces = this.quick_forces;
@@ -1449,7 +1391,6 @@ export class GameMenu {
         return [main, rein];
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_defender_line(): string {
         // who holds the map, using the same words as the scenario menu
         let faction = "none";
@@ -1462,7 +1403,6 @@ export class GameMenu {
         return quick_battle_side_label(faction) + " defending";
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_map_line(): string {
         // map areas picked with this roll
         let areas: any[] = [];
@@ -1479,7 +1419,6 @@ export class GameMenu {
         return "Map: " + parts.join(", ");
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_faction_budget(faction: any): any {
         // point budget rolled for this side. test battles have none.
         const forces = this.quick_forces;
@@ -1500,7 +1439,6 @@ export class GameMenu {
         return budget;
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_title(): string {
         // heading for the battle that was picked
         const option = py_str(this.quick_battle_option);
@@ -1513,7 +1451,6 @@ export class GameMenu {
         return "Quick Battle";
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_handle_briefing(key: any): void {
         // page, roll again, or start the battle with the forces on screen
         if (key === null || key === "none") {
@@ -1548,7 +1485,6 @@ export class GameMenu {
         }
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_start(): void {
         // load the map from the roll on screen. do not roll again.
         if (this.quick_forces === null) {
@@ -1560,7 +1496,6 @@ export class GameMenu {
         this.graphics_engine.load_quick_battle_forces(faction, forces);
     }
 
-    //---------------------------------------------------------------------------
     quick_battle_draw_briefing(): void {
         // header, one column per side, and the keys that leave this screen
         if (this.quick_forces === null) {
@@ -1653,7 +1588,6 @@ export class GameMenu {
         };
     }
 
-    //---------------------------------------------------------------------------
     update(_time_passed_seconds: any): void {
         // update
 

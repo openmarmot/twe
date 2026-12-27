@@ -24,15 +24,12 @@
  * the load returns without switching mode, so the main loop can exit.
  */
 
-// import built in modules
 import * as os from "../ts_compat/os_shim.js";
 import * as threading from "../ts_compat/threading.js";
 import * as random from "../ts_compat/random.js";
 
-// import pip packages
 import * as pygame from "../ts_compat/pygame_shim.js";
 
-// import custom packages
 import * as math_2d from "./math_2d.js";
 import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
@@ -494,7 +491,6 @@ export class Graphics_2D_Pygame {
         this.menu_background_rect = null;
     }
 
-    // ------------------------------------------------------------------------------
     create_screenshot(): void {
         if (this.screenshot_folder === null) {
             this.screenshot_folder = "game_screenshots/" + stamp_folder(new Date());
@@ -506,14 +502,12 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     get_mouse_screen_coords(): number[] {
         // return mouse screen coordinates
         const pos = pygame.mouse.get_pos();
         return [pos[0], pos[1]];
     }
 
-    // ------------------------------------------------------------------------------
     get_translation(): number[] {
         // returns integer translation for world to screen coords.
         //
@@ -532,7 +526,6 @@ export class Graphics_2D_Pygame {
         return [this.screen_center[0] - cam_x, this.screen_center[1] - cam_y];
     }
 
-    // ------------------------------------------------------------------------------
     handle_input(): void {
         // handle input from user
 
@@ -631,7 +624,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     load_all_images(folder_path: string, overwrite: boolean = true): void {
         // Recursively load PNG images from folder_path into pygame.
         //
@@ -684,7 +676,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     _consume_quit(): boolean {
         // event.get() empties the queue. A QUIT in that batch has to set
         // quit before the events are discarded, or the main loop keeps
@@ -701,7 +692,6 @@ export class Graphics_2D_Pygame {
         return this.quit === true;
     }
 
-    // ------------------------------------------------------------------------------
     _finish_loading_thread(thread: threading.Thread): void {
         // start() has already run the worker. One pump, then stop.
         // A tight loop while is_alive() stays true never returns to the
@@ -725,7 +715,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     load_battle_from_thread(
         player_spawn_faction: any, target: any, args: any[], loading_text: string
     ): void {
@@ -770,7 +759,6 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     load_quick_battle(player_spawn_faction: any, battle_option: any): void {
         // load a quick battle, skipping the pre-battle squad screen
 
@@ -785,7 +773,6 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     load_quick_battle_forces(player_spawn_faction: any, forces: any): void {
         // load a quick battle from the roll already shown on the menu
 
@@ -800,7 +787,6 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     load_scenario(player_spawn_faction: any, scenario: any): void {
         // load a predefined scenario
 
@@ -814,7 +800,6 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     load_custom_scenario(
         player_spawn_faction: any, year: any, german_squads: any, soviet_squads: any
     ): void {
@@ -830,7 +815,6 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     load_world(
         player_spawn_faction: any, map_square_name: any, map_objects: any, defending_faction: any
     ): void {
@@ -871,7 +855,6 @@ export class Graphics_2D_Pygame {
         this.switch_mode(1);
     }
 
-    // ------------------------------------------------------------------------------
     render(): void {
 
         if (this.mode === 0) {
@@ -885,14 +868,12 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     _font_height(font: any): number {
         // pixel height of a menu font, from a line with ascenders and descenders
 
         return font.get_rect("Ag").height;
     }
 
-    // ------------------------------------------------------------------------------
     briefing_fact_rows(facts: any, width: number): any[] {
         // wrap the header facts into rows that fit the screen
 
@@ -921,7 +902,6 @@ export class Graphics_2D_Pygame {
         return rows;
     }
 
-    // ------------------------------------------------------------------------------
     briefing_footer_rows(items: any, width: number): any[] {
         // lay the control hints in rows, keeping each hint in one piece
 
@@ -949,7 +929,6 @@ export class Graphics_2D_Pygame {
         return rows;
     }
 
-    // ------------------------------------------------------------------------------
     briefing_layout(banner: any, footer_items: any): any {
         // pixel positions and page size for the quick battle squad screen
 
@@ -1004,7 +983,6 @@ export class Graphics_2D_Pygame {
         };
     }
 
-    // ------------------------------------------------------------------------------
     fit_menu_line(text: any, max_width: number, font: any = null): string {
         // shorten a menu line so it stays inside a column
 
@@ -1031,7 +1009,6 @@ export class Graphics_2D_Pygame {
         return "";
     }
 
-    // ------------------------------------------------------------------------------
     render_quick_battle_briefing(): void {
         // both sides' squads, on white so the names stay readable
 
@@ -1223,7 +1200,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     render_mode_0(): void {
         // render mode 0 : main game menu
         if (
@@ -1248,7 +1224,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     blit_tactical_ground(): void {
         // one world-locked fill of the seamless steppe tile. headless Node
         // has no canvas, so fill_world_pattern falls back to the earth tone.
@@ -1263,7 +1238,6 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     render_mode_1(): void {
         // render mode 1 : tactical mode
 
@@ -1384,7 +1358,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     render_mode_2(): void {
         // render mode 3 : strategic mode
 
@@ -1451,7 +1424,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     render_mode_3(): void {
         // render mode 4 : vehicle diagnostic overlay
         render_vehicle_diagnostics(this);
@@ -1463,7 +1435,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     fit_vehicle_diagnostics_diagram(): void {
         // Fit the inspected vehicle and its hit arrows inside the diagram card.
         // World zoom can be larger than that card, which cropped long hulls
@@ -1502,7 +1473,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     update_vehicle_diagnostics_render(): void {
         // convert world coordinates to screen coordinates for vehicle diagnostics
         if (this.mode !== 3) {
@@ -1553,7 +1523,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     blit_world_object(wo: any): void {
         // blit a world object so its rotation origin lands on screen_coords
         let source_size = null;
@@ -1580,7 +1549,6 @@ export class Graphics_2D_Pygame {
         );
     }
 
-    // ------------------------------------------------------------------------------
     update_image_blit_offset(wo: any, obj_scale: number): void {
         // set blit offset so image_rotation_offset stays on screen_coords.
         //
@@ -1608,7 +1576,6 @@ export class Graphics_2D_Pygame {
         ];
     }
 
-    // ------------------------------------------------------------------------------
     image_cache_get(key: string): any {
         if (!this.image_cache.has(key)) {
             return undefined;
@@ -1675,7 +1642,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ---------------------------------------------------------------------------
     select_closest_object_with_mouse(mouse_coords: number[]): void {
         let possible_objects: any[] = [];
 
@@ -1743,7 +1709,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     set_background_image(image_name: string): void {
         // sets and scales the background image
         // Load and scale the menu background image, preserving aspect ratio
@@ -1788,7 +1753,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     switch_mode(desired_mode: number): void {
         // switch the graphic engine mode
 
@@ -1837,7 +1801,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     update(): void {
         // any misc updating that needs to be done
         this.handle_input();
@@ -1916,7 +1879,6 @@ export class Graphics_2D_Pygame {
         }
     }
 
-    // ------------------------------------------------------------------------------
     update_render_info(): void {
         // checks if world objects are within the viewable screen area,
         // and if so, translates their world coordinates to screen coordinates

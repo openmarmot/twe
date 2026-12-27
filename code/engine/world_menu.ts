@@ -9,11 +9,9 @@
  * a lot of game logic here
  */
 
-// import built in modules
 import * as random from "../ts_compat/random.js";
 import { copy } from "../ts_compat/copy.js";
 
-// import custom packages
 import * as world_builder from "./world_builder.js";
 import * as math_2d from "./math_2d.js";
 import * as world_radio from "./world_radio.js";
@@ -24,8 +22,6 @@ import { dict_has, py_bool, py_floordiv, py_int, py_round_int } from "../ts_comp
 import { py_float_str, py_is_float_field, py_mapping_get, py_print, py_str, py_str_num, py_str_round } from "../ts_compat/py_runtime.js";
 
 void world_radio;
-
-// global variables
 
 function py_stat(ai: any, field: string, digits: number): string {
     // str(round(field, digits)). The field starts as an int and becomes a
@@ -40,7 +36,6 @@ function py_isdigit(value: any): boolean {
 function py_contains(seq: any[], item: any): boolean {
     return seq.indexOf(item) !== -1;
 }
-
 
 export class World_Menu {
     // in game menu
@@ -60,7 +55,6 @@ export class World_Menu {
     text_queue: any[];
     death_respawn_choices: any[];
 
-    // ---------------------------------------------------------------------------
     constructor(World: any) {
         // called/created by world.__init__
 
@@ -92,7 +86,6 @@ export class World_Menu {
         this.text_queue = [];
     }
 
-    // ---------------------------------------------------------------------------
     handle_input(key: any): void {
         // called by graphics_2d_pygame when there is a suitable key press
         // key is a string corresponding to the actual key being pressed
@@ -167,7 +160,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     activate_menu(SELECTED_OBJECT: any): void {
         // takes in a object that was mouse clicked on and returns a appropriate context menu
 
@@ -223,7 +215,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     change_menu(menu_name: any): void {
         // change the menu to the specified menu
         this.menu_state = "none";
@@ -233,7 +224,6 @@ export class World_Menu {
         this.handle_input(null);
     }
 
-    // ---------------------------------------------------------------------------
     change_vehicle_role_menu(key: any): void {
         this.text_queue = [];
         this.text_queue.push("-- Change Vehicle Role --");
@@ -267,7 +257,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     coffee_grinder_menu(key: any): void {
         this.text_queue.push("-- Coffee Grinder Menu --");
 
@@ -315,7 +304,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     consumable_menu(key: any): void {
         const distance = math_2d.get_distance(
             this.world.player.world_coords, this.selected_object.world_coords
@@ -350,7 +338,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     activate_vehicle_reload_menu(vehicle: any, turret: any): void {
         // open ammo type selection menu for vehicle gun reload
         // called by ai_human.handle_player_reload
@@ -369,7 +356,6 @@ export class World_Menu {
         this.vehicle_reload_menu(null);
     }
 
-    // ---------------------------------------------------------------------------
     append_wallet_lines(wallet: any): void {
         // append wallet contents to the current text_queue
         if (!py_bool(wallet)) {
@@ -384,7 +370,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     deactivate_menu(...extra: any[]): void {
         if (extra.length > 0) {
             throw new TypeError(
@@ -402,7 +387,6 @@ export class World_Menu {
         this.reload_menu_options = [];
     }
 
-    // ---------------------------------------------------------------------------
     death_menu(key: any): void {
         // menu options for when player dies
         if (this.menu_state === "none") {
@@ -504,7 +488,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     debug_menu(key: any): void {
         const spawn_at = (dx: number, dy: number, kind: string): any => {
             return world_builder.spawn_object(
@@ -918,7 +901,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     eat_drink_menu(key: any): void {
 
         this.text_queue = [];
@@ -958,7 +940,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     engine_menu(key: any): void {
         if (dict_has(this.world.player.ai.memory, "task_vehicle_crew")) {
             const vehicle = this.world.player.ai.memory["task_vehicle_crew"][
@@ -1020,7 +1001,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     exit_world_menu(key: any): void {
         // handle exiting the world -> strategic map
         this.text_queue = [];
@@ -1051,7 +1031,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     first_aid_menu(key: any): void {
 
         this.text_queue = [];
@@ -1091,7 +1070,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     fuel_menu(key: any): void {
         // to get to this menu you have to be holding a container with fuel and clicking a vehicle
         // no need for a menu state
@@ -1128,7 +1106,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     generic_item_menu(key: any): void {
         const distance = math_2d.get_distance(
             this.world.player.world_coords, this.selected_object.world_coords
@@ -1169,7 +1146,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     gun_menu(key: any): void {
         const distance = math_2d.get_distance(
             this.world.player.world_coords, this.selected_object.world_coords
@@ -1196,7 +1172,6 @@ export class World_Menu {
             }
         }
 
-        // ---------------------------------------------------------------------------
     }
 
     hit_marker_menu(key: any): void {
@@ -1229,12 +1204,10 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     human_menu(key: any): void {
 
         this.text_queue = [];
 
-        // get distance
         let distance = math_2d.get_distance(
             this.world.player.world_coords, this.selected_object.world_coords
         );
@@ -1514,7 +1487,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     radio_menu(key: any): void {
 
         this.text_queue = [];
@@ -1615,7 +1587,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     squad_menu(key: any): void {
         const distance = math_2d.get_distance(
             this.world.player.world_coords, this.selected_object.world_coords
@@ -1662,7 +1633,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     storage_menu(key: any): void {
         const distance = math_2d.get_distance(
             this.world.player.world_coords, this.selected_object.world_coords
@@ -1872,7 +1842,6 @@ export class World_Menu {
         }
     }
 
-    // --------------------------------------------------------------------------
     display_recent_hits(vehicle_obj: any, text_index: number = -1): any {
         // Display most recent hits, prioritizing penetrated ones
         if (vehicle_obj.ai.collision_log.length === 0) {
@@ -1916,7 +1885,6 @@ export class World_Menu {
         return text_index;
     }
 
-    // --------------------------------------------------------------------------
     translate_key_to_array_position(key: any): any {
         // translates a key string to a array position
         let temp = null;
@@ -1943,7 +1911,6 @@ export class World_Menu {
         return temp;
     }
 
-    // ---------------------------------------------------------------------------
     _build_reload_options_for_weapon(
         weapon: any, vehicle: any, weapon_label: any, reload_action: any
     ): any[] {
@@ -1996,7 +1963,6 @@ export class World_Menu {
         return options;
     }
 
-    // ---------------------------------------------------------------------------
     vehicle_reload_menu(key: any): void {
         // ammo type selection for player vehicle gun reload
         // opened via activate_vehicle_reload_menu when player hits R as gunner
@@ -2089,7 +2055,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     vehicle_menu(key: any): void {
         const distance = math_2d.get_distance(
             this.world.player.world_coords, this.selected_object.world_coords
@@ -2159,7 +2124,6 @@ export class World_Menu {
                     return;
                 }
                 if (key === "2") {
-                    // enter the vehicle
                     this.world.player.ai.switch_task_enter_vehicle(
                         this.selected_object, null
                     );
@@ -2262,7 +2226,6 @@ export class World_Menu {
                     this.change_menu("change_vehicle_role");
                 }
                 if (key === "2") {
-                    // exit the vehicle
                     this.world.player.ai.switch_task_exit_vehicle();
                     this.world.display_vehicle_text = false;
                     this.world.text_queue.push("[ You exit the vehicle ]");
@@ -2369,7 +2332,6 @@ export class World_Menu {
         }
     }
 
-    // ---------------------------------------------------------------------------
     open_trade_menu(trader: any): void {
         // open the trade menu with the given trader world object
         if (py_contains(["death", "start"], this.active_menu)) {
@@ -2384,7 +2346,6 @@ export class World_Menu {
         this.trade_menu(null);
     }
 
-    // ---------------------------------------------------------------------------
     trade_menu(_key: any): void {
         // trade menu. shows player and trader wallets
         this.text_queue = [];
@@ -2409,7 +2370,6 @@ export class World_Menu {
         this.text_queue.push("esc - close");
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
 
         // make the menu auto close after a period of time

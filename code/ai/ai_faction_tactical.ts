@@ -4,13 +4,11 @@
  * notes : AI that controls all a factions squads on the tactical map
  */
 
-// import built in modules
 import * as random from "../ts_compat/random.js";
 import { copy } from "../ts_compat/copy.js";
 import { PyError, dict_has, py_bool } from "../ts_compat/python_semantics.js";
 import { py_eq, py_mapping_get, py_print } from "../ts_compat/py_runtime.js";
 
-// import custom packages
 import * as squad_builder from "../engine/squad_builder.js";
 import * as math_2d from "../engine/math_2d.js";
 import { AISquad } from "./ai_squad.js";
@@ -18,8 +16,6 @@ import * as world_builder from "../engine/world_builder.js";
 import { TacticalOrder } from "../engine/tactical_order.js";
 import { VehicleOrder } from "../engine/vehicle_order.js";
 import { FireMission } from "../engine/fire_mission.js";
-
-// global variables
 
 function cycle(iterable: any[]): { next: () => any } {
     // itertools.cycle. An empty iterable raises StopIteration on next().
@@ -46,7 +42,6 @@ function cycle(iterable: any[]): { next: () => any } {
 function py_or(a: any, b: any): any {
     return py_bool(a) ? a : b;
 }
-
 
 export class AIFactionTactical {
     squads: any[];
@@ -122,7 +117,6 @@ export class AIFactionTactical {
         this.initial_controlled_world_areas = [];
     }
 
-    // ---------------------------------------------------------------------------
     assign_initial_fire_missions(): void {
         // assign initial fire missons
 
@@ -219,7 +213,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     create_squads(): void {
         // sort a list of humans into squads and initialize them
 
@@ -300,7 +293,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     get_area_enemy_count(area: any): number {
         // get a enemy count for a world_area
         if (this.faction === "german") {
@@ -323,7 +315,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     get_area_friendly_count(area: any): number {
         // get a friendly count for a world_area
         if (this.faction === "german") {
@@ -343,7 +334,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     identify_indirect_fire_vehicles(): void {
         // identify friendly vehicles with indirect fire weapons
         this.indirect_fire_vehicles = [];
@@ -375,7 +365,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     process_radio_messages(): void {
         // Process incoming radio messages from HQ
 
@@ -391,14 +380,11 @@ export class AIFactionTactical {
         this.radio.ai.receive_queue = [];
     }
 
-    // ---------------------------------------------------------------------------
     send_radio_comms_check(): void {
         // Send comms check message to HQ
-
         this.radio.ai.send_message("HQ,ALL,Sending a comms check, ");
     }
 
-    // ---------------------------------------------------------------------------
     get_reinforcement_spawn_location(): number[] {
         // spawn point further behind the faction spawn location
         // 10000-15000 further out from spawn, away from map center / enemy
@@ -417,7 +403,6 @@ export class AIFactionTactical {
         return [sx + secondary_offset, sy + direction * main_offset];
     }
 
-    // ---------------------------------------------------------------------------
     set_reinforcement_orders_and_positions(reinforcement_squads: any[]): void {
         // place reinforcement squads far behind spawn and send them to world areas
         if (!py_bool(reinforcement_squads)) {
@@ -498,7 +483,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     set_initial_orders_and_positions(): void {
         // hand out the initial tactical orders to the squad leads
 
@@ -711,7 +695,6 @@ export class AIFactionTactical {
         this.set_reinforcement_orders_and_positions(reinforcement_squads);
     }
 
-    // ---------------------------------------------------------------------------
     get_threat_direction(from_coords: any): any {
         // calculate the direction enemies are expected to come from
         // returns rotation angle in degrees toward nearest hostile spawn
@@ -732,7 +715,6 @@ export class AIFactionTactical {
         return null;
     }
 
-    // ---------------------------------------------------------------------------
     place_command_squads(command_squads: any[], origin: any): void {
         // put command groups on a grid and start their command task
 
@@ -753,7 +735,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     set_squad_defend_order(
         squad: any, world_area: any, world_area_location: any, threat_direction: any = null
     ): void {
@@ -769,7 +750,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     set_squad_starting_position(squad: any, position: any, threat_direction: any = null): void {
         // Set squad starting positions on the battlefield
 
@@ -832,7 +812,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     split_squad(members: any[]): void {
         // removes members from their current squad and puts them in a new squad
         if (members.length > 0) {
@@ -857,11 +836,9 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     start(): void {
         // do all ai_faction_tactical starting tasks needed after world creation
         // controlled_world_areas : list of world_areas controlled by your team
-        // create squads
         this.create_squads();
 
         // tune radios to the correct channel
@@ -881,7 +858,6 @@ export class AIFactionTactical {
         this.update_human_lists();
     }
 
-    // ---------------------------------------------------------------------------
     tune_radios(): void {
         // tune any radios that squad members or squad vehicles have to the faction radio_frequency
         for (let s = 0; s < this.squads.length; s++) {
@@ -908,7 +884,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // Update tactical AI faction processing
 
@@ -929,7 +904,6 @@ export class AIFactionTactical {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_human_lists(): void {
         // updates lists of humans that ai_faction_tactical keeps
         this.allied_humans = [];

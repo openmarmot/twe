@@ -56,7 +56,6 @@ export class AIAnimatedSprite {
         this.self_delete_when_not_visible = false;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
 
         // performance optimization
@@ -117,14 +116,12 @@ export class AIAnimatedSprite {
                 }
 
                 if (this.alive_time < this.move_time_max) {
-                    // move along heading
                     this.owner.world_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, time_passed);
                 }
             }
         }
     }
 
-    // ---------------------------------------------------------------------------
     park_finished_decal(): void {
         // Animation/lifetime is done. Leave the per-tick update list and wait
         // for World's slow pending_decal_cleanup sweep to drop the sprite
@@ -144,5 +141,4 @@ export class AIAnimatedSprite {
         }
     }
 
-    // ---------------------------------------------------------------------------
 }

@@ -54,7 +54,6 @@ function sleep(seconds: number): Promise<void> {
 
 const G: any = globalThis;
 
-//------------------------------------------------------------------------------
 export function parse_screen_size(text: any): number[] | null {
     // parse WxH into a pixel size. returns None when text is not usable.
     const parts = String(text).toLowerCase().split("x");
@@ -158,7 +157,6 @@ function running_as_script(): boolean {
     return import.meta.url.indexOf(entry) !== -1;
 }
 
-//------------------------------------------------------------------------------
 export async function run(): Promise<void> {
     // main function
 
@@ -236,7 +234,6 @@ export async function run(): Promise<void> {
     }
 }
 
-//------------------------------------------------------------------------------
 if (running_as_script()) {
     run();
 }

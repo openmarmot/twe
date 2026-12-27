@@ -23,7 +23,6 @@ export let polish_draw: string[] = [];
 // whether the data is loaded
 export let loaded = false;
 
-// ------------------------------------------------------------------------------
 export function generate_names(ethnicity: string): string[] {
     const last_names = select_names(ethnicity, "last");
     const first_names = select_names(ethnicity, "first");
@@ -38,7 +37,6 @@ export function generate_names(ethnicity: string): string[] {
     return names;
 }
 
-// ------------------------------------------------------------------------------
 export function load_data(): void {
     if (loaded == false) {
         german_names = generate_names("german");
@@ -56,7 +54,6 @@ export function load_data(): void {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function refill(draw: any[], source: any[]): void {
     // fill draw with a shuffled copy of source
     for (let i = 0; i < source.length; i++) {
@@ -65,7 +62,6 @@ export function refill(draw: any[], source: any[]): void {
     random.shuffle(draw);
 }
 
-// ------------------------------------------------------------------------------
 export function take_name(draw: any[], source: any[]): any {
     // pop a name. when the pool is empty, start a new shuffled cycle
     if (draw.length === 0) {
@@ -74,7 +70,6 @@ export function take_name(draw: any[], source: any[]): any {
     return draw.pop();
 }
 
-// ------------------------------------------------------------------------------
 export function get_name(ethnicity: string): any {
     // get a random name that is not repeated until the pool restarts
     if (ethnicity === "german") {

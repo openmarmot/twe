@@ -43,7 +43,6 @@ export class AIMagazine {
         this.use_antipersonnel = false;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
     }

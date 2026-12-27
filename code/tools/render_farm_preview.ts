@@ -17,11 +17,9 @@ import {
     FENCE_LENGTH,
     FIELD_TILE_SIZE,
     FIELD_TILE_STEP,
-    is_field_identity,
 } from "../engine/farm_identities.js";
 import {
     wooden_fence_rotation_for_edge,
-    wooden_fence_world_axis,
 } from "../engine/farm_fields.js";
 
 type Img = { w: number; h: number; rgba: Buffer };

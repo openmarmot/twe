@@ -1,9 +1,3 @@
-/**
- * helmet_stahlhelm object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../world_object.js";
 import { AIWearable } from "../../../ai/ai_wearable.js";

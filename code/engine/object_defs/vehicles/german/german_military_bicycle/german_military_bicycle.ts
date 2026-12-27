@@ -1,10 +1,3 @@
-/**
- * 
- * german_military_bicycle object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_bool, py_eq, py_float } from "../../../../../ts_compat/py_runtime.js";
 import * as random from "../../../../../ts_compat/random.js";
 import * as world_builder from "../../../../../engine/world_builder.js";

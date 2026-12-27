@@ -26,7 +26,6 @@ export const THEME = {
 
 export const HIT_ARROW_LENGTH = 20;
 export const HIT_LABEL_GAP = 8;
-export const HIT_LABEL_CLUSTER_PX = 14;
 export const HIT_LABEL_PAD = 4;
 export const HIT_ARROW_GREEN = [0, 255, 13];
 export const HIT_ARROW_ORANGE = [255, 120, 0];

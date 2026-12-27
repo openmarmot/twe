@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 import * as random from "../ts_compat/random.js";
 import * as math_2d from "../engine/math_2d.js";
 import * as world_builder from "../engine/world_builder.js";
@@ -24,7 +18,6 @@ export class AIBuilding {
         this.vis_update_interval = random.uniform(1, 2);
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
 
@@ -49,7 +42,6 @@ export class AIBuilding {
         }
     }
 
-    // ---------------------------------------------------------------------------
     event_collision(event_data: any): void {
         if (event_data.is_projectile) {
             world_builder.spawn_object(this.owner.world, event_data.world_coords, "dirt", true);
@@ -58,7 +50,6 @@ export class AIBuilding {
         }
     }
 
-    // ---------------------------------------------------------------------------
     handle_event(EVENT: string, event_data: any): void {
         // overrides base handle_event
         // EVENT - text describing event

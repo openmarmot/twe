@@ -32,7 +32,6 @@ export class AIWheel {
         this.armor = [1, 0, 0];
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
     }

@@ -56,7 +56,6 @@ export class AIHumanVehicleDriver {
     }
 
     action() {
-        // ---------------------------------------------------------------------------
         const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
         vehicle.ai.throttle = 0;
         vehicle.ai.brake_power = 1;
@@ -169,7 +168,6 @@ export class AIHumanVehicleDriver {
 
     think_vehicle_order() {
         // think about the drivers current vehicle order
-        // ---------------------------------------------------------------------------
         const order = this.owner.ai.memory.task_vehicle_crew.vehicle_order;
         const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
         if (order.order_drive_to_coords || order.order_close_with_enemy) {
@@ -213,7 +211,6 @@ export class AIHumanVehicleDriver {
 
     think_drive_to_destination(destination: any, distance: any) {
         // perform actions necessary to start driving somewhere
-        // ---------------------------------------------------------------------------
         const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
 
         const rotation = math_2d.get_rotation(vehicle.world_coords, destination);
@@ -249,7 +246,6 @@ export class AIHumanVehicleDriver {
 
     check_rotation_required(rotation_required: any) {
         // handle common rotation logic
-        // ---------------------------------------------------------------------------
         const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
         const fuel = vehicle.ai.read_fuel_gauge();
         const current_fuel = fuel[0];
@@ -289,7 +285,6 @@ export class AIHumanVehicleDriver {
         // py_id stays: the parity bit needs the process-wide id, not a fresh
         // counter, or a vehicle's flank side flips once anything else has
         // taken an id.
-        // ---------------------------------------------------------------------------
         const key = py_id(vehicle) + Math.trunc(target_coords[0]) + Math.trunc(target_coords[1]);
         if (key % 2 === 0) {
             return 1;
@@ -304,7 +299,6 @@ export class AIHumanVehicleDriver {
         //         target. Non-zero values create an arc approach (flank) instead of driving
         //         straight down the gun line.
         //
-        // ---------------------------------------------------------------------------
         const dist = math_2d.get_distance(vehicle_coords, target_coords);
         if (dist < 1.0) {
             return math_2d.randomize_coordinates(target_coords.slice(), desired_range);
@@ -334,7 +328,6 @@ export class AIHumanVehicleDriver {
         //         requests do not no-op on the same geometry.
         //         Returns (dest, attempt_index_used).
         //
-        // ---------------------------------------------------------------------------
         const angles = [80, 120, 160, 180];
         const candidates = [];
         for (const s of [sign, -sign]) {
@@ -373,7 +366,6 @@ export class AIHumanVehicleDriver {
         //         Returns True if a close-with order is ready to execute (new or existing).
         //         Returns False if blocked (e.g. retreat) so other driver handlers can run.
         //
-        // ---------------------------------------------------------------------------
         const vehicle = this.owner.ai.memory.task_vehicle_crew.vehicle_role.vehicle;
         const mem = this.owner.ai.memory.task_vehicle_crew;
         let target_obj = null;

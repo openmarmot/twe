@@ -48,7 +48,6 @@ export class AIHitMarker {
         this.self_remove = false;
     }
 
-    // ---------------------------------------------------------------------------
     setup(hit_obj: any, hit_data: any): void {
         // setup the hit market object
         // penetrated = bool whether it penetrated or not
@@ -70,7 +69,6 @@ export class AIHitMarker {
         this.owner.world_coords = math_2d.calculate_relative_position(this.hit_object.world_coords, this.hit_object.rotation_angle, this.hit_data.position_offset);
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         this.update_physics();
 
@@ -81,7 +79,6 @@ export class AIHitMarker {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_physics(): void {
         let moved = false;
 
