@@ -3,9 +3,10 @@
  *
  * notes :
  *
- * Per-frame path: update_world_objects walks every square and builds a new
- * list of objects with no_update False, then calls update on each. That
- * allocation is what the Python does. It is not folded into the squares.
+ * Per-frame path: update_world_objects walks a cached list of objects with
+ * no_update False. The cache rebuilds only when an updating object is added,
+ * removed, or changes no_update. Mid-tick queue adds/removes stay safe
+ * because the tick iterates a snapshot length of that cached array.
  *
  * Grid keys pack (i, j) into one safe integer so lookups stay allocation-free
  * and negative coordinates stay distinct:
@@ -35,12 +36,31 @@ export class WorldGridManager {
     grid_size: number;
     min_coord: number;
     terrain_ready: boolean;
+    cached_wo_update: any[];
+    wo_update_dirty: boolean;
+    buildings_version: number;
+    nearby_buildings_cache: Map<string, any[]>;
 
     constructor(grid_size: number = 1000) {
         this.index_map = new Map();
         this.grid_size = grid_size;
         this.min_coord = 0; // this doesn't really matter, just a way to index the array
         this.terrain_ready = false;
+        this.cached_wo_update = [];
+        this.wo_update_dirty = true;
+        this.buildings_version = 0;
+        this.nearby_buildings_cache = new Map();
+    }
+
+    //---------------------------------------------------------------------------
+    mark_wo_update_dirty(): void {
+        this.wo_update_dirty = true;
+    }
+
+    //---------------------------------------------------------------------------
+    mark_buildings_dirty(): void {
+        this.buildings_version += 1;
+        this.nearby_buildings_cache.clear();
     }
 
     //---------------------------------------------------------------------------
@@ -80,6 +100,7 @@ export class WorldGridManager {
         const square = new WorldGridSquare(i, j, [top_left_x, top_left_y],
             [top_left_x + this.grid_size, top_left_y + this.grid_size],
             this.grid_size);
+        square.grid_manager = this;
         this.index_map.set(key, square);
         if (this.terrain_ready) {
             this.stamp_nearby_roads_onto_square(square);
@@ -152,13 +173,46 @@ export class WorldGridManager {
     //---------------------------------------------------------------------------
     get_all_wo_update(): any[] {
         // get all objects that have no_update=False
+        if (this.wo_update_dirty) {
+            this.rebuild_wo_update_cache();
+        }
+        return this.cached_wo_update;
+    }
+
+    //---------------------------------------------------------------------------
+    rebuild_wo_update_cache(): void {
         const return_objects = [];
         for (const g of this.index_map.values()) {
             for (const wo of g.wo_objects_update) {
                 return_objects.push(wo);
             }
         }
-        return return_objects;
+        this.cached_wo_update = return_objects;
+        this.wo_update_dirty = false;
+    }
+
+    //---------------------------------------------------------------------------
+    set_object_no_update(wo_object: any, no_update: boolean): void {
+        // Keep the square update list and the cached world update list in
+        // sync when no_update changes after the object is already in a square.
+        if (wo_object.no_update === no_update) {
+            return;
+        }
+        const square = wo_object.grid_square;
+        if (square !== null && square !== undefined && square.wo_objects_update !== undefined) {
+            if (wo_object.no_update === false && no_update === true) {
+                const idx = square.wo_objects_update.indexOf(wo_object);
+                if (idx !== -1) {
+                    square.wo_objects_update.splice(idx, 1);
+                }
+            } else if (wo_object.no_update === true && no_update === false) {
+                if (square.wo_objects_update.indexOf(wo_object) === -1) {
+                    square.wo_objects_update.push(wo_object);
+                }
+            }
+        }
+        wo_object.no_update = no_update;
+        this.mark_wo_update_dirty();
     }
 
     //---------------------------------------------------------------------------
@@ -257,6 +311,7 @@ export class WorldGridManager {
             wo_object.grid_square.add_wo_object(wo_object);
             if (wo_object.is_building) {
                 this.index_building_overhang(wo_object);
+                this.mark_buildings_dirty();
             }
             return;
         }
@@ -390,6 +445,51 @@ export class WorldGridManager {
     }
 
     //---------------------------------------------------------------------------
+    scan_nearby_buildings(coord: number[], max_search_distance: number): any[] {
+        // Same scan AIHuman._get_nearby_buildings used to run every think:
+        // pad the grid query so large footprints still get considered, then
+        // keep buildings whose center is within range plus footprint radius.
+        const pad = 600;
+        const squares = this.get_grid_squares_near_world_coords(
+            coord, max_search_distance + pad
+        );
+        const buildings = [];
+        for (const g of squares) {
+            for (const b of g.wo_objects_building) {
+                const d = math_2d.get_distance(coord, b.world_coords);
+                const reach = math_2d.building_footprint_radius(b);
+                if (d <= (max_search_distance + reach)) {
+                    buildings.push(b);
+                }
+            }
+        }
+        return buildings;
+    }
+
+    //---------------------------------------------------------------------------
+    get_cached_nearby_buildings(square: any, coord: number[], max_search_distance: number): any[] {
+        // Units in the same grid square share one nearby-building scan.
+        // The scan is from the square center, with enough extra radius to
+        // cover the farthest corner, so the cached list is a superset of
+        // every building any unit in the square could need for LOS.
+        // buildings_version clears the cache when a building is added or removed.
+        if (square === null || square === undefined) {
+            return this.scan_nearby_buildings(coord, max_search_distance);
+        }
+        const radius_bucket = Math.ceil(max_search_distance / 250) * 250;
+        const key = String(grid_square_key(square.i, square.j)) + ":" + String(radius_bucket);
+        const cached = this.nearby_buildings_cache.get(key);
+        if (cached !== undefined) {
+            return cached;
+        }
+        const half_diagonal = Math.ceil(this.grid_size * Math.SQRT1_2);
+        const effective_radius = radius_bucket + half_diagonal;
+        const buildings = this.scan_nearby_buildings(square.center, effective_radius);
+        this.nearby_buildings_cache.set(key, buildings);
+        return buildings;
+    }
+
+    //---------------------------------------------------------------------------
     get_projectile_collision_objects(wo_object: any): any[] {
         // Collision candidates for a projectile or throwable.
         // Overhanging buildings are pre-indexed onto the square, so this
@@ -404,8 +504,11 @@ export class WorldGridManager {
     update_world_objects(): void {
         // update the world objects in the grid
         const objects = this.get_all_wo_update();
-        for (const wo of objects) {
-            wo.update();
+        // Snapshot length so a mid-tick dirty (no_update change, queued
+        // add/remove processed later) cannot skip or double-update anyone.
+        const count = objects.length;
+        for (let i = 0; i < count; i++) {
+            objects[i].update();
         }
     }
 }

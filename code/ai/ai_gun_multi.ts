@@ -327,6 +327,7 @@ export class AIGunMulti extends AIGun {
             // a rack belt has to come off the rack or two barrels can share it.
             const index = holder.ai.ammo_rack.indexOf(magazine);
             holder.ai.ammo_rack.splice(index, 1);
+            holder.ai.inventory_version = (holder.ai.inventory_version ?? 0) + 1;
             magazine.world_coords = copy(holder.world_coords);
             return;
         }

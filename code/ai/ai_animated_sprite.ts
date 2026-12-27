@@ -73,6 +73,7 @@ export class AIAnimatedSprite {
                 this.owner.wo_stop();
                 return;
             }
+            this.park_finished_decal();
             return;
         }
 
@@ -88,6 +89,12 @@ export class AIAnimatedSprite {
                 if (this.self_remove) {
                     if (this.only_remove_when_not_visible) {
                         this.self_delete_when_not_visible = true;
+                        if (this.owner.grid_square.visible === false ||
+                            this.owner.world.scale < this.owner.minimum_visible_scale) {
+                            this.owner.wo_stop();
+                            return;
+                        }
+                        this.park_finished_decal();
                     } else {
                         this.owner.wo_stop();
                         return;
@@ -114,6 +121,26 @@ export class AIAnimatedSprite {
                     this.owner.world_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, time_passed);
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------------
+    park_finished_decal(): void {
+        // Animation/lifetime is done. Leave the per-tick update list and wait
+        // for World's slow pending_decal_cleanup sweep to drop the sprite
+        // once it is off-screen or zoomed out.
+        const owner = this.owner;
+        const world = owner.world;
+        if (world === null || world === undefined) {
+            return;
+        }
+        if (owner.no_update === false && world.grid_manager !== undefined) {
+            world.grid_manager.set_object_no_update(owner, true);
+        } else {
+            owner.no_update = true;
+        }
+        if (world.pending_decal_cleanup !== undefined) {
+            world.pending_decal_cleanup.add(owner);
         }
     }
 

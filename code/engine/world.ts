@@ -226,6 +226,9 @@ export class World {
     exit_queue: any[];
     add_queue: any[];
     remove_queue: any[];
+    pending_decal_cleanup: Set<any>;
+    last_decal_cleanup_seconds: number;
+    decal_cleanup_interval: number;
     world_areas: any[];
     map_size: number;
     map_check_interval: number;
@@ -317,6 +320,12 @@ export class World {
 
         // objects to be removed from the world
         this.remove_queue = [];
+
+        // finished tank_tracks / dirt / other wait-until-hidden decals.
+        // they leave the per-tick update list and are swept on a slow timer.
+        this.pending_decal_cleanup = new Set();
+        this.last_decal_cleanup_seconds = 0;
+        this.decal_cleanup_interval = 0.5;
 
         // world areas
         this.world_areas = [];
@@ -1187,8 +1196,34 @@ export class World {
 
         world_object.in_world = false;
 
+        this.pending_decal_cleanup.delete(world_object);
+
         // remove from grid square
         this.grid_manager.remove_object_from_world_grid(world_object);
+    }
+
+    // ---------------------------------------------------------------------------
+    sweep_pending_decal_cleanup(): void {
+        // Drop finished decals that are off-screen or below their zoom floor.
+        // Visible on-screen marks stay until a later sweep.
+        if (this.pending_decal_cleanup.size === 0) {
+            return;
+        }
+        const finished = [];
+        for (const wo of this.pending_decal_cleanup) {
+            if (wo.in_world === false || wo.grid_square === null) {
+                finished.push(wo);
+                continue;
+            }
+            if (wo.grid_square.visible === false ||
+                this.scale < wo.minimum_visible_scale) {
+                wo.wo_stop();
+                finished.push(wo);
+            }
+        }
+        for (let i = 0; i < finished.length; i++) {
+            this.pending_decal_cleanup.delete(finished[i]);
+        }
     }
 
     // ------------------------------------------------------------------------------
@@ -1398,6 +1433,13 @@ export class World {
 
             // update the world objects
             this.grid_manager.update_world_objects();
+
+            // finished decals no longer tick every frame. sweep them slowly
+            // so off-screen / zoomed-out marks still leave the world.
+            if (this.world_seconds - this.last_decal_cleanup_seconds >= this.decal_cleanup_interval) {
+                this.last_decal_cleanup_seconds = this.world_seconds;
+                this.sweep_pending_decal_cleanup();
+            }
 
             // update world areas
             for (const b of this.world_areas) {
