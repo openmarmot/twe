@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 27 2026
+- infantry can shoot out of buildings and outsiders can engage spotted occupants; intervening walls still block LOS, doorways and ruin gaps stay open, hangars use wall circles on the real footprint, large buildings that overhang a grid square still collide, vehicle gunners re-check turret LOS before firing, and indirect fire ignores the direct-fire building filter
+
+-------------------------------
 December 26 2026
 - even overhead lighting on picea_abies and abies_alba, removing the heavy directional side shadow that clashed under random rotation
 - redrew Norway spruce (picea_abies) and added European silver fir (abies_alba) as a live conifer in forests, windbreaks, and the debug spawn menu

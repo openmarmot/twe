@@ -443,6 +443,55 @@ export function segment_intersects_circle(p1: number[], p2: number[], center: nu
 }
 
 // ------------------------------------------------------------------------------
+export function building_footprint_radius(building: any): number {
+    // Broadphase radius that covers collision_radius and every rotated wall
+    // circle. Corners of rectangular buildings can sit past collision_radius.
+    let radius = Number(building.collision_radius) || 0;
+    if (py_bool(building.bounding_circles)) {
+        for (const circle of building.bounding_circles) {
+            const offset = circle[0];
+            const extent = math.sqrt(offset[0] * offset[0] + offset[1] * offset[1]) + circle[1];
+            if (extent > radius) {
+                radius = extent;
+            }
+        }
+    }
+    return radius;
+}
+
+// ------------------------------------------------------------------------------
+export function segment_hits_building(p1: number[], p2: number[], building: any): boolean {
+    // True if segment p1-p2 hits a building wall.
+    //
+    // collision_radius (plus any corner overhang) is only a cheap reject.
+    // The actual test uses rotated bounding_circles so doorways, courtyards,
+    // and ruin gaps stay open. Buildings with no wall circles fall back to
+    // the collision_radius disk.
+    const footprint = building_footprint_radius(building);
+    if (footprint <= 0) {
+        return false;
+    }
+    if (segment_intersects_circle(p1, p2, building.world_coords, footprint) === false) {
+        return false;
+    }
+    if (py_bool(building.bounding_circles)) {
+        const rotation = Number(building.rotation_angle) || 0;
+        for (const circle of building.bounding_circles) {
+            const center = calculate_relative_position(
+                building.world_coords, rotation, circle[0]
+            );
+            if (segment_intersects_circle(p1, p2, center, circle[1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return segment_intersects_circle(
+        p1, p2, building.world_coords, building.collision_radius
+    );
+}
+
+// ------------------------------------------------------------------------------
 export function get_column_coords(initial_coords: number[], diameter: number, count: number, rotation_degrees: number, width: number): number[][] {
     // Returns an array of world coordinates to arrange 'count' of objects in columns.
     // The columns are rotated by 'rotation_degrees' and have 'width' number of objects wide.

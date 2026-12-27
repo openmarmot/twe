@@ -218,6 +218,8 @@ export class AIHuman {
         // target lists. these are refreshed by evaluate_targets
         this.human_targets = [];
         this.vehicle_targets = [];
+        this.indirect_human_targets = [];
+        this.indirect_vehicle_targets = [];
         this.last_target_eval_time = 0;
         this.target_eval_rate = random.uniform(0.1, 0.9);
         // used to prevent repeats
@@ -249,7 +251,20 @@ export class AIHuman {
         this.in_building = false;
         this.closest_building = null;
         closest_distance = 1000;
-        for (b of this.owner.grid_square.wo_objects_building) {
+        if ((this.owner.grid_square === null)) {
+            return;
+        }
+        // large buildings register in their center square, so a wing that
+        // overhangs this square still has to count for in_building
+        let nearby_buildings: any;
+        if ((this.owner.world.grid_manager !== undefined) && (typeof this.owner.world.grid_manager.get_buildings_near_world_coords === "function")) {
+            nearby_buildings = this.owner.world.grid_manager.get_buildings_near_world_coords(
+                this.owner.world_coords, 1000
+            );
+        } else {
+            nearby_buildings = this.owner.grid_square.wo_objects_building;
+        }
+        for (b of nearby_buildings) {
             distance = math_2d.get_distance(this.owner.world_coords, b.world_coords);
             if ((distance < closest_distance)) {
                 closest_distance = distance;
@@ -1014,12 +1029,12 @@ export class AIHuman {
     // ---------------------------------------------------------------------------
     _get_nearby_buildings(max_search_distance: any) {
         // buildings that could block LOS within max_search_distance.
-        // 
-        //         Pads the grid query so large footprints (hangar radius ~600) whose
-        //         centers sit outside the search radius still get considered.
-        //         
-        let pad: any, squares: any, origin: any, buildings: any, g: any, b: any, d: any;
-        // hangar collision_radius is 600; pad so centers just outside still count
+        //
+        //         Pads the grid query so large footprints whose centers sit
+        //         outside the search radius still get considered. Callers that
+        //         evaluate diagonal targets should pass the farthest candidate
+        //         distance, not the axis-aligned search radius.
+        let pad: any, squares: any, origin: any, buildings: any, g: any, b: any, d: any, reach: any;
         pad = 600;
         squares = this.owner.world.grid_manager.get_grid_squares_near_world_coords(this.owner.world_coords, (max_search_distance + pad));
         origin = this.owner.world_coords;
@@ -1027,7 +1042,8 @@ export class AIHuman {
         for (g of squares) {
             for (b of g.wo_objects_building) {
                 d = math_2d.get_distance(origin, b.world_coords);
-                if ((d <= (max_search_distance + b.collision_radius))) {
+                reach = math_2d.building_footprint_radius(b);
+                if ((d <= (max_search_distance + reach))) {
                     buildings.push(b);
                 }
             }
@@ -1035,27 +1051,40 @@ export class AIHuman {
         return buildings;
     }
     // ---------------------------------------------------------------------------
-    has_line_of_sight(target: any, buildings: any) {
-        // True if no building circle blocks the segment to target.
-        // 
-        //         Buildings that contain both the observer and the target are skipped
-        //         so units inside the same structure can still engage each other.
-        //         
-        let origin: any, dest: any, building: any, radius: any, d_origin: any, d_dest: any;
-        origin = this.owner.world_coords;
+    _building_contains_endpoint(building: any, coords: any, unit: any) {
+        // True when this endpoint belongs to the building: listed on the
+        // unit, or standing inside the collision disk.
+        if ((unit !== null) && (unit !== undefined) && (unit.ai !== undefined) && (unit.ai !== null)) {
+            if (unit.ai.building_list && (unit.ai.building_list.indexOf(building) !== -1)) {
+                return true;
+            }
+        }
+        const radius = building.collision_radius;
+        if ((radius <= 0)) {
+            return false;
+        }
+        return (math_2d.get_distance(coords, building.world_coords) < radius);
+    }
+    // ---------------------------------------------------------------------------
+    has_line_of_sight(target: any, buildings: any, origin_coords: any = null) {
+        // True if no intervening building wall blocks the segment to target.
+        //
+        //         The observer's own building and the target's own building do
+        //         not block: infantry can shoot out of windows, and a spotted
+        //         occupant can be engaged from outside. Any other building
+        //         still blocks when the segment hits a wall circle. Doorways,
+        //         courtyards, and ruin gaps stay open.
+        let origin: any, dest: any, building: any;
+        origin = (origin_coords !== null) ? origin_coords : this.owner.world_coords;
         dest = target.world_coords;
         for (building of buildings) {
-            radius = building.collision_radius;
-            if ((radius <= 0)) {
+            if (this._building_contains_endpoint(building, origin, this.owner)) {
                 continue;
             }
-            d_origin = math_2d.get_distance(origin, building.world_coords);
-            d_dest = math_2d.get_distance(dest, building.world_coords);
-            // both endpoints inside this building -> no wall between them
-            if (((d_origin < radius) && (d_dest < radius))) {
+            if (this._building_contains_endpoint(building, dest, target)) {
                 continue;
             }
-            if (math_2d.segment_intersects_circle(origin, dest, building.world_coords, radius)) {
+            if (math_2d.segment_hits_building(origin, dest, building)) {
                 return false;
             }
         }
@@ -1068,6 +1097,7 @@ export class AIHuman {
             possible_humans: any,
             buildings: any,
             spotted: any,
+            spotted_indirect: any,
             seen_vehicles: any,
             closest_distance: any,
             closest_object: any,
@@ -1076,15 +1106,22 @@ export class AIHuman {
             vehicle: any,
             target: any,
             d: any,
-            spotted_flag: any;
+            spotted_flag: any,
+            los_search_distance: any;
         // max_search_distance - determines how many grid squares out the search goes
         this.human_targets = [];
         this.vehicle_targets = [];
+        this.indirect_human_targets = [];
+        this.indirect_vehicle_targets = [];
         // this should be set dynamically by the AI based on what they want to know
         possible_humans = this.owner.world.grid_manager.get_objects_from_grid_squares_near_world_coords(this.owner.world_coords, max_search_distance, true, false);
-        // prune once per eval; only buildings block LOS currently
-        buildings = this._get_nearby_buildings(max_search_distance);
+        // nearby-square query is axis-aligned, so a diagonal candidate can sit
+        // up to sqrt(2) * max_search_distance away. buildings along that ray
+        // have to be included or LOS skips a blocker.
+        los_search_distance = (max_search_distance * Math.SQRT2);
+        buildings = this._get_nearby_buildings(los_search_distance);
         spotted = [];
+        spotted_indirect = [];
         // List of (distance, target) tuples
         seen_vehicles = new Set();
         // For unique vehicle tracking
@@ -1119,7 +1156,8 @@ export class AIHuman {
             if (!(spotted_flag)) {
                 continue;
             }
-            // geometric LOS: drop targets behind buildings from engage lists
+            spotted_indirect.push([d, target]);
+            // geometric LOS: drop targets behind buildings from direct-fire lists
             if (!(this.has_line_of_sight(target, buildings))) {
                 continue;
             }
@@ -1127,6 +1165,14 @@ export class AIHuman {
             if ((d < closest_distance)) {
                 closest_distance = d;
                 closest_object = target;
+            }
+        }
+        spotted_indirect.sort((a, b) => a[0] - b[0]);
+        for ([d, target] of spotted_indirect) {
+            if (target.is_human) {
+                this.indirect_human_targets.push(target);
+            } else {
+                this.indirect_vehicle_targets.push(target);
             }
         }
         if (!(spotted.length > 0)) {

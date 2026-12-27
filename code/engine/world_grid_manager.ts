@@ -15,6 +15,11 @@ import { WorldGridSquare } from "./world_grid_square.js";
 import * as log from "./log.js";
 import { py_floordiv, py_int } from "../ts_compat/python_semantics.js";
 import { is_road_identity, ROAD_SEGMENT_LENGTH } from "./road_types.js";
+import * as math_2d from "./math_2d.js";
+
+// Largest building footprint, used when a wing hangs into a neighboring
+// 1000-unit square. Hangar collision_radius is 460; keep a little margin.
+export const MAX_BUILDING_FOOTPRINT = 500;
 
 export class WorldGridManager {
     // (i, j) -> GridSquare. Tuple keys are a string "i,j" so negatives stay distinct.
@@ -200,6 +205,53 @@ export class WorldGridManager {
         }
 
         // otherwise it is already in the right square
+    }
+
+    //---------------------------------------------------------------------------
+    get_buildings_near_world_coords(coord: number[], distance: number): any[] {
+        // Buildings whose centers sit in nearby squares, including large
+        // footprints whose center is in a neighboring square.
+        const squares = this.get_grid_squares_near_world_coords(coord, distance);
+        const buildings = [];
+        const seen = new Set();
+        for (const g of squares) {
+            for (const b of g.wo_objects_building) {
+                if (seen.has(b)) {
+                    continue;
+                }
+                seen.add(b);
+                buildings.push(b);
+            }
+        }
+        return buildings;
+    }
+
+    //---------------------------------------------------------------------------
+    get_projectile_collision_objects(wo_object: any): any[] {
+        // Collision candidates for a projectile or throwable.
+        //
+        // The current square covers humans, vehicles, and buildings whose
+        // center is in this square. Large buildings registered in a neighbor
+        // square still collide when a wing overhangs this one.
+        if (wo_object.grid_square === null) {
+            return [];
+        }
+        const objects = wo_object.grid_square.wo_objects_projectile_collision.slice();
+        const nearby = this.get_grid_squares_near_world_coords(
+            wo_object.world_coords, MAX_BUILDING_FOOTPRINT
+        );
+        for (const g of nearby) {
+            if (g === wo_object.grid_square) {
+                continue;
+            }
+            for (const b of g.wo_objects_building) {
+                const reach = (wo_object.collision_radius || 0) + math_2d.building_footprint_radius(b);
+                if (math_2d.get_distance(wo_object.world_coords, b.world_coords) < reach) {
+                    objects.push(b);
+                }
+            }
+        }
+        return objects;
     }
 
     //---------------------------------------------------------------------------

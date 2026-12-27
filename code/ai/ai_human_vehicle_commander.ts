@@ -169,14 +169,22 @@ export class AIHumanVehicleCommander {
     }
 
     get_indirect_fire_targets(vehicle: any) {
-        // get best indirect fire target - trusts evaluate_targets for filtering, vehicles first
+        // get best indirect fire target. uses spotted lists that skip the
+        // direct-fire building LOS filter, because indirect shells ignore collision
         // ---------------------------------------------------------------------------
         const vehicle_coords = vehicle.world_coords;
 
         // VEHICLE PRIORITY: process vehicles first to avoid redundant human distance checks
         const valid_targets = [];
 
-        for (const target of this.owner.ai.vehicle_targets) {
+        const vehicle_targets = Array.isArray(this.owner.ai.indirect_vehicle_targets)
+            ? this.owner.ai.indirect_vehicle_targets
+            : this.owner.ai.vehicle_targets;
+        const human_targets = Array.isArray(this.owner.ai.indirect_human_targets)
+            ? this.owner.ai.indirect_human_targets
+            : this.owner.ai.human_targets;
+
+        for (const target of vehicle_targets) {
             if (!target.ai.vehicle_disabled) {
                 const top_armor = armor_mm(target.ai.passenger_compartment_armor, "top");
                 if (top_armor < 10) {
@@ -203,7 +211,7 @@ export class AIHumanVehicleCommander {
         }
 
         // FALLBACK: HUMAN PRIORITY (only if no good vehicles)
-        for (const target of this.owner.ai.human_targets) {
+        for (const target of human_targets) {
             const distance = math_2d.get_distance(vehicle_coords, target.world_coords);
             if (distance > 1000) {
                 valid_targets.push({"obj": target, "distance": distance});
