@@ -183,7 +183,7 @@ export async function run(): Promise<void> {
         const files = os_shim.browser_asset_list();
         py_print("Preloading " + count + " images");
         for (const rel of files) {
-            await pygame.image.preload("/" + rel);
+            await pygame.image.preload(rel);
         }
     }
 

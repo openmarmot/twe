@@ -127,10 +127,17 @@ Node 22. From the repo root:
 
 ```bash
 npm install
-npm run build && npm run serve
+npm run build:site
+npm run serve
 ```
 
-`./start.sh` installs dependencies when `node_modules` is missing, then starts the server.
+`./rebuild.sh` installs dependencies when `node_modules` is missing, rebuilds the static `site/` bundle, and prints the upload path. `./rebuild.sh --serve` builds and then starts the local static server.
+
+The `site/` folder is a pure static build. Upload it to S3, CloudFront, GitHub Pages, or any static file server:
+
+```bash
+aws s3 sync site/ s3://<your-bucket> --delete
+```
 
 Then open http://127.0.0.1:8080/ . That page links to the game, each quick battle, and the dev tools. The game itself is http://127.0.0.1:8080/play.html . A quick battle is `http://127.0.0.1:8080/play.html?quick-battle=civilian&option=2`. Headless:
 

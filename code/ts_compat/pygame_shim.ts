@@ -839,7 +839,7 @@ export const image = {
             image.load(filepath);
             return;
         }
-        const url = key.startsWith("/") ? key : "/" + key;
+        const url = os_shim.browser_fetch_url(key);
         const response = await fetch(url);
         if (!response.ok) {
             throw new Error("image fetch failed " + url);

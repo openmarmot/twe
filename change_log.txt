@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 27 2026
+- browser build is a static site/ folder: rebuild.sh replaces start.sh, npm run serve hosts those files, and the dev tools read game_data.ts in the page
 - vehicle diagnostics uses a dark tactical card layout with rounded fuel and armor values, a scrollable grouped hit log, and caliber labels on hit-arrow tails
 - diagnostics caliber labels merge overlapping same-caliber bounces, keep penetration labels on top, and the Turrets tab draws turret sprites again
 - replaced fuzzy terrain_green blobs with a seamless world-locked Eastern Front steppe ground tile, sparse forest-floor and meadow plates, and scattered grass tufts and low scrub

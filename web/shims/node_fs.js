@@ -36,7 +36,7 @@ function ensure() {
     let list = globalThis.__TWE_FILES;
     if (!list) {
         const xhr = new XMLHttpRequest();
-        xhr.open("GET", "/__files.json", false);
+        xhr.open("GET", "./__files.json", false);
         xhr.send();
         if (xhr.status === 200) {
             list = JSON.parse(xhr.responseText);
@@ -162,7 +162,7 @@ function opendirSync(folder) {
 
 function syncBytes(rel) {
     const xhr = new XMLHttpRequest();
-    xhr.open("GET", "/" + rel, false);
+    xhr.open("GET", "./" + rel, false);
     xhr.overrideMimeType("text/plain; charset=x-user-defined");
     xhr.send();
     if (xhr.status !== 200) {

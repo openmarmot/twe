@@ -2,9 +2,9 @@
  * The os / os.path calls graphics_2d_pygame.ts makes.
  *
  * Node uses node:fs. The browser has no filesystem: prepare_browser_assets()
- * fetches /__assets.json (written by web/serve.mjs) and image files, and
- * walk() replays that listing. Paths stay POSIX with a leading slash so
- * they are also the URLs the static server understands.
+ * fetches ./__assets.json (written by web/build_site.mjs) and image files,
+ * and walk() replays that listing. Paths stay POSIX with a leading slash
+ * so walk and image keys stay stable. Fetches resolve against the page.
  */
 
 const node_env = typeof process !== "undefined" && process.versions != null && process.versions.node != null;
@@ -234,22 +234,39 @@ export function write_bytes(file_path: string, bytes: Uint8Array): void {
 // import.meta.url of graphics_2d_pygame.js is ts_build/code/engine/...
 export function engine_dir_from_meta(meta_url: string): string {
     if (!node_env) {
-        const pathname = new URL(meta_url).pathname.replace("/ts_build/", "/");
-        const cut = pathname.lastIndexOf("/");
-        return cut <= 0 ? "/" : pathname.slice(0, cut);
+        const pathname = new URL(meta_url).pathname;
+        const marker = "/code/engine";
+        const idx = pathname.lastIndexOf(marker);
+        if (idx !== -1) {
+            return marker;
+        }
+        const rewritten = pathname.replace("/ts_build/", "/");
+        const cut = rewritten.lastIndexOf("/");
+        return cut <= 0 ? "/" : rewritten.slice(0, cut);
     }
     const here = node_path.dirname(file_url_to_path(meta_url));
     const repo = node_path.resolve(here, "../../..");
     return node_path.join(repo, "code", "engine");
 }
 
+// Resolve a site-relative path against the current page so the same
+// files work at a bucket root and under a subpath such as /twe/.
+export function browser_fetch_url(rel: string): string {
+    const clean = String(rel).replace(/^\.\//, "").replace(/^\/+/, "");
+    const doc = (globalThis as any).document;
+    if (doc && doc.baseURI) {
+        return new URL("./" + clean, doc.baseURI).href;
+    }
+    return "./" + clean;
+}
+
 export async function prepare_browser_assets(): Promise<number> {
     if (node_env) {
         return 0;
     }
-    const response = await fetch("/__assets.json");
+    const response = await fetch(browser_fetch_url("__assets.json"));
     if (!response.ok) {
-        throw new Error("asset index /__assets.json was not served (" + response.status + ")");
+        throw new Error("asset index ./__assets.json was not served (" + response.status + ")");
     }
     browser_files = await response.json();
     return browser_files.length;

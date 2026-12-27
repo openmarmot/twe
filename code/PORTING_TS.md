@@ -25,17 +25,18 @@ npm run bench       # time the TypeScript hot paths
 
 `package.json` and `tsconfig.json` live at the repo root. `ts_build/`, `node_modules/`, and `/logs/` are gitignored.
 
-`npm test` checks TypeScript behavior on its own: rounding and `float("inf")` in `test/ts_semantics.test.ts`, and the developer tools, the canvas shim, and the read-only SQL guard in `test/chunk_5d_phase2.test.ts`. The old parity suite compared those modules to Python-generated fixtures. That suite, the generators, and the fixtures were removed with the Python. They remain on `master` and in git history.
+`npm test` checks TypeScript behavior on its own: rounding and `float("inf")` in `test/ts_semantics.test.ts`, the developer tools and the canvas shim in `test/chunk_5d_phase2.test.ts`, and the static `site/` build in `test/static_site_build.test.ts`. The old parity suite compared those modules to Python-generated fixtures. That suite, the generators, and the fixtures were removed with the Python. They remain on `master` and in git history.
 
 ## Running
 
 From the repo root:
 
 ```bash
-npm run build && npm run serve
+npm run build:site
+npm run serve
 ```
 
-`npm run serve` compiles with `tsc` and then runs `node web/serve.mjs`. It listens on http://127.0.0.1:8080/ and serves `web/index.html`, a launcher with links to the game and the dev tools. The game is http://127.0.0.1:8080/play.html (`web/play.html`), which loads `ts_build/code/twe.js`.
+`npm run build:site` compiles with `tsc` and writes a self-contained `site/` directory. `npm run serve` builds that directory and then runs `node web/serve.mjs`, which serves `site/` as static files on http://127.0.0.1:8080/. The launcher is `site/index.html`. The game is http://127.0.0.1:8080/play.html, which loads `ts_build/code/twe.js`. The same `site/` folder can be uploaded to S3 or any other static host.
 
 Developer tools are the game page with a query:
 
@@ -43,7 +44,7 @@ Developer tools are the game page with a query:
 - http://127.0.0.1:8080/play.html?tool=projectile_data_tool
 - http://127.0.0.1:8080/play.html?tool=image_tool&object=german_stug_iii_ausf_g
 
-Those tools read `data/data.sqlite` with `POST /__sql`. The server allows `SELECT` and `PRAGMA query_only` only. The squad tool also reads the TypeScript object definitions under `code/engine/object_defs/` for display names and gear.
+Those tools read the bundled `game_data.ts` tables in the browser. Node still opens `data/data.sqlite`. The squad tool also reads the TypeScript object definitions under `code/engine/object_defs/` for display names and gear.
 
 Headless, after `npm run build`:
 
@@ -93,7 +94,7 @@ ES module bindings are live. A cycle loads if neither side reads the other's exp
 
 `data/data.sqlite` holds four static tables: `names`, `projectile_data`, `squad_data`, `scenario_data`. The game reads them through `code/data/game_data.ts`, which is already committed. It does not update them. `strategic_map` writes a separate save file and opens it with `sqlite_connect` in `code/ts_compat/io.ts`.
 
-The developer tools open `data/data.sqlite` through `code/ts_compat/tools_db.ts`. In the browser that posts to `POST /__sql`. There is no native addon and no WASM.
+The developer tools open `data/data.sqlite` through `code/ts_compat/tools_db.ts` under Node. In the browser that module queries the in-memory `game_data.ts` tables. There is no native addon, no WASM, and no SQL HTTP endpoint.
 
 ## Benchmark
 
@@ -118,7 +119,7 @@ The chunks, in merge order:
 - #272, chunk 5D phase 1: the developer tools and `data/query_check`.
 - #273, chunk 5C: graphics, `twe.ts`, the canvas pygame shim, `web/`, and CI.
 - #274: squad-leader engage, and `int` / `float` text.
-- #275, chunk 5D phase 2: the developer tools in the browser, and `POST /__sql`.
+- #275, chunk 5D phase 2: the developer tools in the browser.
 
 `engine/log.ts` uses `node:fs`. Importing it creates `logs/<timestamp>/` in the process working directory. A Node run from the repo root writes `/logs/`, which is gitignored.
 
