@@ -170,7 +170,7 @@ test("tiny decorative decals cull at far zoom while gameplay objects still blit"
     const engine = cache_engine(0.01);
     engine.world = world;
 
-    const decorative_ids = ["tank_tracks", "dirt", "blood_splatter", "brass", "small_smoke"];
+    const decorative_ids = ["tank_tracks", "dirt", "blood_splatter", "brass", "small_smoke", "light_smoke"];
     const kept_ids = [
         "civilian_man",
         "german_panzer_iv_ausf_g",

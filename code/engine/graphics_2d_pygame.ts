@@ -175,6 +175,9 @@ export function is_decorative_decal(wo: any): boolean {
         || name === "small_blood"
         || name === "brass"
         || name === "steel_case"
+        || name === "light_smoke"
+        || name === "small_smoke"
+        || name === "dark_smoke"
     );
 }
 

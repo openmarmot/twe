@@ -121,6 +121,7 @@ import "./object_defs/effects/brass.js";
 import "./object_defs/effects/dark_smoke.js";
 import "./object_defs/effects/dirt.js";
 import "./object_defs/effects/hit_marker.js";
+import "./object_defs/effects/light_smoke.js";
 import "./object_defs/effects/small_blood.js";
 import "./object_defs/effects/small_explosion.js";
 import "./object_defs/effects/small_fire.js";
@@ -1433,14 +1434,16 @@ export function load_magazine(world: any, magazine: any, projectile_type: any = 
 
 // ------------------------------------------------------------------------------
 export function explosion_visual_tier(explosion_radius: any, visual_caliber: any = 0): string {
-    // grenades pass caliber 0 and stay compact even when their blast radius
-    // overlaps a 75 mm shell. 122 mm HE still reads large from radius alone.
+    // grenades and create_fire pass caliber 0 and stay compact even when
+    // their blast radius overlaps a larger shell. 15-37 mm HE stays small,
+    // 45-85 mm HE and 80-82 mm mortars read medium, and 88-122 mm HE is large.
+    // 122 mm HE still reads large from radius alone when caliber is omitted.
     const caliber = Number(visual_caliber) || 0;
     const radius = Number(explosion_radius) || 0;
-    if (caliber >= 75 || (caliber <= 0 && radius >= 120)) {
+    if (caliber >= 88 || (caliber <= 0 && radius >= 160)) {
         return "large";
     }
-    if (caliber > 20) {
+    if (caliber > 37) {
         return "medium";
     }
     return "small";
@@ -1485,72 +1488,98 @@ export function spawn_explosion_and_fire(
     visual_caliber: any = 0,
 ): void {
     // spawn explosion and fire effects. compact by default so grenades,
-    // 20 mm HE, and flame patches stay small. medium/large HE scale up.
+    // 15-37 mm HE, and flame patches stay small. medium/large HE scale up.
+    // every tier mixes light, medium, and dark smoke so the plume has depth.
     const heading = [0, 0];
     const tier = explosion_visual_tier(explosion_radius, visual_caliber);
 
-    let smoke_count = 10;
-    let dark_smoke_count = 0;
-    let fire_count = 1;
+    let light_smoke_count = random.randint(4, 5);
+    let smoke_count = random.randint(4, 5);
+    let dark_smoke_count = random.randint(0, 1);
+    let fire_count = random.randint(1, 2);
     let flash_count = 5;
     let explosion_count = 1;
-    let explosion_spread = 2;
+    let spark_count = random.randint(1, 2);
+    let smoke_spread = random.randint(3, 6);
+    let fire_spread = random.randint(3, 5);
+    let explosion_spread = 3;
     let explosion_life_min = 0.09;
     let explosion_life_max = 0.1;
     let smoke_life = smoke_duration;
+    let light_smoke_life_min = Number(smoke_duration) || 0.8;
+    let light_smoke_life_max = Number(smoke_duration) || 1.0;
     let dark_smoke_life_min = 3;
     let dark_smoke_life_max = 4;
 
     if (tier === "medium") {
-        smoke_count = 6;
-        dark_smoke_count = 2;
-        fire_count = 1;
-        flash_count = random.randint(4, 6);
+        light_smoke_count = random.randint(5, 6);
+        smoke_count = random.randint(4, 5);
+        dark_smoke_count = random.randint(2, 3);
+        fire_count = 2;
+        flash_count = random.randint(5, 6);
         explosion_count = random.randint(2, 3);
-        explosion_spread = 4;
+        spark_count = random.randint(3, 4);
+        smoke_spread = random.randint(6, 14);
+        fire_spread = random.randint(5, 8);
+        explosion_spread = fire_spread;
         explosion_life_min = 0.18;
         explosion_life_max = 0.24;
         smoke_life = Math.max(Number(smoke_duration) || 0, random.uniform(3, 4));
+        light_smoke_life_min = Math.max(Number(smoke_duration) || 0, 2.2);
+        light_smoke_life_max = Math.max(Number(smoke_duration) || 0, 3.2);
         dark_smoke_life_min = 3.2;
         dark_smoke_life_max = 4.4;
     } else if (tier === "large") {
-        smoke_count = 5;
-        dark_smoke_count = 4;
-        fire_count = 2;
+        light_smoke_count = random.randint(6, 8);
+        smoke_count = random.randint(5, 6);
+        dark_smoke_count = random.randint(4, 5);
+        fire_count = 3;
         flash_count = random.randint(6, 8);
         explosion_count = random.randint(3, 4);
-        explosion_spread = 6;
+        spark_count = random.randint(5, 6);
+        smoke_spread = random.randint(10, 24);
+        fire_spread = random.randint(8, 14);
+        explosion_spread = fire_spread;
         explosion_life_min = 0.22;
         explosion_life_max = 0.3;
         smoke_life = Math.max(Number(smoke_duration) || 0, random.uniform(3.5, 5));
+        light_smoke_life_min = Math.max(Number(smoke_duration) || 0, 2.6);
+        light_smoke_life_max = Math.max(Number(smoke_duration) || 0, 3.8);
         dark_smoke_life_min = 4;
         dark_smoke_life_max = 5.2;
     }
 
+    for (let x = 0; x < light_smoke_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "light_smoke", smoke_spread, heading,
+            1, 3, 30, 40, 60, 3, random.uniform(light_smoke_life_min, light_smoke_life_max),
+        );
+    }
+
     for (let x = 0; x < smoke_count; x++) {
         spawn_offset_effect(
-            world, world_coords, "small_smoke", 2, heading,
+            world, world_coords, "small_smoke", smoke_spread, heading,
             1, 2, 30, 40, 60, 3, smoke_life,
         );
     }
 
     for (let x = 0; x < dark_smoke_count; x++) {
         spawn_offset_effect(
-            world, world_coords, "dark_smoke", explosion_spread, heading,
+            world, world_coords, "dark_smoke", smoke_spread, heading,
             1, 3, 20, 40, 60, 4, random.uniform(dark_smoke_life_min, dark_smoke_life_max),
         );
     }
 
     for (let x = 0; x < fire_count; x++) {
         spawn_offset_effect(
-            world, world_coords, "small_fire", 2, heading,
+            world, world_coords, "small_fire", fire_spread, heading,
             1, 2, 80, 90, 5, 5, fire_duration,
         );
     }
 
     for (let x = 0; x < flash_count; x++) {
         spawn_offset_effect(
-            world, world_coords, "small_flash", 2, heading,
+            world, world_coords, "small_flash", fire_spread, heading,
             1, 2, 400, 500, 1.8, 3, random.uniform(0.1, 0.4),
         );
     }
@@ -1559,6 +1588,13 @@ export function spawn_explosion_and_fire(
         spawn_offset_effect(
             world, world_coords, "small_explosion", explosion_spread, heading,
             1, 2, 400, 500, 1.8, 3, random.uniform(explosion_life_min, explosion_life_max),
+        );
+    }
+
+    for (let x = 0; x < spark_count; x++) {
+        spawn_offset_effect(
+            world, world_coords, "spark", fire_spread, heading,
+            8, 14, 0, 0, 0, 0.9, random.uniform(0.8, 1.2),
         );
     }
 }
@@ -1593,6 +1629,27 @@ export function spawn_dark_smoke_cloud(
 }
 
 // ------------------------------------------------------------------------------
+export function spawn_mixed_smoke_cloud(
+    world: any, world_coords: any, heading: any, amount: number = 4, life_min: number = 3, life_max: number = 5,
+): void {
+    // burning vehicles and engine fires: light cordite/dust mixed with
+    // medium ash and dark oil soot, without flooding extra particles.
+    for (let x = 0; x < amount; x++) {
+        const roll = random.randint(0, 2);
+        let smoke_type = "dark_smoke";
+        if (roll === 0) {
+            smoke_type = "light_smoke";
+        } else if (roll === 1) {
+            smoke_type = "small_smoke";
+        }
+        spawn_offset_effect(
+            world, world_coords, smoke_type, 3, heading,
+            2, 4, 20, 40, 4, 5, random.uniform(life_min, life_max),
+        );
+    }
+}
+
+// ------------------------------------------------------------------------------
 export function spawn_ammo_cookoff(world: any, world_coords: any): void {
     // ammo-rack detonation: several offset fireballs, flashes, dark smoke, sparks
     const heading = [0, 0];
@@ -1611,6 +1668,7 @@ export function spawn_ammo_cookoff(world: any, world_coords: any): void {
         );
     }
     spawn_dark_smoke_cloud(world, world_coords, heading, random.randint(4, 6), 4, 6);
+    spawn_mixed_smoke_cloud(world, world_coords, heading, random.randint(2, 3), 3, 5);
     spawn_object(world, world_coords, "small_fire", true);
     spawn_sparks(world, world_coords, random.randint(15, 25));
 }
@@ -1658,6 +1716,9 @@ export function spawn_internal_burst_visual(world: any, world_coords: any): void
     const smoke = spawn_object(world, world_coords, "small_smoke", true);
     smoke.ai.speed = random.uniform(1, 2);
     smoke.ai.alive_time_max = random.uniform(1.2, 2.0);
+    const light = spawn_object(world, world_coords, "light_smoke", true);
+    light.ai.speed = random.uniform(1, 2);
+    light.ai.alive_time_max = random.uniform(1.0, 1.8);
 }
 
 // ------------------------------------------------------------------------------

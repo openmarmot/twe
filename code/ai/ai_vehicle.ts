@@ -577,8 +577,9 @@ export class AIVehicle {
                     heading = math_2d.get_heading_from_rotation((this.owner.rotation_angle + 180));
                     smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, b.ai.exhaust_position_offset);
                     world_builder.spawn_flash(this.owner.world, smoke_coords, heading, 2);
-                    world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 8);
-                    world_builder.spawn_dark_smoke_cloud(this.owner.world, smoke_coords, heading, 3, 3, 5);
+                    world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 5);
+                    world_builder.spawn_mixed_smoke_cloud(this.owner.world, smoke_coords, heading, 4, 3, 5);
+                    world_builder.spawn_dark_smoke_cloud(this.owner.world, smoke_coords, heading, 2, 3, 5);
                     const flame = world_builder.spawn_object(this.owner.world, smoke_coords, "small_fire", true);
                     flame.ai.alive_time_max = random.uniform(1.2, 1.8);
                 }
@@ -659,7 +660,8 @@ export class AIVehicle {
             fuel_flame.ai.alive_time_max = random.uniform(1.4, 2.0);
             for (offset of [[50, 0], [40, 15], [40, (-(15))]]) {
                 smoke_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, offset);
-                world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 4);
+                world_builder.spawn_smoke_cloud(this.owner.world, smoke_coords, heading, 2);
+                world_builder.spawn_mixed_smoke_cloud(this.owner.world, smoke_coords, heading, 2, 3, 5);
                 world_builder.spawn_dark_smoke_cloud(this.owner.world, smoke_coords, heading, 1, 3, 5);
             }
             if (random.randint(0, 1) === 0) {
@@ -1907,7 +1909,14 @@ export class AIVehicle {
             smoke_count = random.randint(3, 5);
             for (i = 0; i < smoke_count; i++) {
                 smoke_coords = math_2d.randomize_coordinates(this.owner.world_coords, random.randint(4, 12));
-                puff = world_builder.spawn_object(this.owner.world, smoke_coords, "dark_smoke", true);
+                const roll = random.randint(0, 2);
+                let smoke_type = "dark_smoke";
+                if (roll === 0) {
+                    smoke_type = "light_smoke";
+                } else if (roll === 1) {
+                    smoke_type = "small_smoke";
+                }
+                puff = world_builder.spawn_object(this.owner.world, smoke_coords, smoke_type, true);
                 puff.heading = copy(heading);
                 puff.ai.speed = random.uniform(2, 4);
                 puff.ai.rotation_speed = random.randint(20, 40);
