@@ -68,6 +68,15 @@ export function format_armor(armor: any): string {
     return text;
 }
 
+export function format_armor_callout(text: any): string {
+    const raw = text == null ? "" : String(text);
+    const match = raw.match(/-?[\d.]+/);
+    if (match == null) {
+        return raw;
+    }
+    return match[0] + " mm";
+}
+
 function format_armor_number(value: number): string {
     if (Math.abs(value - Math.round(value)) < 0.05) {
         return String(Math.round(value));
@@ -674,4 +683,587 @@ export function fuel_fill_ratio(current: any, capacity: any): number {
         return 1;
     }
     return cur / cap;
+}
+
+export function format_signed_degrees(value: any): string {
+    const n = Number(value);
+    if (!Number.isFinite(n)) {
+        return "0°";
+    }
+    const rounded = Math.abs(n - Math.round(n)) < 0.05 ? Math.round(n) : Number(n.toFixed(1));
+    if (rounded > 0) {
+        return "+" + String(rounded) + "°";
+    }
+    return String(rounded) + "°";
+}
+
+export function format_traverse_arc(rotation_range: any): string {
+    if (!Array.isArray(rotation_range) || rotation_range.length < 2) {
+        return "—";
+    }
+    const min_a = Number(rotation_range[0]);
+    const max_a = Number(rotation_range[1]);
+    if (!Number.isFinite(min_a) || !Number.isFinite(max_a)) {
+        return "—";
+    }
+    if (min_a <= -360 && max_a >= 360) {
+        return "360°";
+    }
+    return format_signed_degrees(min_a) + ".." + format_signed_degrees(max_a);
+}
+
+export function format_traverse_speed(speed: any): string {
+    const n = Number(speed);
+    if (!Number.isFinite(n) || n <= 0) {
+        return "—";
+    }
+    const rounded = Math.abs(n - Math.round(n)) < 0.05 ? Math.round(n) : Number(n.toFixed(1));
+    return String(rounded) + "°/s";
+}
+
+export function format_traverse_summary(rotation_range: any, speed: any, rotation: any = null): string {
+    const parts = [format_traverse_arc(rotation_range), format_traverse_speed(speed)];
+    if (rotation !== null && rotation !== undefined && Number.isFinite(Number(rotation))) {
+        parts.push(format_signed_degrees(rotation));
+    }
+    return parts.join("  ·  ");
+}
+
+export function turret_status(card: any): { label: string, tone: string } {
+    if (card && card.jammed) {
+        return { label: "JAMMED", tone: "red" };
+    }
+    const weapons = card && Array.isArray(card.weapons) ? card.weapons : [];
+    for (const weapon of weapons) {
+        if (weapon && weapon.damaged) {
+            return { label: "DAMAGED", tone: "red" };
+        }
+    }
+    for (const weapon of weapons) {
+        if (weapon && weapon.jammed) {
+            return { label: "JAMMED", tone: "amber" };
+        }
+    }
+    if (card && card.damaged) {
+        return { label: "DAMAGED", tone: "red" };
+    }
+    return { label: "OPERATIONAL", tone: "green" };
+}
+
+export function weapon_ready_label(weapon: any): string {
+    if (weapon == null) {
+        return "—";
+    }
+    if (weapon.damaged) {
+        return "Damaged";
+    }
+    if (weapon.jammed) {
+        return "Jammed";
+    }
+    const loaded = Number(weapon.ammo_gun);
+    if (Number.isFinite(loaded) && loaded <= 0) {
+        return "Empty";
+    }
+    return "Ready";
+}
+
+export function turret_hit_compartment(turret_name: any): string {
+    const name = turret_name == null ? "" : String(turret_name);
+    return "Turret " + name;
+}
+
+export function turret_hits_for(hits: any[], turret_name: any): any[] {
+    const source = Array.isArray(hits) ? hits : [];
+    const compartment = turret_hit_compartment(turret_name);
+    const rows = [];
+    for (const hit of source) {
+        if (hit && String(hit.hit_compartment || "") === compartment) {
+            rows.push(hit);
+        }
+    }
+    return rows;
+}
+
+export function boxes_overlap(a: any, b: any, pad: number = 0): boolean {
+    if (a == null || b == null) {
+        return false;
+    }
+    const gap = Number(pad) || 0;
+    return !(
+        a.x + a.w + gap <= b.x
+        || b.x + b.w + gap <= a.x
+        || a.y + a.h + gap <= b.y
+        || b.y + b.h + gap <= a.y
+    );
+}
+
+export function box_inside(inner: any, outer: any, pad: number = 0): boolean {
+    if (inner == null || outer == null) {
+        return false;
+    }
+    const gap = Number(pad) || 0;
+    return (
+        inner.x >= outer.x + gap
+        && inner.y >= outer.y + gap
+        && inner.x + inner.w <= outer.x + outer.w - gap
+        && inner.y + inner.h <= outer.y + outer.h - gap
+    );
+}
+
+function inset_box(box: any, pad: number): any {
+    return {
+        x: box.x + pad,
+        y: box.y + pad,
+        w: Math.max(0, box.w - pad * 2),
+        h: Math.max(0, box.h - pad * 2),
+    };
+}
+
+export function layout_turret_card(card: any): any {
+    const box = card || { x: 0, y: 0, w: 320, h: 360 };
+    const pad = 8;
+    const header_h = 30;
+    const gap = 6;
+    let hits_h = Math.max(80, Math.min(148, Math.round(box.h * 0.24)));
+    const header = {
+        x: box.x + pad,
+        y: box.y + 6,
+        w: Math.max(40, box.w - pad * 2),
+        h: header_h,
+    };
+    const body_top = header.y + header.h + gap;
+    const reserved = (box.y + box.h - pad) - body_top - gap;
+    if (hits_h > reserved - 96) {
+        hits_h = Math.max(72, reserved - 96);
+    }
+    const hits = {
+        x: box.x + pad,
+        y: box.y + box.h - pad - hits_h,
+        w: Math.max(40, box.w - pad * 2),
+        h: hits_h,
+    };
+    const body_h = Math.max(72, hits.y - gap - body_top);
+    const diagram_w = Math.max(
+        112,
+        Math.min(Math.round(box.w * (box.w >= 700 ? 0.34 : 0.40)), Math.max(112, box.w - 168))
+    );
+    const diagram = {
+        x: box.x + pad,
+        y: body_top,
+        w: Math.min(diagram_w, Math.max(80, box.w - pad * 2 - 96)),
+        h: body_h,
+    };
+    const info = {
+        x: diagram.x + diagram.w + 8,
+        y: body_top,
+        w: Math.max(72, box.x + box.w - pad - (diagram.x + diagram.w + 8)),
+        h: body_h,
+    };
+    let armor_h = Math.max(56, Math.min(118, Math.round(info.h * 0.34)));
+    let crew_h = Math.max(40, Math.min(78, Math.round(info.h * 0.22)));
+    let weapons_h = info.h - armor_h - crew_h - gap * 2;
+    if (weapons_h < 52) {
+        const deficit = 52 - weapons_h;
+        const armor_cut = Math.min(deficit, Math.max(0, armor_h - 48));
+        armor_h -= armor_cut;
+        crew_h -= Math.min(deficit - armor_cut, Math.max(0, crew_h - 36));
+        weapons_h = Math.max(40, info.h - armor_h - crew_h - gap * 2);
+    }
+    const armor = { x: info.x, y: info.y, w: info.w, h: armor_h };
+    const weapons = { x: info.x, y: armor.y + armor.h + gap, w: info.w, h: weapons_h };
+    const crew = {
+        x: info.x,
+        y: weapons.y + weapons.h + gap,
+        w: info.w,
+        h: Math.max(32, info.y + info.h - (weapons.y + weapons.h + gap)),
+    };
+    if (crew.y + crew.h > info.y + info.h) {
+        crew.h = Math.max(24, info.y + info.h - crew.y);
+    }
+    return {
+        header: header,
+        diagram: diagram,
+        info: info,
+        armor: armor,
+        weapons: weapons,
+        crew: crew,
+        hits: hits,
+        sprite_center: [
+            diagram.x + Math.round(diagram.w / 2),
+            diagram.y + Math.round(diagram.h / 2),
+        ],
+    };
+}
+
+export function layout_turrets_tab(width: any, height: any, turret_count: any): any {
+    const base = layout_diagnostics(width, height);
+    const count = Math.max(0, Math.floor(Number(turret_count) || 0));
+    const viewport = {
+        x: base.content.x,
+        y: base.content.y,
+        w: base.content.w,
+        h: base.content.h,
+    };
+    const gap = 8;
+    const columns = viewport.w >= 980 && count !== 1 ? 2 : 1;
+    const card_w = Math.max(
+        240,
+        Math.floor((viewport.w - gap * Math.max(0, columns - 1)) / Math.max(1, columns))
+    );
+    const rows = count === 0 ? 0 : Math.ceil(count / columns);
+    const min_card_h = viewport.h >= 560 ? 500 : 392;
+    let card_h = min_card_h;
+    if (rows <= 1) {
+        card_h = viewport.h;
+    } else if (rows * min_card_h + Math.max(0, rows - 1) * gap <= viewport.h) {
+        card_h = Math.floor((viewport.h - gap * Math.max(0, rows - 1)) / rows);
+    }
+    const cards = [];
+    for (let i = 0; i < count; i++) {
+        const col = i % columns;
+        const row = Math.floor(i / columns);
+        const card = {
+            index: i,
+            x: viewport.x + col * (card_w + gap),
+            y: viewport.y + row * (card_h + gap),
+            w: card_w,
+            h: card_h,
+        };
+        cards.push({
+            ...card,
+            ...layout_turret_card(card),
+        });
+    }
+    const content_height = rows === 0
+        ? 0
+        : rows * card_h + Math.max(0, rows - 1) * gap;
+    return {
+        ...base,
+        viewport: viewport,
+        columns: columns,
+        card_w: card_w,
+        card_h: card_h,
+        gap: gap,
+        cards: cards,
+        content_height: content_height,
+        scrollable: content_height > viewport.h,
+    };
+}
+
+export function default_text_width(text: any): number {
+    return String(text == null ? "" : text).length * 7;
+}
+
+export function opaque_bounds_from_rgba(
+    width: any,
+    height: any,
+    data: any,
+    alpha_min: any = 8
+): number[] {
+    const w = Math.max(0, Math.floor(Number(width) || 0));
+    const h = Math.max(0, Math.floor(Number(height) || 0));
+    const fallback = [0, 0, Math.max(1, w), Math.max(1, h)];
+    if (w <= 0 || h <= 0 || data == null || typeof data.length !== "number") {
+        return fallback;
+    }
+    const min_alpha = Math.max(1, Number(alpha_min) || 8);
+    let min_x = w;
+    let min_y = h;
+    let max_x = -1;
+    let max_y = -1;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const alpha = Number(data[(y * w + x) * 4 + 3]);
+            if (!Number.isFinite(alpha) || alpha < min_alpha) {
+                continue;
+            }
+            if (x < min_x) {
+                min_x = x;
+            }
+            if (y < min_y) {
+                min_y = y;
+            }
+            if (x > max_x) {
+                max_x = x;
+            }
+            if (y > max_y) {
+                max_y = y;
+            }
+        }
+    }
+    if (max_x < min_x || max_y < min_y) {
+        return fallback;
+    }
+    return [min_x, min_y, max_x - min_x + 1, max_y - min_y + 1];
+}
+
+export function sprite_fit_extent(
+    full_size: any,
+    bounds: any,
+    rotation_deg: any = 0,
+    rotation_offset: any = null
+): number[] {
+    const full_w = Array.isArray(full_size) ? Math.max(1, Number(full_size[0]) || 1) : 1;
+    const full_h = Array.isArray(full_size) ? Math.max(1, Number(full_size[1]) || 1) : 1;
+    const box = Array.isArray(bounds) && bounds.length >= 4
+        ? bounds
+        : [0, 0, full_w, full_h];
+    const bx = Number(box[0]) || 0;
+    const by = Number(box[1]) || 0;
+    const bw = Math.max(1, Number(box[2]) || full_w);
+    const bh = Math.max(1, Number(box[3]) || full_h);
+    const ox = full_w / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[0]) || 0 : 0);
+    const oy = full_h / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[1]) || 0 : 0);
+    const radians = (Number(rotation_deg) || 0) * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const corners = [
+        [bx, by],
+        [bx + bw, by],
+        [bx, by + bh],
+        [bx + bw, by + bh],
+    ];
+    let max_x = 0;
+    let max_y = 0;
+    for (const corner of corners) {
+        const dx = corner[0] - ox;
+        const dy = corner[1] - oy;
+        const rx = dx * cos - dy * sin;
+        const ry = dx * sin + dy * cos;
+        max_x = Math.max(max_x, Math.abs(rx));
+        max_y = Math.max(max_y, Math.abs(ry));
+    }
+    return [Math.max(1, max_x * 2), Math.max(1, max_y * 2)];
+}
+
+export function sprite_opaque_center_shift(
+    full_size: any,
+    bounds: any,
+    rotation_deg: any = 0,
+    rotation_offset: any = null,
+    scale: any = 1
+): number[] {
+    const full_w = Array.isArray(full_size) ? Math.max(1, Number(full_size[0]) || 1) : 1;
+    const full_h = Array.isArray(full_size) ? Math.max(1, Number(full_size[1]) || 1) : 1;
+    const box = Array.isArray(bounds) && bounds.length >= 4
+        ? bounds
+        : [0, 0, full_w, full_h];
+    const cx = (Number(box[0]) || 0) + Math.max(1, Number(box[2]) || full_w) / 2;
+    const cy = (Number(box[1]) || 0) + Math.max(1, Number(box[3]) || full_h) / 2;
+    const ox = full_w / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[0]) || 0 : 0);
+    const oy = full_h / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[1]) || 0 : 0);
+    const dx = (cx - ox) * (Number(scale) || 1);
+    const dy = (cy - oy) * (Number(scale) || 1);
+    const radians = -(Number(rotation_deg) || 0) * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    return [
+        dx * cos - dy * sin,
+        dx * sin + dy * cos,
+    ];
+}
+
+export function turret_armor_callouts(diagram: any, armor_rows: any[], options: any = {}): any[] {
+    const box = diagram || { x: 0, y: 0, w: 160, h: 160 };
+    const rows = Array.isArray(armor_rows) ? armor_rows : [];
+    const measure = typeof options.measure === "function" ? options.measure : default_text_width;
+    const pad_x = options.pad_x == null ? 8 : Number(options.pad_x) || 8;
+    const by_side: Record<string, string> = {};
+    for (const row of rows) {
+        if (row && row.side) {
+            by_side[String(row.side).toLowerCase()] = format_armor_callout(row.text);
+        }
+    }
+    const inner = inset_box(box, 6);
+    const label_h = 16;
+    const header_h = 18;
+    const max_w = Math.max(40, inner.w - 4);
+    const make_callout = (side: string, text: string) => {
+        const label = side.charAt(0).toUpperCase() + side.slice(1) + "  " + text;
+        const width = Math.min(max_w, Math.ceil(measure(label)) + pad_x * 2);
+        return {
+            side: side,
+            text: label,
+            w: Math.max(36, width),
+            h: label_h,
+        };
+    };
+    const placed: any[] = [];
+    const overlaps_placed = (callout: any) => {
+        for (const kept of placed) {
+            if (boxes_overlap(callout, kept, 2)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const try_place = (callout: any) => {
+        if (!box_inside(callout, box, 2) || overlaps_placed(callout)) {
+            return false;
+        }
+        placed.push(callout);
+        return true;
+    };
+    const order = ["front", "rear", "left", "right", "top"];
+    for (const side of order) {
+        const text = by_side[side];
+        if (!text) {
+            continue;
+        }
+        const callout: any = make_callout(side, text);
+        if (side === "front") {
+            callout.x = inner.x + Math.round((inner.w - callout.w) / 2);
+            callout.y = inner.y + header_h;
+        } else if (side === "rear") {
+            callout.x = inner.x + Math.round((inner.w - callout.w) / 2);
+            callout.y = inner.y + inner.h - callout.h;
+        } else if (side === "left") {
+            callout.x = inner.x;
+            callout.y = inner.y + inner.h - callout.h;
+        } else if (side === "right") {
+            callout.x = inner.x + inner.w - callout.w;
+            callout.y = inner.y + inner.h - callout.h;
+        } else {
+            callout.x = inner.x + inner.w - callout.w;
+            callout.y = inner.y;
+        }
+        if (try_place(callout)) {
+            continue;
+        }
+        const step = label_h + 4;
+        for (let n = 1; n <= 5; n++) {
+            const up = { ...callout, y: callout.y - step * n };
+            if (try_place(up)) {
+                break;
+            }
+            const down = { ...callout, y: callout.y + step * n };
+            if (try_place(down)) {
+                break;
+            }
+        }
+        if (!placed.some((item) => item.side === side) && box_inside(callout, box, 2)) {
+            placed.push(callout);
+        }
+    }
+    return placed;
+}
+
+export function diagram_sprite_area(diagram: any, callouts: any[]): any {
+    const box = diagram || { x: 0, y: 0, w: 160, h: 160 };
+    let top = 24;
+    let bottom = 8;
+    let left = 8;
+    let right = 8;
+    for (const callout of Array.isArray(callouts) ? callouts : []) {
+        if (callout == null) {
+            continue;
+        }
+        if (callout.y + callout.h <= box.y + box.h * 0.45) {
+            top = Math.max(top, (callout.y + callout.h) - box.y + 6);
+        }
+        if (callout.y >= box.y + box.h * 0.55) {
+            bottom = Math.max(bottom, box.y + box.h - callout.y + 6);
+        }
+    }
+    return {
+        x: box.x + left,
+        y: box.y + top,
+        w: Math.max(24, box.w - left - right),
+        h: Math.max(24, box.h - top - bottom),
+    };
+}
+
+export function fit_sprite_scale(
+    sprite_size: any,
+    diagram: any,
+    pad: any = 56,
+    max_scale: any = null
+): number {
+    const w = Array.isArray(sprite_size) ? Number(sprite_size[0]) || 1 : 1;
+    const h = Array.isArray(sprite_size) ? Number(sprite_size[1]) || 1 : 1;
+    const box = diagram || { w: 160, h: 160 };
+    const inset = Math.max(8, Number(pad) || 0);
+    const sx = Math.max(8, box.w - inset) / Math.max(1, w);
+    const sy = Math.max(8, box.h - inset) / Math.max(1, h);
+    const small = Math.max(w, h) <= 40;
+    const cap = max_scale == null ? (small ? 5 : 2.4) : Number(max_scale) || 2.4;
+    return Math.max(0.35, Math.min(sx, sy, cap));
+}
+
+export function format_crew_role(role: any): string {
+    const text = role == null ? "" : String(role).trim();
+    if (text === "") {
+        return "crew";
+    }
+    return text.replace(/_/g, " ");
+}
+
+export function compact_crew_action(action: any): string {
+    const text = action == null ? "" : String(action).trim();
+    if (text === "" || text === "—") {
+        return "—";
+    }
+    const lower = text.toLowerCase();
+    if (lower.indexOf("monitoring") === 0) {
+        return "Monitoring";
+    }
+    if (lower.indexOf("scanning") === 0) {
+        return "Scanning";
+    }
+    if (lower.indexOf("reloading") === 0) {
+        return "Reloading";
+    }
+    if (lower.indexOf("rotating turret") >= 0) {
+        return "Traverse";
+    }
+    if (lower.indexOf("waiting for driver") === 0) {
+        return "Waiting";
+    }
+    if (lower.indexOf("operating the radio") >= 0 || lower.indexOf("beep boop") === 0) {
+        return "Radio";
+    }
+    if (lower.indexOf("engaging") === 0) {
+        return "Engaging";
+    }
+    return text;
+}
+
+export function row_fully_visible(y: any, row_h: any, body: any, pad: any = 2): boolean {
+    const top = Number(y) || 0;
+    const height = Math.max(0, Number(row_h) || 0);
+    const bottom_pad = Math.max(0, Number(pad) || 0);
+    if (body == null) {
+        return false;
+    }
+    return top >= body.y && top + height <= body.y + body.h - bottom_pad;
+}
+
+export function turret_hit_columns(box: any): any {
+    const pad = 8;
+    const inner_w = Math.max(80, (box && box.w ? box.w : 240) - pad * 2);
+    let status_w = 70;
+    let dist_w = 52;
+    let pen_w = 78;
+    if (inner_w < 280) {
+        status_w = 58;
+        dist_w = 44;
+        pen_w = 70;
+    }
+    const remain = Math.max(48, inner_w - status_w - dist_w - pen_w);
+    const proj_w = Math.max(40, Math.round(remain * 0.50));
+    const zone_w = Math.max(32, remain - proj_w);
+    const x = box && box.x ? box.x : 0;
+    return {
+        pad: pad,
+        status_x: x + pad,
+        dist_x: x + pad + status_w,
+        proj_x: x + pad + status_w + dist_w,
+        pen_x: x + pad + status_w + dist_w + proj_w,
+        zone_x: x + pad + status_w + dist_w + proj_w + pen_w,
+        proj_w: proj_w,
+        zone_w: zone_w,
+        status_w: status_w,
+        dist_w: dist_w,
+        pen_w: pen_w,
+    };
 }
