@@ -706,7 +706,13 @@ export function get_normalized(vec2: number[]): number[] {
 }
 
 export function get_normalized_angle(degrees: number): number {
-    return py_round(py_mod(degrees, 360), 2);
+    // Round after wrapping. Tiny negatives such as -0.004 become 359.996,
+    // which rounds to 360 and must land on 0 so the result stays in [0, 360).
+    let angle = py_round(py_mod(degrees, 360), 2);
+    if (angle >= 360 || angle < 0 || Object.is(angle, -0)) {
+        return 0;
+    }
+    return angle;
 }
 
 export function get_optimal_column_count(amount: number): number {

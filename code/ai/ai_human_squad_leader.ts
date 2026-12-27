@@ -13,6 +13,13 @@ import { TacticalOrder } from "../engine/tactical_order.js";
 const HAS_OWN = Object.prototype.hasOwnProperty;
 const PLAIN_OBJECT = Object.prototype;
 
+// Leader must stay this close to a defend point. Building cover for a
+// defend order is only used when the building itself is inside this radius.
+const DEFEND_RADIUS = 300;
+// Seconds an uncontested defend order is held after the leader arrives
+// before the squad is free to take a new tactical decision.
+const UNCONTESTED_DEFEND_HOLD_SECONDS = 75;
+
 // Python truthiness. false, 0, "", null, [], and {} are false.
 // A class instance stays true even when it has no fields.
 function is_set(value: any): boolean {
@@ -188,7 +195,7 @@ export class AIHumanSquadLeader {
     review_orders() {
         // review tactical orders return true if a action was taken
 
-        const close_distance = 300;
+        const close_distance = DEFEND_RADIUS;
 
         // note this can be called from inside a vehicle or from on foot
         // vehicle crew calls this for whoever is squad.squad_leader, which
@@ -235,15 +242,27 @@ export class AIHumanSquadLeader {
             } else {
                 if (is_set(order.world_area.is_contested)) {
                     order.was_contested = true;
+                    // contested ground resets the uncontested hold clock
+                    order.uncontested_hold_start = null;
                 } else if (is_set(order.was_contested)) {
                     list_remove(orders, order);
+                } else {
+                    // never contested: hold the point, then complete so the
+                    // squad can redeploy through tactical_decision
+                    const now = this.owner.world.world_seconds;
+                    if (order.uncontested_hold_start == null) {
+                        order.uncontested_hold_start = now;
+                    } else if ((now - order.uncontested_hold_start) >= UNCONTESTED_DEFEND_HOLD_SECONDS) {
+                        list_remove(orders, order);
+                    }
                 }
-                // else: area has never been contested, keep defending
 
                 // building awareness: seek closest building for cover when defending
-                // or when there has been recent gunfire in this grid square
+                // or when there has been recent gunfire in this grid square.
+                // the building must sit inside the defend radius so cover-seeking
+                // cannot pull the leader back out past close_distance.
                 const building = this.owner.ai.closest_building;
-                if (building !== null) {
+                if (building !== null && this.building_in_defend_radius(building, order.world_coords)) {
                     const bdist = math_2d.get_distance(this.owner.world_coords, building.world_coords);
                     const cover_dist = building.collision_radius * 0.5;
                     if (bdist > cover_dist) {
@@ -286,8 +305,18 @@ export class AIHumanSquadLeader {
             }
         }
 
-        // default
+        // unknown order type: drop it so the queue cannot wedge
+        if (Array.isArray(orders)) {
+            orders.shift();
+        }
         return false;
+    }
+
+    building_in_defend_radius(building: any, defend_coords: any): boolean {
+        if (building === null || defend_coords == null) {
+            return false;
+        }
+        return math_2d.get_distance(building.world_coords, defend_coords) <= DEFEND_RADIUS;
     }
 
     tactical_decision() {
@@ -410,7 +439,9 @@ export class AIHumanSquadLeader {
             this.owner.ai.squad.max_distance_human = 300;
         }
 
-        // building cover: head to closest building on recent fire (or while defending)
+        // building cover: head to closest building on recent fire (or while defending).
+        // a normal move order is left alone so gunfire cannot trap the squad
+        // beside a building instead of the ordered destination.
         const building = this.owner.ai.closest_building;
         if (building !== null) {
             const orders = require_own(require_own(this.owner.ai.memory, "task_squad_leader"), "orders");
@@ -419,19 +450,25 @@ export class AIHumanSquadLeader {
                     return;
                 }
             }
-            let has_defend_order = false;
-            for (let i = 0; i < orders.length; i++) {
-                if (is_set(orders[i].order_defend_area)) {
-                    has_defend_order = true;
-                    break;
-                }
+            const active = seq_len(orders) > 0 ? orders[0] : null;
+            if (active !== null && is_set(active.order_move_to_location)) {
+                return;
             }
+            const defend_order = (active !== null && is_set(active.order_defend_area)) ? active : null;
 
             const recent_fire = (this.owner.grid_square.last_gun_fired + 30) > this.owner.world.world_seconds;
 
             const bdist = math_2d.get_distance(this.owner.world_coords, building.world_coords);
             const cover_dist = building.collision_radius * 0.5;
-            if (bdist > cover_dist && is_set(or_value(has_defend_order, recent_fire))) {
+            let seek_cover = false;
+            if (bdist > cover_dist) {
+                if (defend_order !== null) {
+                    seek_cover = this.building_in_defend_radius(building, defend_order.world_coords);
+                } else if (recent_fire) {
+                    seek_cover = true;
+                }
+            }
+            if (seek_cover) {
                 if (!is_set(this.owner.ai.in_vehicle())) {
                     this.owner.ai.switch_task_move_to_location(building.world_coords, null);
                     this.owner.ai.speak(`Take cover in that ${building.name}`);

@@ -35,6 +35,31 @@ function signed_angle_delta(from_angle: number, to_angle: number): number {
     return ((span % 360) + 360) % 360 - 180;
 }
 
+function turret_has_full_rotation(turret: any): boolean {
+    const range = turret.ai.rotation_range;
+    return range[0] === -360 && range[1] === 360;
+}
+
+// Hull-relative traverse for a world angle, matching turret_rotation storage:
+// [0, 360) on a full ring, otherwise clamped to rotation_range.
+function hull_relative_turret_rotation(turret: any, desired_world_angle: number): number {
+    const vehicle = turret.ai.vehicle;
+    const vehicle_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+    const target_angle = math_2d.get_normalized_angle(desired_world_angle);
+    let rel = signed_angle_delta(vehicle_angle, target_angle);
+    if (turret_has_full_rotation(turret)) {
+        return math_2d.get_normalized_angle(rel);
+    }
+    const range = turret.ai.rotation_range;
+    if (rel < range[0]) {
+        return range[0];
+    }
+    if (rel > range[1]) {
+        return range[1];
+    }
+    return rel;
+}
+
 // Armor faces are [thickness, slope, spaced]. A missing face is unarmored.
 function armor_thickness(armor: any, side: string): number {
     const row = Object.prototype.hasOwnProperty.call(armor, side) ? armor[side] : [0];
@@ -363,10 +388,24 @@ export class AIHumanVehicleGunner {
         // Compute shortest signed difference (-180 to +180)
         const diff = signed_angle_delta(current_angle, desired_angle);
 
-        // If close enough, snap to exact angle and stop
+        // If close enough, snap to exact angle and stop.
+        // turret_rotation must move with the snap; the next vehicle sync
+        // rebuilds rotation_angle from hull + turret_rotation.
         if (Math.abs(diff) <= 2) {
-            turret.rotation_angle = desired_angle;
             turret.ai.rotation_change = 0;
+            turret.ai.aim_rotation = null;
+            if (turret.ai.vehicle !== null && turret.ai.vehicle !== undefined) {
+                turret.ai.turret_rotation = hull_relative_turret_rotation(
+                    turret, desired_angle
+                );
+                if (typeof turret.ai.sync_to_vehicle === "function") {
+                    turret.ai.sync_to_vehicle();
+                } else {
+                    turret.rotation_angle = desired_angle;
+                }
+            } else {
+                turret.rotation_angle = desired_angle;
+            }
             return true;
         }
 
@@ -376,6 +415,14 @@ export class AIHumanVehicleGunner {
             turret.ai.handle_rotate_left();
         } else {
             turret.ai.handle_rotate_right();
+        }
+
+        // store the hull-relative aim after the traverse command, because
+        // handle_rotate_* clears aim_rotation for manual keys
+        if (turret.ai.vehicle !== null && turret.ai.vehicle !== undefined) {
+            turret.ai.aim_rotation = hull_relative_turret_rotation(
+                turret, desired_angle
+            );
         }
 
         return false;
