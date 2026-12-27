@@ -23,6 +23,7 @@ import {
     compact_crew_action,
     diagram_sprite_area,
     format_crew_role,
+    sprite_opaque_center_shift,
     turret_armor_callouts,
     summarize_hits,
     turret_hits_for,
@@ -381,9 +382,17 @@ export class VehicleDiagnostics {
                 armor_table_rows(turret && turret.ai ? turret.ai.turret_armor : null)
             );
             const area = diagram_sprite_area(card.diagram, callouts);
+            const scale = Number(sprite.draw_scale) || 1;
+            const shift = sprite_opaque_center_shift(
+                sprite.source_size,
+                sprite.opaque_bounds,
+                sprite.rotation_angle,
+                sprite.image_rotation_offset,
+                scale
+            );
             sprite.screen_coords = [
-                area.x + Math.round(area.w / 2),
-                area.y + Math.round(area.h / 2) - this.content_scroll,
+                area.x + Math.round(area.w / 2) - shift[0],
+                area.y + Math.round(area.h / 2) - shift[1] - this.content_scroll,
             ];
         }
     }
@@ -1011,6 +1020,9 @@ export class VehicleDiagnosticObject {
     projectile_name: any;
     hit_penetrated: any;
     turret_index: any;
+    source_size: any;
+    opaque_bounds: any;
+    draw_scale: any;
 
     constructor() {
         this.screen_coords = [0, 0];
@@ -1027,5 +1039,8 @@ export class VehicleDiagnosticObject {
         this.projectile_name = "";
         this.hit_penetrated = false;
         this.turret_index = -1;
+        this.source_size = [1, 1];
+        this.opaque_bounds = [0, 0, 1, 1];
+        this.draw_scale = 1;
     }
 }

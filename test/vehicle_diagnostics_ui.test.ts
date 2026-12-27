@@ -14,6 +14,7 @@ import {
     filter_hit_rows,
     fit_sprite_scale,
     format_armor,
+    format_armor_callout,
     format_fuel_liters,
     format_projectile_diameter,
     compact_crew_action,
@@ -25,6 +26,7 @@ import {
     opaque_bounds_from_rgba,
     row_fully_visible,
     sprite_fit_extent,
+    sprite_opaque_center_shift,
     heading_from_rotation,
     hit_arrow_tail_label_position,
     layout_turrets_tab,
@@ -372,13 +374,21 @@ test("armor callouts stay inside the diagram and do not overlap", () => {
         { side: "Right", text: "30 mm @ 23°" },
         { side: "Top", text: "16 mm" },
     ], { measure: measure, pad_x: 6 });
-    assert.ok(callouts.length >= 4);
+    assert.equal(format_armor_callout("50 mm @ 11°"), "50 mm");
+    assert.ok(callouts.some((callout) => callout.side === "right"));
+    assert.ok(callouts.some((callout) => callout.side === "left"));
+    const front = callouts.find((callout) => callout.side === "front");
+    assert.ok(front);
+    assert.equal(front.text, "Front  50 mm");
+    assert.ok(front.y >= diagram.y + 18, "Front sits below the TURRET label");
+    assert.ok(callouts.length >= 5);
     for (let i = 0; i < callouts.length; i++) {
         assert.ok(box_inside(callouts[i], diagram, 2));
         assert.ok(
             callouts[i].w >= measure(callouts[i].text) + 12,
             "callout pill is wide enough for " + callouts[i].text
         );
+        assert.equal(callouts[i].text.indexOf("@"), -1);
         assert.equal(callouts[i].text.indexOf("…"), -1);
         for (let j = i + 1; j < callouts.length; j++) {
             assert.equal(boxes_overlap(callouts[i], callouts[j], 0), false);
@@ -387,6 +397,21 @@ test("armor callouts stay inside the diagram and do not overlap", () => {
     const area = diagram_sprite_area(diagram, callouts);
     assert.ok(area.w > 40 && area.h > 40);
     assert.ok(box_inside(area, diagram, 0));
+
+    const narrow = { x: 10, y: 10, w: 150, h: 180 };
+    const staggered = turret_armor_callouts(narrow, [
+        { side: "Left", text: "30 mm @ 23°" },
+        { side: "Right", text: "30 mm @ 23°" },
+        { side: "Front", text: "50 mm @ 11°" },
+        { side: "Rear", text: "30 mm" },
+    ], { measure: measure, pad_x: 6 });
+    assert.ok(staggered.some((callout) => callout.side === "right"));
+    assert.ok(staggered.some((callout) => callout.side === "left"));
+    for (let i = 0; i < staggered.length; i++) {
+        for (let j = i + 1; j < staggered.length; j++) {
+            assert.equal(boxes_overlap(staggered[i], staggered[j], 0), false);
+        }
+    }
 });
 
 test("opaque sprite bounds ignore transparent padding and small mounts can scale up", () => {
@@ -403,6 +428,9 @@ test("opaque sprite bounds ignore transparent padding and small mounts can scale
     const extent = sprite_fit_extent([225, 225], [70, 20, 80, 160], 0, [0, 0]);
     assert.ok(extent[0] < 225);
     assert.ok(extent[1] < 225);
+    const shift = sprite_opaque_center_shift([225, 225], [90, 40, 70, 120], 0, [0, 0], 1);
+    assert.ok(Math.abs(shift[0] - ((90 + 35) - 112.5)) < 0.001);
+    assert.ok(Math.abs(shift[1] - ((40 + 60) - 112.5)) < 0.001);
     assert.ok(fit_sprite_scale([80, 120], { w: 220, h: 200 }, 16) <= 2.4);
     assert.ok(fit_sprite_scale([25, 25], { w: 180, h: 160 }, 8) > 2.4);
     assert.ok(fit_sprite_scale([25, 25], { w: 180, h: 160 }, 8) <= 5);

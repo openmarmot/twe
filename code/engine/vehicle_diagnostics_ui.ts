@@ -68,6 +68,15 @@ export function format_armor(armor: any): string {
     return text;
 }
 
+export function format_armor_callout(text: any): string {
+    const raw = text == null ? "" : String(text);
+    const match = raw.match(/-?[\d.]+/);
+    if (match == null) {
+        return raw;
+    }
+    return match[0] + " mm";
+}
+
 function format_armor_number(value: number): string {
     if (Math.abs(value - Math.round(value)) < 0.05) {
         return String(Math.round(value));
@@ -1027,6 +1036,33 @@ export function sprite_fit_extent(
     return [Math.max(1, max_x * 2), Math.max(1, max_y * 2)];
 }
 
+export function sprite_opaque_center_shift(
+    full_size: any,
+    bounds: any,
+    rotation_deg: any = 0,
+    rotation_offset: any = null,
+    scale: any = 1
+): number[] {
+    const full_w = Array.isArray(full_size) ? Math.max(1, Number(full_size[0]) || 1) : 1;
+    const full_h = Array.isArray(full_size) ? Math.max(1, Number(full_size[1]) || 1) : 1;
+    const box = Array.isArray(bounds) && bounds.length >= 4
+        ? bounds
+        : [0, 0, full_w, full_h];
+    const cx = (Number(box[0]) || 0) + Math.max(1, Number(box[2]) || full_w) / 2;
+    const cy = (Number(box[1]) || 0) + Math.max(1, Number(box[3]) || full_h) / 2;
+    const ox = full_w / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[0]) || 0 : 0);
+    const oy = full_h / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[1]) || 0 : 0);
+    const dx = (cx - ox) * (Number(scale) || 1);
+    const dy = (cy - oy) * (Number(scale) || 1);
+    const radians = -(Number(rotation_deg) || 0) * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    return [
+        dx * cos - dy * sin,
+        dx * sin + dy * cos,
+    ];
+}
+
 export function turret_armor_callouts(diagram: any, armor_rows: any[], options: any = {}): any[] {
     const box = diagram || { x: 0, y: 0, w: 160, h: 160 };
     const rows = Array.isArray(armor_rows) ? armor_rows : [];
@@ -1035,11 +1071,12 @@ export function turret_armor_callouts(diagram: any, armor_rows: any[], options: 
     const by_side: Record<string, string> = {};
     for (const row of rows) {
         if (row && row.side) {
-            by_side[String(row.side).toLowerCase()] = String(row.text || "");
+            by_side[String(row.side).toLowerCase()] = format_armor_callout(row.text);
         }
     }
     const inner = inset_box(box, 6);
     const label_h = 16;
+    const header_h = 18;
     const max_w = Math.max(40, inner.w - 4);
     const make_callout = (side: string, text: string) => {
         const label = side.charAt(0).toUpperCase() + side.slice(1) + "  " + text;
@@ -1052,14 +1089,17 @@ export function turret_armor_callouts(diagram: any, armor_rows: any[], options: 
         };
     };
     const placed: any[] = [];
-    const try_place = (callout: any) => {
-        if (!box_inside(callout, box, 2)) {
-            return false;
-        }
+    const overlaps_placed = (callout: any) => {
         for (const kept of placed) {
             if (boxes_overlap(callout, kept, 2)) {
-                return false;
+                return true;
             }
+        }
+        return false;
+    };
+    const try_place = (callout: any) => {
+        if (!box_inside(callout, box, 2) || overlaps_placed(callout)) {
+            return false;
         }
         placed.push(callout);
         return true;
@@ -1073,16 +1113,16 @@ export function turret_armor_callouts(diagram: any, armor_rows: any[], options: 
         const callout: any = make_callout(side, text);
         if (side === "front") {
             callout.x = inner.x + Math.round((inner.w - callout.w) / 2);
-            callout.y = inner.y;
+            callout.y = inner.y + header_h;
         } else if (side === "rear") {
             callout.x = inner.x + Math.round((inner.w - callout.w) / 2);
             callout.y = inner.y + inner.h - callout.h;
         } else if (side === "left") {
             callout.x = inner.x;
-            callout.y = inner.y + Math.round((inner.h - callout.h) / 2);
+            callout.y = inner.y + inner.h - callout.h;
         } else if (side === "right") {
             callout.x = inner.x + inner.w - callout.w;
-            callout.y = inner.y + Math.round((inner.h - callout.h) / 2);
+            callout.y = inner.y + inner.h - callout.h;
         } else {
             callout.x = inner.x + inner.w - callout.w;
             callout.y = inner.y;
@@ -1090,9 +1130,19 @@ export function turret_armor_callouts(diagram: any, armor_rows: any[], options: 
         if (try_place(callout)) {
             continue;
         }
-        if (side === "top") {
-            callout.y = inner.y + label_h + 2;
-            try_place(callout);
+        const step = label_h + 4;
+        for (let n = 1; n <= 5; n++) {
+            const up = { ...callout, y: callout.y - step * n };
+            if (try_place(up)) {
+                break;
+            }
+            const down = { ...callout, y: callout.y + step * n };
+            if (try_place(down)) {
+                break;
+            }
+        }
+        if (!placed.some((item) => item.side === side) && box_inside(callout, box, 2)) {
+            placed.push(callout);
         }
     }
     return placed;
@@ -1100,7 +1150,7 @@ export function turret_armor_callouts(diagram: any, armor_rows: any[], options: 
 
 export function diagram_sprite_area(diagram: any, callouts: any[]): any {
     const box = diagram || { x: 0, y: 0, w: 160, h: 160 };
-    let top = 8;
+    let top = 24;
     let bottom = 8;
     let left = 8;
     let right = 8;
@@ -1108,17 +1158,11 @@ export function diagram_sprite_area(diagram: any, callouts: any[]): any {
         if (callout == null) {
             continue;
         }
-        if (callout.side === "front" || callout.side === "top") {
+        if (callout.y + callout.h <= box.y + box.h * 0.45) {
             top = Math.max(top, (callout.y + callout.h) - box.y + 6);
         }
-        if (callout.side === "rear") {
+        if (callout.y >= box.y + box.h * 0.55) {
             bottom = Math.max(bottom, box.y + box.h - callout.y + 6);
-        }
-        if (callout.side === "left") {
-            left = Math.max(left, (callout.x + callout.w) - box.x + 6);
-        }
-        if (callout.side === "right") {
-            right = Math.max(right, box.x + box.w - callout.x + 6);
         }
     }
     return {

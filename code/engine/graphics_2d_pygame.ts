@@ -1508,6 +1508,8 @@ export class Graphics_2D_Pygame {
                 const image = this.images[image_name];
                 const size = image.get_size();
                 const bounds = this.opaque_bounds_for(image_name, image);
+                sprite.source_size = size;
+                sprite.opaque_bounds = bounds;
                 const extent = sprite_fit_extent(
                     size,
                     bounds,
@@ -1522,6 +1524,7 @@ export class Graphics_2D_Pygame {
                 const area = diagram_sprite_area(card.diagram, callouts);
                 next_scale = fit_sprite_scale(extent, area, 8);
             }
+            sprite.draw_scale = next_scale;
             const modifier = next_scale - this.world.scale;
             if (Math.abs((sprite.scale_modifier || 0) - modifier) > 0.001) {
                 sprite.reset_image = true;
