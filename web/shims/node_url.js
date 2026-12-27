@@ -1,6 +1,20 @@
 // Browser stand-in for node:url. The tools turn import.meta.url into a
-// path and walk parents looking for code/data/data.sqlite. An http URL's
-// pathname is that path (/ts_build/code/tools/....js).
+// path and walk parents looking for code/data/data.sqlite. The site may
+// be hosted at a subpath, so the document directory is stripped and the
+// returned path is site-root relative (/ts_build/code/tools/....js).
+
+function sitePrefix() {
+    const doc = globalThis.document;
+    if (!doc || !doc.baseURI) {
+        return "";
+    }
+    const base = new URL(".", doc.baseURI);
+    let prefix = decodeURIComponent(base.pathname);
+    if (prefix.endsWith("/")) {
+        prefix = prefix.slice(0, -1);
+    }
+    return prefix;
+}
 
 function fileURLToPath(url) {
     const text = String(url);
@@ -10,7 +24,12 @@ function fileURLToPath(url) {
     } catch (_err) {
         return text;
     }
-    return decodeURIComponent(parsed.pathname);
+    let pathname = decodeURIComponent(parsed.pathname);
+    const prefix = sitePrefix();
+    if (prefix && (pathname === prefix || pathname.startsWith(prefix + "/"))) {
+        pathname = pathname.slice(prefix.length) || "/";
+    }
+    return pathname;
 }
 
 function pathToFileURL(filePath) {

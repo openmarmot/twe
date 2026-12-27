@@ -20,17 +20,17 @@
  * deferred transaction, commit() publishes it, and close() without commit
  * rolls it back. A second connection does not see the uncommitted rows.
  *
- * In the browser there is no node:sqlite. connect() posts each statement
- * to the dev server's read-only /__sql endpoint (SELECT and PRAGMA
- * query_only only). Node keeps using node:sqlite in-process, including
- * query_check.
+ * In the browser there is no node:sqlite. connect() reads the bundled
+ * game_data.ts tables in memory (SELECT and PRAGMA query_only only).
+ * Node keeps using node:sqlite in-process, including query_check.
  */
 
 import { DatabaseSync } from "node:sqlite";
 
-// Node uses node:sqlite directly. A page has no sqlite module: the dev
-// server (web/serve.mjs, 127.0.0.1) runs the same SELECTs. The tools call
-// connect/execute synchronously, so the browser path uses a sync XHR.
+import { names, projectile_data, scenario_data, squad_data } from "../data/game_data.js";
+
+// Node uses node:sqlite directly. A page has no sqlite module, so the
+// browser path answers the same SELECTs from game_data.ts.
 const IS_NODE = typeof process !== "undefined" && process.versions != null && process.versions.node != null;
 
 // Sentinel. connection.row_factory = Row makes fetchall() return rows that
@@ -271,7 +271,220 @@ export class Connection {
     }
 }
 
-// Same cursor the Node connection uses. Queries go to POST /__sql.
+const STATIC_TABLES: Record<string, { columns: string[], rows: any[] }> = {
+    names: {
+        columns: ["id", "ethnicity", "name_type", "name"],
+        rows: with_row_ids(names),
+    },
+    projectile_data: {
+        columns: [
+            "id", "name", "diameter", "projectile_material", "case_material",
+            "grain_weight", "velocity", "contact_effect", "shrapnel_count",
+            "explosion_radius", "use", "notes", "0", "500", "1000", "1500",
+            "2000", "2500", "3000", "3500", "4000", "4500", "5000",
+            "he_filler_grams", "fragment_range",
+        ],
+        rows: with_row_ids(projectile_data),
+    },
+    squad_data: {
+        columns: ["faction", "name", "type", "cost", "members", "chance_1944", "chance_1945"],
+        rows: squad_data,
+    },
+    scenario_data: {
+        columns: [
+            "id", "sort_order", "name", "description", "year",
+            "attacking_faction", "defending_faction", "map_areas",
+            "german_squads", "soviet_squads", "german_random_points",
+            "soviet_random_points",
+        ],
+        rows: with_row_ids(scenario_data),
+    },
+};
+
+function with_row_ids(rows: any[]): any[] {
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (row && row.id !== undefined) {
+            out.push(row);
+            continue;
+        }
+        const copy: any = { id: i + 1 };
+        const keys = Object.keys(row);
+        for (let k = 0; k < keys.length; k++) {
+            copy[keys[k]] = row[keys[k]];
+        }
+        out.push(copy);
+    }
+    return out;
+}
+
+function sql_ident(name: string): string {
+    return String(name).replace(/^["'`\[]|["'`\]]$/g, "");
+}
+
+function compare_values(left: any, right: any): number {
+    if (left === right) {
+        return 0;
+    }
+    if (left == null) {
+        return -1;
+    }
+    if (right == null) {
+        return 1;
+    }
+    if (typeof left === "number" && typeof right === "number") {
+        return left - right;
+    }
+    const ls = String(left);
+    const rs = String(right);
+    if (ls < rs) {
+        return -1;
+    }
+    if (ls > rs) {
+        return 1;
+    }
+    return 0;
+}
+
+function parse_literal(token: string, params: any[], cursor: { i: number }): any {
+    const text = token.trim();
+    if (text === "?") {
+        const value = params[cursor.i];
+        cursor.i += 1;
+        return value;
+    }
+    if ((text.startsWith("'") && text.endsWith("'")) || (text.startsWith("\"") && text.endsWith("\""))) {
+        return text.slice(1, -1).replace(/''/g, "'");
+    }
+    if (/^-?\d+(\.\d+)?$/.test(text)) {
+        return Number(text);
+    }
+    if (/^null$/i.test(text)) {
+        return null;
+    }
+    return text;
+}
+
+function row_matches(row: any, where: string, params: any[]): boolean {
+    const text = where.trim();
+    if (!text) {
+        return true;
+    }
+    const parts = text.split(/\s+AND\s+/i);
+    const cursor = { i: 0 };
+    for (let i = 0; i < parts.length; i++) {
+        const match = parts[i].trim().match(/^([A-Za-z_][A-Za-z0-9_]*|"[^"]+"|\[[^\]]+\])\s*=\s*(.+)$/);
+        if (!match) {
+            throw new Error("unsupported WHERE: " + where);
+        }
+        const column = sql_ident(match[1]);
+        const expected = parse_literal(match[2], params, cursor);
+        if (row[column] !== expected) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function sort_rows(rows: any[], order: string): void {
+    if (!order) {
+        return;
+    }
+    const keys = [];
+    const parts = order.split(",");
+    for (let i = 0; i < parts.length; i++) {
+        const piece = parts[i].trim();
+        const desc = /\s+DESC$/i.test(piece);
+        const column = sql_ident(piece.replace(/\s+(ASC|DESC)$/i, ""));
+        keys.push({ column: column, desc: desc });
+    }
+    rows.sort((a, b) => {
+        for (let i = 0; i < keys.length; i++) {
+            const cmp = compare_values(a[keys[i].column], b[keys[i].column]);
+            if (cmp !== 0) {
+                return keys[i].desc ? -cmp : cmp;
+            }
+        }
+        return 0;
+    });
+}
+
+function master_rows(where: string, params: any[]): any[] {
+    const tables = Object.keys(STATIC_TABLES);
+    const out = [];
+    for (let i = 0; i < tables.length; i++) {
+        const record = { type: "table", name: tables[i], tbl_name: tables[i] };
+        if (where && !row_matches(record, where, params)) {
+            continue;
+        }
+        out.push(record);
+    }
+    return out;
+}
+
+// Browser tools call this through BrowserConnection. Tests call it directly.
+export function query_static_tables(sql: string, params?: any[]): { columns: string[], rows: any[][] } {
+    const bound = params === undefined || params === null ? [] : params;
+    const text = String(sql || "").trim().replace(/;+\s*$/g, "");
+    if (!text) {
+        throw new Error("empty sql");
+    }
+    if (text.indexOf(";") !== -1) {
+        throw new Error("only one statement is allowed");
+    }
+    if (/^pragma\s+query_only\b/i.test(text)) {
+        return { columns: [], rows: [] };
+    }
+    const select = text.match(/^SELECT\s+(.+?)\s+FROM\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+WHERE\s+(.+?))?(?:\s+ORDER\s+BY\s+(.+))?$/i);
+    if (!select) {
+        throw new Error("only SELECT and PRAGMA query_only are allowed");
+    }
+    const wanted = select[1].trim();
+    const table_name = select[2];
+    const where = select[3] ? select[3].trim() : "";
+    const order = select[4] ? select[4].trim() : "";
+
+    let source_rows: any[] = [];
+    let source_columns: string[] = [];
+    if (table_name.toLowerCase() === "sqlite_master") {
+        source_rows = master_rows(where, bound);
+        source_columns = ["type", "name", "tbl_name"];
+    } else {
+        const table = STATIC_TABLES[table_name];
+        if (!table) {
+            throw new Error("no such table: " + table_name);
+        }
+        source_columns = table.columns.slice();
+        for (let i = 0; i < table.rows.length; i++) {
+            if (row_matches(table.rows[i], where, bound)) {
+                source_rows.push(table.rows[i]);
+            }
+        }
+    }
+    sort_rows(source_rows, order);
+
+    let columns: string[] = [];
+    if (wanted === "*") {
+        columns = source_columns.slice();
+    } else {
+        const parts = wanted.split(",");
+        for (let i = 0; i < parts.length; i++) {
+            columns.push(sql_ident(parts[i].trim()));
+        }
+    }
+    const rows = [];
+    for (let r = 0; r < source_rows.length; r++) {
+        const values = [];
+        for (let c = 0; c < columns.length; c++) {
+            values.push(source_rows[r][columns[c]]);
+        }
+        rows.push(values);
+    }
+    return { columns: columns, rows: rows };
+}
+
+// Same cursor the Node connection uses. Queries read game_data.ts.
 class BrowserConnection {
     row_factory: any = null;
     _path: string;
@@ -290,22 +503,7 @@ class BrowserConnection {
     _run(sql: string, params?: any[]): any {
         this._ensure_open();
         const bound = params === undefined || params === null ? [] : params;
-        const XHR = (globalThis as any).XMLHttpRequest;
-        if (typeof XHR !== "function") {
-            throw new Error("browser SQL needs XMLHttpRequest");
-        }
-        const xhr = new XHR();
-        xhr.open("POST", "/__sql", false);
-        xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.send(JSON.stringify({
-            sql: sql,
-            params: bound,
-            path: this._path,
-        }));
-        if (xhr.status !== 200) {
-            throw new Error(xhr.responseText || "sql failed");
-        }
-        const payload = JSON.parse(xhr.responseText || "{}");
+        const payload = query_static_tables(sql, bound);
         const columns: string[] = payload.columns || [];
         const raw_rows: any[] = payload.rows || [];
         const rows = [];

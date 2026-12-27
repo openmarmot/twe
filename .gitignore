@@ -8,6 +8,7 @@ profile.prof
 # Importing the log module creates /logs/ in the process working directory.
 /node_modules/
 /ts_build/
+/site/
 /logs/
 
 # ai stuff 

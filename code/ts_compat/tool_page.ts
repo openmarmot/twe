@@ -12,10 +12,18 @@
 
 const G: any = globalThis;
 
+function page_url(rel: string): string {
+    const clean = String(rel).replace(/^\.\//, "").replace(/^\/+/, "");
+    if (G.document && G.document.baseURI) {
+        return new URL("./" + clean, G.document.baseURI).href;
+    }
+    return "./" + clean;
+}
+
 async function load_file_list(): Promise<string[]> {
-    const response = await fetch("/__files.json");
+    const response = await fetch(page_url("__files.json"));
     if (!response.ok) {
-        throw new Error("file index /__files.json was not served (" + response.status + ")");
+        throw new Error("file index ./__files.json was not served (" + response.status + ")");
     }
     const list = await response.json();
     G.__TWE_FILES = list;
@@ -35,7 +43,7 @@ async function load_definition_sources(list: string[]): Promise<void> {
     const pull = async () => {
         while (queue.length) {
             const rel = queue.pop();
-            const response = await fetch("/" + rel);
+            const response = await fetch(page_url(rel));
             if (!response.ok) {
                 throw new Error("missing " + rel);
             }
@@ -70,7 +78,7 @@ export async function run_tool(name: string): Promise<void> {
         await os_shim.prepare_browser_assets();
         const images = os_shim.browser_asset_list();
         for (let i = 0; i < images.length; i++) {
-            await pygame.image.preload("/" + images[i]);
+            await pygame.image.preload(images[i]);
         }
         const mod = await import("../tools/image_tool.js");
         const object_type = params.get("object") || "german_stug_iii_ausf_g";
