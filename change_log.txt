@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 27 2026
+- explosion, fire, and smoke sprites are redrawn as layered 90° top-down effects, light_smoke mixes with medium and dark smoke across blast tiers and burning vehicles, and light_smoke joins decorative sub-pixel culling
 - unclipped blits skip canvas save/restore, the sprite cache is a bounded LRU with coarser rotation steps when zoomed out, and sub-pixel decorative decals are skipped without dropping humans, vehicles, buildings, or terrain
 - world time now adds each frame's dt at full precision, so the clock stays accurate at 30-500 fps, and nearby grid lookups use numeric keys without allocating empty squares
 - HE shells now carry caliber-specific filler, blast radius, splinter count, and fragment range; peak blast follows the cube root of filler so 20 mm pops wound nearby men while 88-122 mm bursts hit harder and throw splinters farther, and hand grenades keep their lethal-radius curve

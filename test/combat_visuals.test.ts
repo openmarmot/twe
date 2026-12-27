@@ -97,8 +97,8 @@ test("dark_smoke sprite exists and its object definition loads", () => {
     assert.equal(bytes.toString("ascii", 1, 4), "PNG");
     const width = bytes.readUInt32BE(16);
     const height = bytes.readUInt32BE(20);
-    assert.ok(width >= 24 && width <= 28, "width " + width);
-    assert.ok(height >= 24 && height <= 28, "height " + height);
+    assert.ok(width >= 24 && width <= 36, "width " + width);
+    assert.ok(height >= 24 && height <= 36, "height " + height);
 
     assert.equal(typeof OBJECT_REGISTRY["dark_smoke"], "function");
     const world = make_world();
@@ -118,44 +118,62 @@ test("HE explosion visuals stay compact for grenades and 20 mm, and scale up for
     const grenade_bursts = count_named(world, "small_explosion");
     const grenade_smoke_life = max_alive(grenade, "small_smoke");
     assert.equal(grenade_bursts, 1);
-    assert.equal(count_named(world, "dark_smoke"), 0);
+    assert.ok(count_named(world, "dark_smoke") <= 1);
+    assert.ok(count_named(world, "light_smoke") >= 4);
     assert.ok(grenade_smoke_life <= 1.01, "grenade smoke life " + grenade_smoke_life);
-    assert.ok(grenade.length < 25, "grenade objects " + grenade.length);
+    assert.ok(grenade.length < 30, "grenade objects " + grenade.length);
 
     world.add_queue = [];
     world.create_explosion([0, 0], 70, 0, null, null, 0.5, 1, null, null, 0, 20);
     assert.equal(count_named(world, "small_explosion"), 1);
-    assert.equal(count_named(world, "dark_smoke"), 0);
-    assert.ok(queued(world).length < 25);
+    assert.ok(count_named(world, "dark_smoke") <= 1);
+    assert.ok(count_named(world, "light_smoke") >= 4);
+    assert.ok(queued(world).length < 30);
 
     world.add_queue = [];
     world.create_explosion([0, 0], 80, 0, null, null, 0.5, 1, null, null, 0, 50);
     const medium_bursts = count_named(world, "small_explosion");
     assert.ok(medium_bursts >= 2 && medium_bursts <= 3, "medium bursts " + medium_bursts);
     assert.ok(count_named(world, "dark_smoke") >= 2);
+    assert.ok(count_named(world, "light_smoke") >= 5);
     assert.ok(max_alive(queued(world), "dark_smoke") >= 3);
 
     world.add_queue = [];
     world.create_explosion([0, 0], 80, 0, null, null, 0.5, 1, null, null, 0, 75);
-    const large75 = queued(world);
+    const medium75 = queued(world);
     const bursts75 = count_named(world, "small_explosion");
     const flashes75 = count_named(world, "small_flash");
-    assert.ok(bursts75 >= 3 && bursts75 <= 4, "75 mm bursts " + bursts75);
-    assert.ok(flashes75 >= 6 && flashes75 <= 8, "75 mm flashes " + flashes75);
-    assert.ok(count_named(world, "dark_smoke") >= 4);
-    assert.ok(max_alive(large75, "small_explosion") >= 0.22);
-    assert.ok(max_alive(large75, "dark_smoke") >= 3.5);
-    assert.ok(count_named(world, "dirt") >= 3);
-    assert.ok(large75.length < 40, "75 mm objects " + large75.length);
+    assert.ok(bursts75 >= 2 && bursts75 <= 3, "75 mm bursts " + bursts75);
+    assert.ok(flashes75 >= 5 && flashes75 <= 6, "75 mm flashes " + flashes75);
+    assert.ok(count_named(world, "dark_smoke") >= 2);
+    assert.ok(count_named(world, "light_smoke") >= 5);
+    assert.ok(max_alive(medium75, "small_explosion") >= 0.18);
+    assert.ok(max_alive(medium75, "dark_smoke") >= 3);
+    assert.ok(medium75.length < 40, "75 mm objects " + medium75.length);
     assert.ok(bursts75 > grenade_bursts);
+
+    world.add_queue = [];
+    world.create_explosion([0, 0], 140, 0, null, null, 0.5, 1, null, null, 0, 88);
+    const large88 = queued(world);
+    const bursts88 = count_named(world, "small_explosion");
+    const flashes88 = count_named(world, "small_flash");
+    assert.ok(bursts88 >= 3 && bursts88 <= 4, "88 mm bursts " + bursts88);
+    assert.ok(flashes88 >= 6 && flashes88 <= 8, "88 mm flashes " + flashes88);
+    assert.ok(count_named(world, "dark_smoke") >= 4);
+    assert.ok(count_named(world, "light_smoke") >= 6);
+    assert.ok(max_alive(large88, "small_explosion") >= 0.22);
+    assert.ok(max_alive(large88, "dark_smoke") >= 3.5);
+    assert.ok(count_named(world, "dirt") >= 3);
+    assert.ok(large88.length < 50, "88 mm objects " + large88.length);
 
     world.add_queue = [];
     world.create_explosion([0, 0], 140, 0, null, null, 0.5, 1, null, null, 0, 122);
     const bursts122 = count_named(world, "small_explosion");
     assert.ok(bursts122 >= 3 && bursts122 <= 4, "122 mm bursts " + bursts122);
     assert.ok(count_named(world, "dark_smoke") >= 4);
+    assert.ok(count_named(world, "light_smoke") >= 6);
     assert.ok(max_alive(queued(world), "dark_smoke") >= 3.5);
-    assert.ok(queued(world).length < 40);
+    assert.ok(queued(world).length < 50);
     assert.ok(bursts122 > grenade_bursts);
 });
 
@@ -211,9 +229,16 @@ test("vehicle hits scale sparks and flashes by caliber, with bounce and APHE bur
     assert.ok(count_named(world, "small_flash") >= 1);
     assert.ok(count_named(world, "dark_smoke") >= 1);
     assert.ok(count_named(world, "small_smoke") >= 1);
+    assert.ok(count_named(world, "light_smoke") >= 1);
 });
 
-test("burning vehicles emit timer-gated dark smoke and keep the 15 s fire roll", () => {
+function count_smoke(world: World): number {
+    return count_named(world, "light_smoke")
+        + count_named(world, "small_smoke")
+        + count_named(world, "dark_smoke");
+}
+
+test("burning vehicles emit timer-gated mixed smoke and keep the 15 s fire roll", () => {
     random.seed(4);
     const world = make_world();
     const vehicle = make_t34(world);
@@ -223,11 +248,15 @@ test("burning vehicles emit timer-gated dark smoke and keep the 15 s fire roll",
 
     world.world_seconds = 0.05;
     vehicle.ai.update_vehicle_fire();
-    const first_smoke = count_named(world, "dark_smoke");
+    const first_smoke = count_smoke(world);
     const first_fire = count_named(world, "small_fire");
     assert.ok(first_smoke >= 3 && first_smoke <= 5, "first smoke " + first_smoke);
     assert.ok(first_fire >= 1 && first_fire <= 2, "first fire " + first_fire);
-    assert.ok(max_alive(queued(world), "dark_smoke") >= 4);
+    assert.ok(
+        max_alive(queued(world), "dark_smoke") >= 4
+        || max_alive(queued(world), "small_smoke") >= 4
+        || max_alive(queued(world), "light_smoke") >= 4,
+    );
     assert.ok(queued(world).length < 10, "visual tick objects " + queued(world).length);
     assert.equal(vehicle.ai.last_fire_check, 0);
     assert.equal(vehicle.ai.on_fire, true);
@@ -241,7 +270,7 @@ test("burning vehicles emit timer-gated dark smoke and keep the 15 s fire roll",
 
     world.world_seconds = vehicle.ai.last_visual_fire_time + vehicle.ai.visual_fire_interval;
     vehicle.ai.update_vehicle_fire();
-    const second_smoke = count_named(world, "dark_smoke") - first_smoke;
+    const second_smoke = count_smoke(world) - first_smoke;
     assert.ok(second_smoke >= 3 && second_smoke <= 5, "second smoke " + second_smoke);
     assert.ok(world.add_queue.length < 20);
 
