@@ -448,6 +448,21 @@ export class Surface {
         this._clip = rect;
     }
 
+    _clip_is_active(): boolean {
+        // A missing clip, or a clip that already covers the whole surface,
+        // does not change drawImage output. Callers that mutate fill/stroke/
+        // font/transform still go through _use so those properties reset.
+        if (!this._clip) {
+            return false;
+        }
+        return !(
+            this._clip.x <= 0
+            && this._clip.y <= 0
+            && this._clip.x + this._clip.w >= this.width
+            && this._clip.y + this._clip.h >= this.height
+        );
+    }
+
     _use(draw: (ctx: any) => void): void {
         if (!this._ctx) {
             return;
@@ -481,10 +496,17 @@ export class Surface {
         }
         const dx = py_int(x);
         const dy = py_int(y);
-        if (source && source.canvas) {
-            this._use((ctx) => {
-                ctx.drawImage(source.canvas, dx, dy);
-            });
+        if (source && source.canvas && this._ctx) {
+            // drawImage does not mutate fill/stroke/font/alpha/transform, so an
+            // unclipped blit can skip save/restore. Zoomed-out frames issue
+            // thousands of these. Clipped blits still save, clip, and restore.
+            if (this._clip_is_active()) {
+                this._use((ctx) => {
+                    ctx.drawImage(source.canvas, dx, dy);
+                });
+            } else {
+                this._ctx.drawImage(source.canvas, dx, dy);
+            }
         }
         const sw = source ? source.width : 0;
         const sh = source ? source.height : 0;
