@@ -23,6 +23,7 @@ export class AISquad {
     members: any[];
     vehicles: any[];
     squad_leader: any;
+    saved_leader_orders: any;
     commanded_squads: any[];
     command_squad: any;
     last_command_order_time: number;
@@ -50,6 +51,10 @@ export class AISquad {
         // squad memebers will self elect and update this
         // however if the squad is busy it might take a minute
         this.squad_leader = null;
+
+        // remaining tactical orders copied off a dead squad leader so the
+        // replacement can keep the same defend / move queue
+        this.saved_leader_orders = null;
 
         // squads whose leaders take orders from this group's field commander.
         // the commander himself is the human with is_field_commander.

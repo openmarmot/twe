@@ -13,6 +13,7 @@ export class TacticalOrder {
     world_coords: any;
     target_object: any;
     was_contested: boolean;
+    uncontested_hold_start: any;
     threat_direction: any;
     order_text: any;
     is_retreat: boolean;
@@ -34,8 +35,12 @@ export class TacticalOrder {
 
         // defend order state tracking
         // True once the area has been contested at least once
-        // defend order only completes when was_contested=True AND is_contested=False
+        // defend order completes when was_contested=True AND is_contested=False,
+        // or after an uncontested hold at the defend point
         this.was_contested = false;
+        // world_seconds when an uncontested hold at the defend point began.
+        // reset when the area becomes contested.
+        this.uncontested_hold_start = null;
 
         // direction enemies are expected from (rotation angle in degrees)
         // used so defenders can face the right direction

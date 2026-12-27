@@ -2818,6 +2818,11 @@ export class AIHuman {
                     }
                     { const _at = this.squad.members.indexOf(this.owner); if (_at !== -1) this.squad.members.splice(_at, 1); }
                     if ((this.owner === this.squad.squad_leader)) {
+                        // keep the remaining queue so a replacement can pick it up
+                        const leader_task = (Object.prototype.hasOwnProperty.call(this.memory, "task_squad_leader") ? this.memory["task_squad_leader"] : null);
+                        if ((leader_task !== null) && (leader_task.orders != null) && (leader_task.orders.length > 0)) {
+                            this.squad.saved_leader_orders = leader_task.orders.slice();
+                        }
                         this.squad.squad_leader = null;
                     }
                 } else {
@@ -3954,6 +3959,14 @@ export class AIHuman {
                 this.switch_task_command();
             } else {
                 this.switch_task_squad_leader(null);
+                const saved_orders = this.squad.saved_leader_orders;
+                if ((saved_orders != null) && (saved_orders.length > 0)) {
+                    const leader_task = this.memory["task_squad_leader"];
+                    if ((leader_task.orders == null) || (leader_task.orders.length === 0)) {
+                        leader_task.orders = saved_orders;
+                    }
+                    this.squad.saved_leader_orders = null;
+                }
             }
             return;
         }

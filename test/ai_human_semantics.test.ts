@@ -346,4 +346,44 @@ test("empty lists, falsy dict values, indexing, and soldier tasks", () => {
     assert.equal(buddy.ai.morale, 40);
     assert.equal(dying.ai.squad.squad_leader, null);
     assert.equal(dying.world.remove_queue[dying.world.remove_queue.length - 1], dying);
+
+    const fallen = make_human();
+    const successor = make_human();
+    successor.world = fallen.world;
+    successor.grid_square = fallen.grid_square;
+    const shared: any = {
+        faction: "german",
+        members: [fallen, successor],
+        squad_leader: fallen,
+        saved_leader_orders: null,
+        max_distance_human: 400,
+        faction_tactical: fallen.ai.squad.faction_tactical,
+    };
+    fallen.ai.squad = shared;
+    successor.ai.squad = shared;
+    const remaining = {
+        order_defend_area: true,
+        order_move_to_location: false,
+        world_coords: [120, 40],
+        world_area: { is_contested: false, name: "ridge" },
+    };
+    fallen.ai.switch_task_squad_leader(remaining);
+    fallen.ai.primary_weapon = null;
+    fallen.ai.large_pickup = null;
+    fallen.ai.blood_pressure = 0;
+    const quiet = console.log;
+    console.log = () => {};
+    try {
+        fallen.ai.update_health();
+    } finally {
+        console.log = quiet;
+    }
+    assert.equal(shared.squad_leader, null);
+    assert.deepEqual(shared.saved_leader_orders, [remaining]);
+
+    successor.ai.update_task_think();
+    assert.equal(shared.squad_leader, successor);
+    assert.equal(successor.ai.memory["current_task"], "task_squad_leader");
+    assert.deepEqual(successor.ai.memory["task_squad_leader"]["orders"], [remaining]);
+    assert.equal(shared.saved_leader_orders, null);
 });
