@@ -118,6 +118,93 @@ function mapping_get(mapping: Map<any, any>, key: any, fallback: any): any {
     return fallback;
 }
 
+// Offscreen rotozoom canvases kept for the current session. Oldest unused
+// entries drop once the map grows past this bound.
+export const MAX_IMAGE_CACHE_SIZE = 2048;
+
+export function quantize_render_angle(angle: number, scale: number): number {
+    // Zoomed-in sprites keep a fine step. Farther out, 0.1° buckets are
+    // invisible and only thrash the cache.
+    let step = 5;
+    if (scale >= 1.0) {
+        step = 0.5;
+    } else if (scale >= 0.25) {
+        step = 1;
+    } else if (scale >= 0.08) {
+        step = 3;
+    }
+    return Math.round(angle / step) * step;
+}
+
+function is_protected_render_object(wo: any): boolean {
+    // Gameplay and map objects stay visible even when they shrink below 2px.
+    return !!(
+        wo.is_human
+        || wo.is_vehicle
+        || wo.is_airplane
+        || wo.is_turret
+        || wo.is_gun
+        || wo.is_building
+        || wo.is_projectile
+        || wo.is_ground_texture
+        || wo.is_hit_marker
+        || wo.is_map_pointer
+        || wo.is_vehicle_wreck
+        || wo.is_body
+        || wo.is_furniture
+        || wo.is_rotor
+        || wo.is_towable
+        || wo.is_container
+        || wo.name === "small_explosion"
+        || wo.world_builder_identity === "small_explosion"
+    );
+}
+
+export function is_decorative_decal(wo: any): boolean {
+    if (wo == null || is_protected_render_object(wo)) {
+        return false;
+    }
+    if (wo.is_particle_effect) {
+        return true;
+    }
+    const name = wo.name || wo.world_builder_identity;
+    return (
+        name === "tank_tracks"
+        || name === "dirt"
+        || name === "blood_splatter"
+        || name === "small_blood"
+        || name === "brass"
+        || name === "steel_case"
+    );
+}
+
+export function should_cull_tiny_decal(
+    wo: any,
+    scale: number,
+    source_size: number[] | null = null
+): boolean {
+    // Skip purely decorative sprites whose scaled screen size is under 2px.
+    // pygame.rotozoom keeps a 1px minimum and rotation can bump a speck to
+    // 2px, so source size * scale is the reliable zoomed-out measure.
+    // AIAnimatedSprite still expires them from grid visibility and
+    // minimum_visible_scale, so culling the blit does not leak objects.
+    if (!is_decorative_decal(wo)) {
+        return false;
+    }
+    const obj_scale = scale + (wo.scale_modifier || 0);
+    if (source_size) {
+        return Math.max(source_size[0], source_size[1]) * obj_scale < 2;
+    }
+    if (wo.image_size) {
+        return Math.max(wo.image_size[0], wo.image_size[1]) < 2;
+    }
+    if (wo.image && typeof wo.image.get_size === "function") {
+        const size = wo.image.get_size();
+        return Math.max(size[0], size[1]) * obj_scale < 2;
+    }
+    return false;
+}
+
 export class Graphics_2D_Pygame {
     images: any;
     image_cache: Map<any, any>;
@@ -1397,8 +1484,19 @@ export class Graphics_2D_Pygame {
     // ------------------------------------------------------------------------------
     blit_world_object(wo: any): void {
         // blit a world object so its rotation origin lands on screen_coords
-        let offset = py_getattr(wo, "image_blit_offset", null, true);
-        if (offset === null) {
+        let source_size = null;
+        if (
+            this.images
+            && wo.image_list
+            && this.images[wo.image_list[wo.image_index]]
+        ) {
+            source_size = this.images[wo.image_list[wo.image_index]].get_size();
+        }
+        if (should_cull_tiny_decal(wo, this.world ? this.world.scale : 1, source_size)) {
+            return;
+        }
+        let offset = wo.image_blit_offset;
+        if (offset === null || offset === undefined) {
             offset = wo.image_center;
         }
         this.screen.blit(
@@ -1439,23 +1537,42 @@ export class Graphics_2D_Pygame {
     }
 
     // ------------------------------------------------------------------------------
+    image_cache_get(key: string): any {
+        if (!this.image_cache.has(key)) {
+            return undefined;
+        }
+        const cached = this.image_cache.get(key);
+        // Map insertion order is LRU: delete and re-insert to mark MRU.
+        this.image_cache.delete(key);
+        this.image_cache.set(key, cached);
+        return cached;
+    }
+
+    image_cache_set(key: string, image: any): void {
+        if (this.image_cache.has(key)) {
+            this.image_cache.delete(key);
+        }
+        this.image_cache.set(key, image);
+        while (this.image_cache.size > MAX_IMAGE_CACHE_SIZE) {
+            const oldest = this.image_cache.keys().next().value;
+            this.image_cache.delete(oldest);
+        }
+    }
+
     reset_pygame_image(wo: any): void {
         // Reset the image with optional smoothing + improved caching
         wo.reset_image = false;
         const obj_scale = this.world.scale + wo.scale_modifier;
 
-        // Better cache key (scale factor + angle)
-        const key = wo.image_list[wo.image_index] + "_"
+        // Cache key: world scale, source image, object scale, quantized angle.
+        const key = py_float_str(this.world.scale) + "_"
+            + wo.image_list[wo.image_index] + "_"
             + py_float_str(py_round(obj_scale, 3)) + "_"
-            + py_float_str(py_round(wo.rotation_angle, 1));
+            + py_float_str(quantize_render_angle(wo.rotation_angle, obj_scale));
 
-        let scale_cache = this.image_cache.get(this.world.scale);
-        if (!scale_cache) {
-            scale_cache = {};
-            this.image_cache.set(this.world.scale, scale_cache);
-        }
-        if (dict_has(scale_cache, key)) {
-            wo.image = scale_cache[key];
+        const cached = this.image_cache_get(key);
+        if (cached !== undefined) {
+            wo.image = cached;
             wo.image_size = wo.image.get_size();
             wo.image_center = [
                 py_round(wo.image_size[0] * 0.5, 1),
@@ -1478,7 +1595,7 @@ export class Graphics_2D_Pygame {
                 py_round(wo.image_size[0] * 0.5, 1),
                 py_round(wo.image_size[1] * 0.5, 1),
             ];
-            scale_cache[key] = wo.image;
+            this.image_cache_set(key, wo.image);
             this.update_image_blit_offset(wo, obj_scale);
 
         } catch (err) {
