@@ -29,8 +29,9 @@ export const create = register_object("soviet_dodge_g505_wc")(function create(wo
         passenger.is_passenger = true;
         z.ai.vehicle_crew.push(passenger);
     }
-    z.ai.max_speed = 651.2;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "wheeled_4x4";
+    z.ai.max_speed = 634.3;
+    z.ai.max_offroad_speed = 255.2;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;

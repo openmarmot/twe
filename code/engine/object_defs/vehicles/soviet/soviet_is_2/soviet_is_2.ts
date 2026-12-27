@@ -65,9 +65,10 @@ export const create = register_object("soviet_is_2")(function create(world: any,
     role = new VehicleRole("assistant_gunner", z);
     role.is_assistant_gunner = true;
     z.ai.vehicle_crew.push(role);
-    // 37 km/h on the road, 19 km/h cross-country. 1 mph = 11.84 game units/s.
-    z.ai.max_speed = 272.32;
-    z.ai.max_offroad_speed = 139.8;
+    // 37 km/h on the road, 16 km/h cross-country. 1 km/h = 7.291 game units/s.
+    z.ai.drivetrain = "tracked";
+    z.ai.max_speed = 269.8;
+    z.ai.max_offroad_speed = 116.7;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 110;

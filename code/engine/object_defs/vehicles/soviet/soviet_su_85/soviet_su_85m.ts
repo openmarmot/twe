@@ -49,8 +49,9 @@ export const create = register_object("soviet_su_85m")(function create(world: an
     role = new VehicleRole("assistant_gunner", z);
     role.is_assistant_gunner = true;
     z.ai.vehicle_crew.push(role);
-    z.ai.max_speed = 367.04;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "tracked";
+    z.ai.max_speed = 364.6;
+    z.ai.max_offroad_speed = 145.8;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;

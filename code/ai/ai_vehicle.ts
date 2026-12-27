@@ -16,6 +16,46 @@ import * as penetration_calculator from "../engine/penetration_calculator.js";
 import * as world_builder from "../engine/world_builder.js";
 import { HitData } from "../engine/hit_data.js";
 
+// [speed multiplier, rolling resistance] for road, open, vegetation, tree.
+// road uses max_speed; the other terrains use max_offroad_speed.
+const DRIVETRAIN_TERRAIN: Record<string, {
+    road: [number, number];
+    open: [number, number];
+    vegetation: [number, number];
+    tree: [number, number];
+}> = {
+    tracked: {
+        road: [1.0, 0.015],
+        open: [1.0, 0.045],
+        vegetation: [0.65, 0.08],
+        tree: [0.20, 0.22],
+    },
+    half_track: {
+        road: [1.0, 0.015],
+        open: [1.0, 0.050],
+        vegetation: [0.55, 0.10],
+        tree: [0.15, 0.28],
+    },
+    wheeled_8x8: {
+        road: [1.0, 0.012],
+        open: [1.0, 0.055],
+        vegetation: [0.50, 0.12],
+        tree: [0.12, 0.32],
+    },
+    wheeled_4x4: {
+        road: [1.0, 0.012],
+        open: [1.0, 0.065],
+        vegetation: [0.40, 0.15],
+        tree: [0.10, 0.38],
+    },
+    wheeled_4x2: {
+        road: [1.0, 0.012],
+        open: [1.0, 0.080],
+        vegetation: [0.30, 0.20],
+        tree: [0.08, 0.45],
+    },
+};
+
 function visual_hit_diameter(projectile: any): number {
     // stub shots in older tests may omit projectile_type. treat those as
     // small-arms so hit feedback stays at the light spark count.
@@ -86,6 +126,7 @@ export class AIVehicle {
     current_speed: any;
     max_speed: any;
     max_offroad_speed: any;
+    drivetrain: string;
     offroad: any;
     max_dynamic_speed: any;
     last_dynamic_speed_update: any;
@@ -244,6 +285,10 @@ export class AIVehicle {
         this.max_speed = 0;
         // max offroad speed
         this.max_offroad_speed = 0;
+        // terrain profile. "default" keeps the previous table so towed
+        // guns, bicycles, and any vehicle that does not set a profile
+        // stay unchanged.
+        this.drivetrain = "default";
         // whether we are offroad or not
         this.offroad = true;
         // this is calculated
@@ -1613,8 +1658,38 @@ export class AIVehicle {
     update_max_dynamic_speed() {
         let terrain: any;
         let terrain_max: any;
+        let drivetrain: string;
+        let profile: any;
+        let row: [number, number];
 
         terrain = this.owner.grid_square.get_terrain_type(this.owner.world_coords);
+        drivetrain = this.drivetrain;
+        if (drivetrain == null || drivetrain === "" || drivetrain === "default") {
+            profile = null;
+        } else {
+            profile = DRIVETRAIN_TERRAIN[drivetrain];
+        }
+        if (profile != null) {
+            if (terrain === 3) {
+                row = profile.road;
+                terrain_max = (this.max_speed * row[0]);
+            } else if (terrain === 0) {
+                row = profile.open;
+                terrain_max = (this.max_offroad_speed * row[0]);
+            } else if (terrain === 1) {
+                row = profile.vegetation;
+                terrain_max = (this.max_offroad_speed * row[0]);
+            } else if (terrain === 2) {
+                row = profile.tree;
+                terrain_max = (this.max_offroad_speed * row[0]);
+            } else {
+                row = profile.open;
+                terrain_max = (this.max_offroad_speed * row[0]);
+            }
+            this.rolling_resistance_coeff = row[1];
+            this.max_dynamic_speed = terrain_max;
+            return;
+        }
         // Tune coeffs to achieve desired max speeds via physics
         if (terrain === 3) {
             // road - low resistance

@@ -18,7 +18,8 @@ export const create = register_object("soviet_gaz_61")(function create(world: an
     z.is_vehicle = true;
     z.is_towable = true;
     z.ai.is_transport = true;
-    z.ai.max_speed = 592;
+    z.ai.drivetrain = "wheeled_4x4";
+    z.ai.max_speed = 729.1;
     driver = new VehicleRole("driver", z);
     driver.is_driver = true;
     z.ai.vehicle_crew.push(driver);
@@ -27,7 +28,7 @@ export const create = register_object("soviet_gaz_61")(function create(world: an
         passenger.is_passenger = true;
         z.ai.vehicle_crew.push(passenger);
     }
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.max_offroad_speed = 291.6;
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 50;
     z.bounding_circles.push([[(-(29.0)), 0.0], 20]);

@@ -46,8 +46,9 @@ export const create = register_object("soviet_zis_5")(function create(world: any
     py_set(z.ai.passenger_compartment_armor, "right", [0, 0, 0]);
     py_set(z.ai.passenger_compartment_armor, "front", [0.0, 0, 0]);
     py_set(z.ai.passenger_compartment_armor, "rear", [0, 0, 0]);
-    z.ai.max_speed = 385.9;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "wheeled_4x2";
+    z.ai.max_speed = 437.5;
+    z.ai.max_offroad_speed = 145.8;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;

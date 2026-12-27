@@ -26,8 +26,9 @@ export const create = register_object("german_kubelwagen")(function create(world
         passenger.is_passenger = true;
         z.ai.vehicle_crew.push(passenger);
     }
-    z.ai.max_speed = 592;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "wheeled_4x2";
+    z.ai.max_speed = 583.3;
+    z.ai.max_offroad_speed = 218.7;
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 50;
     z.bounding_circles.push([[(-(34.0)), 0.0], 20]);
