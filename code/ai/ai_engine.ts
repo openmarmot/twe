@@ -43,7 +43,7 @@ export class AIEngine {
 
         // amount of fuel the engine has internally (L)
         // basically the amount it can burn before running dry if not hooked up to a tank
-        this.fuel_reservoir = 0.1;
+        this.fuel_reservoir = 0.01;
 
         // bool. is the engine on or off ?
         this.engine_on = false;
