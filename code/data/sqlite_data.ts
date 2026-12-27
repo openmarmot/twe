@@ -1,8 +1,9 @@
 /**
- * Read-only access to the static tables in data/data.sqlite.
+ * Read-only access to the static tables in data/game_data.ts.
  *
- * The game reads these rows from game_data.ts, the static copy of
- * data/data.sqlite. Nothing here is Node-only.
+ * The game reads these rows from game_data.ts, the sole source of truth
+ * for names, projectile_data, squad_data, and scenario_data. Nothing
+ * here is Node-only.
  *
  * Saves written by strategic_map are a different database and are not here.
  */

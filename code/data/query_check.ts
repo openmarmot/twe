@@ -11,11 +11,10 @@ import { pathToFileURL } from "node:url";
 import { py_print } from "../ts_compat/py_runtime.js";
 import * as sqlite3 from "../ts_compat/tools_db.js";
 
-// The Python file runs on import and opens 'data.sqlite' in the process
-// cwd (code/data/ when you run it from that directory). main() is the same
-// body so a test can point it at a copy of the database.
-export function main(db_path: string = "data.sqlite"): any {
-    const conn = sqlite3.connect(db_path);
+// Reads projectile_data from the in-memory game_data.ts tables through
+// tools_db. No sqlite file path is required.
+export function main(): any {
+    const conn = sqlite3.connect();
 
     const cursor = conn.cursor();
 
@@ -49,5 +48,5 @@ export function main(db_path: string = "data.sqlite"): any {
 const invoked = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invoked) {
     // Print the resulting dictionary
-    py_print(main("data.sqlite"));
+    py_print(main());
 }

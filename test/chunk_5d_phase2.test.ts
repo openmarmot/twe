@@ -1,7 +1,7 @@
 /**
  * Chunk 5D phase 2. The dev tools draw through the canvas pygame shim.
- * Browser SQL reads the bundled game_data tables; the static site test
- * covers the built pages and manifests.
+ * SQL reads the bundled game_data tables; the static site test covers
+ * the built pages and manifests.
  */
 
 import assert from "node:assert/strict";
@@ -24,8 +24,6 @@ import {
 } from "../code/tools/squad_data_tool.js";
 import * as shim from "../code/ts_compat/pygame_shim.js";
 import { pygame } from "../code/ts_compat/tools_pygame.js";
-
-const DB = "code/data/data.sqlite";
 
 after(() => {
     fs.rmSync(log.log_folder, { recursive: true, force: true });
@@ -112,7 +110,7 @@ test("tool pygame is the canvas shim, callable the way Python calls it", () => {
 });
 
 test("squad and projectile tools render one frame on the shim", () => {
-    const squads = load_squads(DB);
+    const squads = load_squads();
     assert.ok(squads.length > 0);
     const squad = new SquadReview(squads, true);
     squad.render();
@@ -120,7 +118,7 @@ test("squad and projectile tools render one frame on the shim", () => {
     assert.equal(squad.screen.get_height(), SQUAD_H);
     pygame.key.set_repeat(0);
 
-    const rounds = load_projectiles(DB);
+    const rounds = load_projectiles();
     assert.ok(rounds.length > 0);
     const review = new ProjectileReview(rounds, true);
     review.plot_toggle(rounds[0]["name"]);
@@ -139,7 +137,7 @@ test("image tool renders one frame of a vehicle", () => {
 });
 
 test("query_check still reads projectile_data under Node", () => {
-    const data = query_check_main(DB);
+    const data = query_check_main();
     const names = Object.keys(data);
     assert.ok(names.length > 10);
     const sample = data[names[0]];

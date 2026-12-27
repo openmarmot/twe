@@ -40,7 +40,7 @@ code/
   twe.ts              # Entry point (npm run serve, or node ts_build/code/twe.js)
   engine/             # Core game + world_builder.ts (vehicle defs)
   ai/                 # AI modules: ai_human.ts, ai_vehicle.ts (physics), ai_human_vehicle_*.ts (crew)
-  data/               # data/data.sqlite plus the static copy in game_data.ts
+  data/               # game_data.ts (sole source of static names, projectiles, squads, scenarios)
   tools/              # armor_thickness.ts, image_tool.ts, squad and projectile tools
   ts_compat/          # random, math, copy, and the canvas pygame shim
 ```

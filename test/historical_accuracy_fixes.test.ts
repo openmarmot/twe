@@ -2,27 +2,21 @@
  * Historical accuracy fixes for issues #307, #308, #311, and #312.
  *
  * Squad crew counts, vehicle seats, the 5 cm KwK 39 L/60 gun, and
- * Panzerfaust / Panzerschreck projectile rows. Also checks that
- * data.sqlite and game_data.ts stay in sync.
+ * Panzerfaust / Panzerschreck projectile rows from game_data.ts.
  */
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 
 import * as log from "../code/engine/log.js";
 import { World } from "../code/engine/world.js";
 import * as world_builder from "../code/engine/world_builder.js";
 import {
-    names,
     projectile_data,
-    scenario_data,
     squad_data,
 } from "../code/data/game_data.js";
 import * as penetration from "../code/engine/penetration_calculator.js";
-
-const DB = "code/data/data.sqlite";
 
 after(() => {
     fs.rmSync(log.log_folder, { recursive: true, force: true });
@@ -61,31 +55,6 @@ function projectile_by_name(name: string): any {
         }
     }
     return null;
-}
-
-function sqlite_rows(table: string): Record<string, any>[] {
-    const db = new DatabaseSync(DB);
-    const raw = db.prepare("SELECT * FROM " + table).all() as Record<string, any>[];
-    db.close();
-    const out: Record<string, any>[] = [];
-    for (let i = 0; i < raw.length; i++) {
-        const row = raw[i];
-        const item: Record<string, any> = {};
-        const keys = Object.keys(row);
-        for (let k = 0; k < keys.length; k++) {
-            const key = keys[k];
-            if (key === "id") {
-                continue;
-            }
-            let value = row[key];
-            if (typeof value === "bigint") {
-                value = Number(value);
-            }
-            item[key] = value;
-        }
-        out.push(item);
-    }
-    return out;
 }
 
 test("Sd.Kfz. 234 and 251 squad crew counts match seats (#307)", () => {
@@ -157,11 +126,4 @@ test("Panzerfaust and Panzerschreck projectile values (#312)", () => {
     assert.equal(penetration.projectile_data["panzerfaust_100"].diameter, 149);
     assert.equal(penetration.projectile_data["panzerfaust_100_HEAT"]["0"], 200);
     assert.equal(penetration.projectile_data["panzerschreck"].diameter, 88);
-});
-
-test("data.sqlite matches game_data.ts", () => {
-    assert.deepEqual(sqlite_rows("names"), names);
-    assert.deepEqual(sqlite_rows("projectile_data"), projectile_data);
-    assert.deepEqual(sqlite_rows("squad_data"), squad_data);
-    assert.deepEqual(sqlite_rows("scenario_data"), scenario_data);
 });

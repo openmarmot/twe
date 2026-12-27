@@ -1,7 +1,7 @@
 // Browser stand-in for the node:fs imports.
 //
 // The game only mkdir/writes logs, and those stay no-ops.
-// The dev tools look up code/data/data.sqlite and walk code/ for images
+// The dev tools look up code/data/game_data.ts and walk code/ for images
 // and object-def text. tool_page.ts fills __TWE_FILES (and, for the squad
 // tool, __TWE_FILE_BYTES) before the tool runs. A missing cache falls
 // back to one sync GET so a direct import still resolves paths.

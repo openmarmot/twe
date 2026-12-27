@@ -1,14 +1,14 @@
 /**
  * Caliber-differentiated HE blast and fragmentation.
  *
- * data.sqlite and game_data.ts stay in sync. Peak blast follows the cube
- * root of TNT-equivalent filler. Shell splinters use the configured
- * fragment_range. Hand grenades keep the lethal-radius curve.
+ * game_data.ts is the source of HE filler, blast, splinters, and
+ * fragment range. Peak blast follows the cube root of TNT-equivalent
+ * filler. Shell splinters use the configured fragment_range. Hand
+ * grenades keep the lethal-radius curve.
  */
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 
 import * as log from "../code/engine/log.js";
@@ -20,7 +20,6 @@ import * as random from "../code/ts_compat/random.js";
 import { create as create_model24 } from "../code/engine/object_defs/weapons/throwables/model24.js";
 import { create as create_rg42 } from "../code/engine/object_defs/weapons/throwables/rg_42_grenade.js";
 
-const DB = "code/data/data.sqlite";
 const METER = 26.45;
 const TEN_FEET = 10 * 8.0608;
 
@@ -56,44 +55,10 @@ after(() => {
     fs.rmSync(log.log_folder, { recursive: true, force: true });
 });
 
-function sqlite_projectile_rows(): Record<string, any>[] {
-    const db = new DatabaseSync(DB);
-    const raw = db.prepare("SELECT * FROM projectile_data").all() as Record<string, any>[];
-    db.close();
-    const out: Record<string, any>[] = [];
-    for (let i = 0; i < raw.length; i++) {
-        const row = raw[i];
-        const item: Record<string, any> = {};
-        const keys = Object.keys(row);
-        for (let k = 0; k < keys.length; k++) {
-            const key = keys[k];
-            if (key === "id") {
-                continue;
-            }
-            let value = row[key];
-            if (typeof value === "bigint") {
-                value = Number(value);
-            }
-            item[key] = value;
-        }
-        out.push(item);
-    }
-    return out;
-}
-
 function game_row(name: string): any {
     for (let i = 0; i < projectile_data.length; i++) {
         if (projectile_data[i].name === name) {
             return projectile_data[i];
-        }
-    }
-    return null;
-}
-
-function sqlite_row(rows: Record<string, any>[], name: string): any {
-    for (let i = 0; i < rows.length; i++) {
-        if (rows[i].name === name) {
-            return rows[i];
         }
     }
     return null;
@@ -128,16 +93,13 @@ function shrapnel_in_queue(world: World): any[] {
     return out;
 }
 
-test("data.sqlite and game_data.ts share HE filler, blast, splinters, and fragment range", () => {
-    const sqlite_rows = sqlite_projectile_rows();
-    assert.equal(sqlite_rows.length, projectile_data.length);
-
+test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
     const he_names = Object.keys(HE_EXPECTED);
     assert.equal(he_names.length, 20);
 
-    let sqlite_he = 0;
-    for (let i = 0; i < sqlite_rows.length; i++) {
-        const row = sqlite_rows[i];
+    let he_count = 0;
+    for (let i = 0; i < projectile_data.length; i++) {
+        const row = projectile_data[i];
         const exported = game_row(row.name);
         assert.ok(exported, row.name);
         assert.equal(Number(exported.he_filler_grams), Number(row.he_filler_grams), row.name + " filler");
@@ -146,7 +108,7 @@ test("data.sqlite and game_data.ts share HE filler, blast, splinters, and fragme
         assert.equal(Number(exported.shrapnel_count), Number(row.shrapnel_count), row.name + " shrapnel");
 
         if (row.contact_effect === "explosion") {
-            sqlite_he += 1;
+            he_count += 1;
             const expected = HE_EXPECTED[row.name];
             assert.ok(expected, "unexpected HE row " + row.name);
             assert.equal(Number(row.he_filler_grams), expected.he_filler_grams, row.name);
@@ -160,7 +122,7 @@ test("data.sqlite and game_data.ts share HE filler, blast, splinters, and fragme
             assert.equal(Number(row.fragment_range), 0, row.name + " non-HE fragment_range");
         }
     }
-    assert.equal(sqlite_he, 20);
+    assert.equal(he_count, 20);
 });
 
 test("HE shells progress from 15 mm pop to 122 mm blast, and M-Geschoss trades splinters for filler", () => {

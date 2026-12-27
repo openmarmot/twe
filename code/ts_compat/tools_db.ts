@@ -1,68 +1,24 @@
 /**
- * SQLite for the developer tools.
+ * Read-only SQL for the developer tools.
  *
- * The game reads the static tables through game_data.ts. These tools open
- * the database file themselves (squad_data_tool, projectile_data_tool, and
- * query_check). Writes, when a caller makes them, cannot go through that
- * generated module.
- *
- * Node built-in `node:sqlite` (module sqlite 3.x linked into Node). Not an
- * npm package. On Node 22.24, which is what this environment runs, the
- * module loads without `--experimental-sqlite` and still prints
- * ExperimentalWarning. `StatementSync.columns()` is how cursor.description
- * is filled; that method is in Node 22.16 and later.
+ * The game and the tools read the static tables through game_data.ts
+ * (names, projectile_data, squad_data, scenario_data). connect() queries
+ * those in-memory tables in both Node and the browser. Static game data
+ * is not opened from a database file.
  *
  * The connection matches the slice of sqlite3 the tools call:
  *   connect, execute, cursor, row_factory = Row, description, fetchall, close
  * and the explicit transaction calls the tools do not use yet:
  *   query, commit
- * Python's default isolation is kept: INSERT/UPDATE/DELETE/REPLACE begin a
- * deferred transaction, commit() publishes it, and close() without commit
- * rolls it back. A second connection does not see the uncommitted rows.
  *
- * In the browser there is no node:sqlite. connect() reads the bundled
- * game_data.ts tables in memory (SELECT and PRAGMA query_only only).
- * Node keeps using node:sqlite in-process, including query_check.
+ * SELECT and PRAGMA query_only are the only statements allowed.
  */
 
-import { DatabaseSync } from "node:sqlite";
-
 import { names, projectile_data, scenario_data, squad_data } from "../data/game_data.js";
-
-// Node uses node:sqlite directly. A page has no sqlite module, so the
-// browser path answers the same SELECTs from game_data.ts.
-const IS_NODE = typeof process !== "undefined" && process.versions != null && process.versions.node != null;
 
 // Sentinel. connection.row_factory = Row makes fetchall() return rows that
 // support record[column], same as sqlite3.Row. The default is tuples.
 export const Row = { name: "sqlite3.Row" };
-
-function normalize(value: any): any {
-    if (typeof value === "bigint") {
-        const as_number = Number(value);
-        if (BigInt(as_number) === value) {
-            return as_number;
-        }
-    }
-    return value;
-}
-
-function sql_kind(sql: string): string {
-    const stripped = sql.trim();
-    if (/^begin\b/i.test(stripped)) {
-        return "begin";
-    }
-    if (/^commit\b/i.test(stripped)) {
-        return "commit";
-    }
-    if (/^rollback\b|^end\b/i.test(stripped)) {
-        return "rollback";
-    }
-    if (/^(insert|update|delete|replace)\b/i.test(stripped)) {
-        return "dml";
-    }
-    return "query";
-}
 
 // sqlite3.Row: record['0'] is the column named 0, record[0] is the first
 // column. JavaScript object keys cannot tell those apart when a column is
@@ -137,137 +93,6 @@ export class Cursor {
         const row = this._rows[this._pos];
         this._pos += 1;
         return row;
-    }
-}
-
-export class Connection {
-    row_factory: any = null;
-    _db: DatabaseSync;
-    _in_transaction: boolean = false;
-    _closed: boolean = false;
-
-    constructor(path: string) {
-        this._db = new DatabaseSync(path);
-    }
-
-    _wrap(columns: string[], values: any[]): any {
-        if (this.row_factory === Row) {
-            return new SqliteRow(columns, values);
-        }
-        return values.slice();
-    }
-
-    _ensure_open(): void {
-        if (this._closed) {
-            throw new Error("Cannot operate on a closed database.");
-        }
-    }
-
-    _run(sql: string, params?: any[]): any {
-        this._ensure_open();
-        const kind = sql_kind(sql);
-        const bound = params === undefined || params === null ? [] : params;
-
-        if (kind === "begin") {
-            if (!this._in_transaction) {
-                this._db.exec("BEGIN");
-                this._in_transaction = true;
-            }
-            return { description: null, rows: [], lastrowid: null, rowcount: -1 };
-        }
-        if (kind === "commit") {
-            this.commit();
-            return { description: null, rows: [], lastrowid: null, rowcount: -1 };
-        }
-        if (kind === "rollback") {
-            this.rollback();
-            return { description: null, rows: [], lastrowid: null, rowcount: -1 };
-        }
-        if (kind === "dml" && !this._in_transaction) {
-            this._db.exec("BEGIN");
-            this._in_transaction = true;
-        }
-
-        const statement = this._db.prepare(sql);
-        if (kind === "dml") {
-            const outcome = statement.run(...bound);
-            return {
-                description: null,
-                rows: [],
-                lastrowid: normalize(outcome.lastInsertRowid),
-                rowcount: Number(outcome.changes),
-            };
-        }
-
-        const meta = statement.columns();
-        const columns: string[] = [];
-        for (let i = 0; i < meta.length; i++) {
-            columns.push(meta[i].name);
-        }
-        const raw_rows = statement.all(...bound);
-        const rows = [];
-        for (let i = 0; i < raw_rows.length; i++) {
-            const raw = raw_rows[i];
-            const values = [];
-            for (let c = 0; c < columns.length; c++) {
-                values.push(normalize(raw[columns[c]]));
-            }
-            rows.push(this._wrap(columns, values));
-        }
-        const description = [];
-        for (let i = 0; i < columns.length; i++) {
-            // sqlite3 cursor.description is a sequence of 7-tuples. The tools
-            // only read [0], the column name.
-            description.push([columns[i], null, null, null, null, null, null]);
-        }
-        return {
-            description: description,
-            rows: rows,
-            lastrowid: null,
-            rowcount: -1,
-        };
-    }
-
-    execute(sql: string, params?: any[]): Cursor {
-        const cursor = new Cursor(this);
-        return cursor.execute(sql, params);
-    }
-
-    cursor(): Cursor {
-        return new Cursor(this);
-    }
-
-    // Rows in fetchall order. row_factory selects tuples or Row.
-    query(sql: string, params?: any[]): any[] {
-        return this.execute(sql, params).fetchall();
-    }
-
-    commit(): void {
-        this._ensure_open();
-        if (this._in_transaction) {
-            this._db.exec("COMMIT");
-            this._in_transaction = false;
-        }
-    }
-
-    rollback(): void {
-        this._ensure_open();
-        if (this._in_transaction) {
-            this._db.exec("ROLLBACK");
-            this._in_transaction = false;
-        }
-    }
-
-    close(): void {
-        if (this._closed) {
-            return;
-        }
-        if (this._in_transaction) {
-            this._db.exec("ROLLBACK");
-            this._in_transaction = false;
-        }
-        this._db.close();
-        this._closed = true;
     }
 }
 
@@ -423,7 +248,7 @@ function master_rows(where: string, params: any[]): any[] {
     return out;
 }
 
-// Browser tools call this through BrowserConnection. Tests call it directly.
+// Tools and tests call this. Queries read game_data.ts.
 export function query_static_tables(sql: string, params?: any[]): { columns: string[], rows: any[][] } {
     const bound = params === undefined || params === null ? [] : params;
     const text = String(sql || "").trim().replace(/;+\s*$/g, "");
@@ -484,8 +309,15 @@ export function query_static_tables(sql: string, params?: any[]): { columns: str
     return { columns: columns, rows: rows };
 }
 
-// Same cursor the Node connection uses. Queries read game_data.ts.
-class BrowserConnection {
+function wrap_row(row_factory: any, columns: string[], values: any[]): any {
+    if (row_factory === Row) {
+        return new SqliteRow(columns, values);
+    }
+    return values.slice();
+}
+
+// Same cursor Node and the browser use. Queries read game_data.ts.
+export class Connection {
     row_factory: any = null;
     _path: string;
     _closed: boolean = false;
@@ -551,17 +383,7 @@ class BrowserConnection {
     }
 }
 
-function wrap_row(row_factory: any, columns: string[], values: any[]): any {
-    if (row_factory === Row) {
-        return new SqliteRow(columns, values);
-    }
-    return values.slice();
-}
-
-export function connect(path: string): any {
-    if (!IS_NODE) {
-        return new BrowserConnection(path);
-    }
+export function connect(path: string = ""): any {
     return new Connection(path);
 }
 

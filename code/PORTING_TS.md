@@ -2,7 +2,7 @@
 
 This branch is the TypeScript game. The Python sources under `code/` were removed on December 16 2026. `master` still has them, and git history on this branch still has them, so the reference implementation is not gone. Do not treat a missing `.py` file here as a missing feature.
 
-Files that were never a translation of a Python module are the stand-ins in `code/ts_compat/`, the exported tables `code/data/game_data.ts` and `code/data/sqlite_data.ts`, and the side-effect import lists `code/engine/object_defs/humans/register_humans.ts` and `code/engine/object_defs/vehicles/register_vehicles.ts`.
+Files that were never a translation of a Python module are the stand-ins in `code/ts_compat/`, the static tables `code/data/game_data.ts` and the readers in `code/data/sqlite_data.ts`, and the side-effect import lists `code/engine/object_defs/humans/register_humans.ts` and `code/engine/object_defs/vehicles/register_vehicles.ts`.
 
 ## Layout and names
 
@@ -44,7 +44,7 @@ Developer tools are the game page with a query:
 - http://127.0.0.1:8080/play.html?tool=projectile_data_tool
 - http://127.0.0.1:8080/play.html?tool=image_tool&object=german_stug_iii_ausf_g
 
-Those tools read the bundled `game_data.ts` tables in the browser. Node still opens `data/data.sqlite`. The squad tool also reads the TypeScript object definitions under `code/engine/object_defs/` for display names and gear.
+Those tools read the bundled `game_data.ts` tables in both Node and the browser. The squad tool also reads the TypeScript object definitions under `code/engine/object_defs/` for display names and gear.
 
 Headless, after `npm run build`:
 
@@ -90,11 +90,11 @@ Use the helpers. The operators are not interchangeable.
 
 ES module bindings are live. A cycle loads if neither side reads the other's exports while that module is still evaluating. `spawn_object` is called from methods and from `create()`, not from the top of the file.
 
-## SQLite
+## Static game data
 
-`data/data.sqlite` holds four static tables: `names`, `projectile_data`, `squad_data`, `scenario_data`. The game reads them through `code/data/game_data.ts`, which is already committed. It does not update them. `strategic_map` writes a separate save file and opens it with `sqlite_connect` in `code/ts_compat/io.ts`.
+`code/data/game_data.ts` is the sole source of truth for four static tables: `names`, `projectile_data`, `squad_data`, `scenario_data`. The game reads them through `code/data/sqlite_data.ts`. It does not update them. `data.sqlite` has been removed. `strategic_map` writes a separate save file and opens it with `sqlite_connect` in `code/ts_compat/io.ts`.
 
-The developer tools open `data/data.sqlite` through `code/ts_compat/tools_db.ts` under Node. In the browser that module queries the in-memory `game_data.ts` tables. There is no native addon, no WASM, and no SQL HTTP endpoint.
+The developer tools query those same in-memory `game_data.ts` tables through `code/ts_compat/tools_db.ts` in both Node and the browser. There is no native addon, no WASM, and no SQL HTTP endpoint.
 
 ## Benchmark
 

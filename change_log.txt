@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 27 2026
+- removed data.sqlite; game_data.ts is the sole source of static names, projectiles, squads, and scenarios for the game, tools, tests, and site/
 - browser build is a static site/ folder: rebuild.sh replaces start.sh, npm run serve hosts those files, and the dev tools read game_data.ts in the page
 - vehicle diagnostics uses a dark tactical card layout with rounded fuel and armor values, a scrollable grouped hit log, and caliber labels on hit-arrow tails
 - diagnostics caliber labels merge overlapping same-caliber bounces, keep penetration labels on top, and the Turrets tab draws turret sprites again

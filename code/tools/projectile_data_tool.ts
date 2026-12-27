@@ -2,7 +2,7 @@
  * repo : https://github.com/openmarmot/twe
  *
  * notes :
- * Review tool for the projectile_data table in data/data.sqlite.
+ * Review tool for the projectile_data table in data/game_data.ts.
  * Draws each round's stored penetration columns, which is what the game
  * interpolates at impact. Velocity is stored on the row and is not applied.
  *
@@ -13,7 +13,6 @@
  *
  * Usage (from the repo root, code/, or code/tools/):
  *     node ts_build/code/tools/projectile_data_tool.js
- *     node ts_build/code/tools/projectile_data_tool.js /path/to/data.sqlite
  *
  * click a round to plot it. shift-click or right-click adds it to the comparison.
  */
@@ -88,10 +87,10 @@ export const SCALE_NOTE = (
 function code_directory(): string {
     let dir = path.dirname(fileURLToPath(import.meta.url));
     for (let i = 0; i < 8; i++) {
-        if (fs.existsSync(path.join(dir, "data", "data.sqlite")) && fs.existsSync(path.join(dir, "engine"))) {
+        if (fs.existsSync(path.join(dir, "data", "game_data.ts")) && fs.existsSync(path.join(dir, "engine"))) {
             return dir;
         }
-        if (fs.existsSync(path.join(dir, "code", "data", "data.sqlite")) && fs.existsSync(path.join(dir, "code", "engine"))) {
+        if (fs.existsSync(path.join(dir, "code", "data", "game_data.ts")) && fs.existsSync(path.join(dir, "code", "engine"))) {
             return path.join(dir, "code");
         }
         const parent = path.dirname(dir);
@@ -105,20 +104,21 @@ function code_directory(): string {
 
 // ------------------------------------------------------------------------------
 export function database_path(): string {
-    // default data.sqlite next to this script's code directory
+    // default game_data.ts next to this script's code directory
     const code_dir = code_directory();
-    return path.join(code_dir, "data", "data.sqlite");
+    return path.join(code_dir, "data", "game_data.ts");
 }
 
 // ------------------------------------------------------------------------------
-export function load_projectiles(db_path: string): any[] {
+export function load_projectiles(db_path?: string): any[] {
     // read projectile_data. one dict per row, plus a pen list aligned to RANGE_COLUMNS
-    if (fs.existsSync(db_path) === false) {
-        console.log("database not found: " + db_path);
+    const data_path = db_path === undefined ? database_path() : db_path;
+    if (fs.existsSync(data_path) === false) {
+        console.log("game data not found: " + data_path);
         process.exit(1);
     }
 
-    const connection = sqlite3.connect(db_path);
+    const connection = sqlite3.connect(data_path);
     connection.row_factory = sqlite3.Row;
     const cursor = connection.cursor();
     cursor.execute("SELECT * FROM projectile_data");
@@ -1530,7 +1530,7 @@ export class ProjectileReview {
 
 // ------------------------------------------------------------------------------
 export function print_usage(): void {
-    console.log("Usage: node ts_build/code/tools/projectile_data_tool.js [data.sqlite]");
+    console.log("Usage: node ts_build/code/tools/projectile_data_tool.js");
     console.log("  http://127.0.0.1:8080/play.html?tool=projectile_data_tool");
     console.log("Opens a chart and table of projectile_data penetration columns.");
 }
@@ -1574,7 +1574,6 @@ export function run_check(tool: ProjectileReview, folder: string): void {
 export function main(argv?: string[]): void {
     const args = argv === undefined ? process.argv.slice(2) : argv;
     let check = false;
-    let db_path = database_path();
     for (let i = 0; i < args.length; i++) {
         const arg = args[i];
         if (arg === "--check") {
@@ -1583,11 +1582,12 @@ export function main(argv?: string[]): void {
             print_usage();
             return;
         } else {
-            db_path = arg;
+            print_usage();
+            return;
         }
     }
 
-    const rows = load_projectiles(db_path);
+    const rows = load_projectiles();
     const tool = new ProjectileReview(rows, !check);
     if (check) {
         const folder = process.env.PROJECTILE_TOOL_OUT === undefined ? "/tmp" : process.env.PROJECTILE_TOOL_OUT;
