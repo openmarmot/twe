@@ -27,6 +27,9 @@ export const THEME = {
 export const HIT_ARROW_LENGTH = 20;
 export const HIT_LABEL_GAP = 8;
 export const HIT_LABEL_CLUSTER_PX = 14;
+export const HIT_LABEL_PAD = 4;
+export const HIT_ARROW_GREEN = [0, 255, 13];
+export const HIT_ARROW_ORANGE = [255, 120, 0];
 
 const ARMOR_SIDES = ["front", "rear", "left", "right", "top", "bottom"];
 
@@ -151,70 +154,172 @@ export function hit_arrow_tail_label_position(
     ];
 }
 
-export function resolve_diameter_labels(labels: any[], cluster_px: number = HIT_LABEL_CLUSTER_PX): any[] {
+export function label_display_text(label: any): string {
+    const text = label && label.text ? String(label.text) : "";
+    const count = label && label.count ? Number(label.count) : 1;
+    if (count > 1) {
+        return text + " ×" + String(count);
+    }
+    return text;
+}
+
+export function label_boxes_overlap(a: any, b: any, pad: number = 0): boolean {
+    const gap = Number(pad) || 0;
+    const aw = (a && a.w) || 0;
+    const ah = (a && a.h) || 0;
+    const bw = (b && b.w) || 0;
+    const bh = (b && b.h) || 0;
+    return !(
+        a.x + aw / 2 + gap <= b.x - bw / 2
+        || a.x - aw / 2 - gap >= b.x + bw / 2
+        || a.y + ah / 2 + gap <= b.y - bh / 2
+        || a.y - ah / 2 - gap >= b.y + bh / 2
+    );
+}
+
+export function resolve_diameter_labels(labels: any[], options: any = {}): any[] {
+    const opts = typeof options === "number" ? { pad: options } : (options || {});
+    const pad = opts.pad == null ? HIT_LABEL_PAD : Number(opts.pad) || 0;
+    const bounds = opts.bounds || null;
+    const measure = typeof opts.measure === "function" ? opts.measure : null;
     const source = Array.isArray(labels) ? labels : [];
     const collapsed: any[] = [];
+
     for (const label of source) {
         if (label == null || !label.text) {
             continue;
         }
+        const incoming = {
+            text: String(label.text),
+            x: Number(label.x) || 0,
+            y: Number(label.y) || 0,
+            w: Number(label.w) || 0,
+            h: Number(label.h) || 0,
+            count: 1,
+            penetrated: !!label.penetrated,
+        };
         let merged = false;
-        for (const kept of collapsed) {
-            if (kept.text !== label.text) {
-                continue;
-            }
-            const dx = kept.x - label.x;
-            const dy = kept.y - label.y;
-            if ((dx * dx + dy * dy) <= (cluster_px * cluster_px)) {
-                kept.count = (kept.count || 1) + 1;
-                merged = true;
-                break;
+        if (!incoming.penetrated) {
+            for (const kept of collapsed) {
+                if (kept.penetrated || kept.text !== incoming.text) {
+                    continue;
+                }
+                if (label_boxes_overlap(kept, incoming, pad)) {
+                    const total = (kept.count || 1) + 1;
+                    kept.x = ((kept.x * (kept.count || 1)) + incoming.x) / total;
+                    kept.y = ((kept.y * (kept.count || 1)) + incoming.y) / total;
+                    kept.count = total;
+                    apply_label_measure(kept, measure);
+                    merged = true;
+                    break;
+                }
             }
         }
         if (!merged) {
-            collapsed.push({
-                text: label.text,
-                x: label.x,
-                y: label.y,
-                w: label.w || 0,
-                h: label.h || 0,
-                count: 1,
-            });
+            apply_label_measure(incoming, measure);
+            collapsed.push(incoming);
         }
     }
 
-    for (let i = 0; i < collapsed.length; i++) {
-        const a = collapsed[i];
-        for (let j = 0; j < i; j++) {
-            const b = collapsed[j];
-            if (!boxes_overlap(a, b)) {
-                continue;
-            }
-            // Nudge the later label down, then sideways, until it clears.
-            let guard = 0;
-            while (boxes_overlap(a, b) && guard < 12) {
-                a.y += Math.max(10, (a.h || 12) + 2);
-                if (boxes_overlap(a, b)) {
-                    a.x += 8;
-                }
-                guard += 1;
-            }
-        }
-    }
+    relax_label_overlaps(collapsed, pad, bounds);
+    collapsed.sort((a, b) => Number(!!a.penetrated) - Number(!!b.penetrated));
     return collapsed;
 }
 
-function boxes_overlap(a: any, b: any): boolean {
-    const aw = a.w || 0;
-    const ah = a.h || 0;
-    const bw = b.w || 0;
-    const bh = b.h || 0;
-    return !(
-        a.x + aw / 2 < b.x - bw / 2
-        || a.x - aw / 2 > b.x + bw / 2
-        || a.y + ah / 2 < b.y - bh / 2
-        || a.y - ah / 2 > b.y + bh / 2
-    );
+function apply_label_measure(label: any, measure: any) {
+    label.display = label_display_text(label);
+    if (measure == null) {
+        return;
+    }
+    const size = measure(label.display);
+    if (size && typeof size === "object") {
+        label.w = Number(size.w != null ? size.w : size.width) || label.w;
+        label.h = Number(size.h != null ? size.h : size.height) || label.h;
+    }
+}
+
+function relax_label_overlaps(labels: any[], pad: number, bounds: any) {
+    for (const label of labels) {
+        clamp_label(label, bounds);
+    }
+    for (let iter = 0; iter < 48; iter++) {
+        let moved = false;
+        for (let i = 0; i < labels.length; i++) {
+            for (let j = i + 1; j < labels.length; j++) {
+                const a = labels[i];
+                const b = labels[j];
+                if (!label_boxes_overlap(a, b, pad)) {
+                    continue;
+                }
+                separate_labels(a, b, pad, bounds);
+                moved = true;
+            }
+        }
+        if (!moved) {
+            break;
+        }
+    }
+    for (const label of labels) {
+        clamp_label(label, bounds);
+    }
+}
+
+function separate_labels(a: any, b: any, pad: number, bounds: any) {
+    const overlap_x = ((a.w || 0) + (b.w || 0)) / 2 + pad - Math.abs(a.x - b.x);
+    const overlap_y = ((a.h || 0) + (b.h || 0)) / 2 + pad - Math.abs(a.y - b.y);
+    const push_x = Math.max(1, overlap_x / 2 + 0.5);
+    const push_y = Math.max(1, overlap_y / 2 + 0.5);
+    // Prefer a horizontal split so clustered front-hull labels fan outward.
+    const horizontal = overlap_x <= overlap_y + 6;
+    const move_a = a.penetrated && !b.penetrated ? 0.15 : (!a.penetrated && b.penetrated ? 0.85 : 0.5);
+    const move_b = 1 - move_a;
+    if (horizontal) {
+        const dir = a.x === b.x ? (a.penetrated ? -1 : 1) : (a.x < b.x ? -1 : 1);
+        a.x += dir * push_x * move_a * 2;
+        b.x -= dir * push_x * move_b * 2;
+    } else {
+        const dir = a.y === b.y ? -1 : (a.y < b.y ? -1 : 1);
+        a.y += dir * push_y * move_a * 2;
+        b.y -= dir * push_y * move_b * 2;
+    }
+    clamp_label(a, bounds);
+    clamp_label(b, bounds);
+    if (label_boxes_overlap(a, b, pad)) {
+        // If the card edge blocked the preferred axis, try the other one.
+        if (horizontal) {
+            a.y -= push_y;
+            b.y += push_y;
+        } else {
+            a.x -= push_x;
+            b.x += push_x;
+        }
+        clamp_label(a, bounds);
+        clamp_label(b, bounds);
+    }
+}
+
+function clamp_label(label: any, bounds: any) {
+    if (bounds == null) {
+        return;
+    }
+    const half_w = ((label.w || 0) / 2) + 2;
+    const half_h = ((label.h || 0) / 2) + 2;
+    const min_x = bounds.x + half_w;
+    const max_x = bounds.x + bounds.w - half_w;
+    const min_y = bounds.y + half_h;
+    const max_y = bounds.y + bounds.h - half_h;
+    if (label.x < min_x) {
+        label.x = min_x;
+    }
+    if (label.x > max_x) {
+        label.x = max_x;
+    }
+    if (label.y < min_y) {
+        label.y = min_y;
+    }
+    if (label.y > max_y) {
+        label.y = max_y;
+    }
 }
 
 export function wrap_text(text: any, max_width: number, measure: (value: string) => number): string[] {

@@ -413,7 +413,7 @@ export class VehicleDiagnostics {
         }
         const passenger = armor_table_rows(ai.passenger_compartment_armor);
         if (passenger.length > 0) {
-            sections.push({ title: "Passenger Compartment", rows: passenger });
+            sections.push({ title: "Passenger Comp.", rows: passenger });
         }
         return sections;
     }

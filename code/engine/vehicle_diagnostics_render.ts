@@ -7,8 +7,11 @@
 import * as pygame from "../ts_compat/pygame_shim.js";
 import {
     THEME,
+    HIT_ARROW_GREEN,
+    HIT_ARROW_ORANGE,
     clamp_scroll,
     hit_arrow_tail_label_position,
+    label_display_text,
     layout_diagnostics,
     resolve_diameter_labels,
     visible_index_range,
@@ -269,9 +272,9 @@ function draw_diagram_card(engine: any, layout: any) {
     screen.set_clip(null);
 
     const legend_y = box.y + box.h - 22;
-    pygame.draw.rect(screen, THEME.green, [box.x + 12, legend_y + 3, 10, 10], 0, 2);
+    pygame.draw.rect(screen, HIT_ARROW_GREEN, [box.x + 12, legend_y + 3, 10, 10], 0, 2);
     engine.small_font.render_to(screen, [box.x + 26, legend_y], "Non-penetration", THEME.label);
-    pygame.draw.rect(screen, [232, 148, 64], [box.x + 150, legend_y + 3, 10, 10], 0, 2);
+    pygame.draw.rect(screen, HIT_ARROW_ORANGE, [box.x + 150, legend_y + 3, 10, 10], 0, 2);
     engine.small_font.render_to(screen, [box.x + 164, legend_y], "Penetration", THEME.label);
     engine.small_font.render_to(
         screen,
@@ -320,31 +323,30 @@ function draw_diameter_labels(engine: any, inner: any) {
             y: anchor[1],
             w: Math.ceil(size.width) + 10,
             h: Math.ceil(size.height) + 6,
+            penetrated: !!sprite.hit_penetrated,
         });
     }
-    const resolved = resolve_diameter_labels(labels, 14);
+    const measure = (value: string) => {
+        const size = engine.small_font.get_rect(value);
+        return { w: Math.ceil(size.width) + 10, h: Math.ceil(size.height) + 6 };
+    };
+    const resolved = resolve_diameter_labels(labels, {
+        pad: 4,
+        bounds: inner,
+        measure: measure,
+    });
     for (const label of resolved) {
-        let x = Math.round(label.x - label.w / 2);
-        let y = Math.round(label.y - label.h / 2);
-        if (x < inner.x + 2) {
-            x = inner.x + 2;
-        }
-        if (y < inner.y + 2) {
-            y = inner.y + 2;
-        }
-        if (x + label.w > inner.x + inner.w - 2) {
-            x = inner.x + inner.w - 2 - label.w;
-        }
-        if (y + label.h > inner.y + inner.h - 2) {
-            y = inner.y + inner.h - 2 - label.h;
-        }
+        const shown = label.display || label_display_text(label);
+        const x = Math.round(label.x - label.w / 2);
+        const y = Math.round(label.y - label.h / 2);
+        const border = label.penetrated ? HIT_ARROW_ORANGE : THEME.border;
         pygame.draw.rect(engine.screen, THEME.pill_bg, [x, y, label.w, label.h], 0, 6);
-        pygame.draw.rect(engine.screen, THEME.border, [x, y, label.w, label.h], 1, 6);
+        pygame.draw.rect(engine.screen, border, [x, y, label.w, label.h], label.penetrated ? 2 : 1, 6);
         engine.small_font.render_to(
             engine.screen,
             [x + 5, y + 2],
-            label.text,
-            THEME.text
+            shown,
+            label.penetrated ? HIT_ARROW_ORANGE : THEME.text
         );
     }
 }
@@ -533,7 +535,8 @@ function draw_detail_tab(engine: any, layout: any) {
 
     const lines = collect_detail_lines(engine);
     const line_h = 18;
-    diag.content_height = lines.length * line_h + 8;
+    const sprite_pad = diag.current_tab === "turrets" && diag.image_objects.length > 0 ? 132 : 0;
+    diag.content_height = lines.length * line_h + 8 + sprite_pad;
     diag.content_scroll = clamp_scroll(
         diag.content_scroll,
         diag.content_height,
@@ -541,9 +544,27 @@ function draw_detail_tab(engine: any, layout: any) {
     );
 
     clip_box(engine.screen, inner);
-    let y = inner.y + 4 - diag.content_scroll;
+    let sprite_band = 0;
+    if (diag.current_tab === "turrets" && diag.image_objects.length > 0) {
+        sprite_band = 132;
+        for (const sprite of diag.image_objects) {
+            if (sprite.reset_image) {
+                engine.reset_pygame_image(sprite);
+            }
+            engine.blit_world_object(sprite);
+        }
+    }
+    if (sprite_band > 0) {
+        clip_box(engine.screen, {
+            x: inner.x,
+            y: inner.y + sprite_band,
+            w: inner.w,
+            h: Math.max(0, inner.h - sprite_band),
+        });
+    }
+    let y = inner.y + 4 + sprite_band - diag.content_scroll;
     for (const line of lines) {
-        if (y + line_h >= inner.y && y <= inner.y + inner.h) {
+        if (y + line_h >= inner.y + sprite_band && y <= inner.y + inner.h) {
             engine.small_font.render_to(
                 engine.screen,
                 [inner.x + 8 + (line.indent || 0), y],

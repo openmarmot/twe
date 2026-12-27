@@ -16,6 +16,7 @@ import {
     heading_from_rotation,
     hit_arrow_tail_label_position,
     projectile_diameter_label,
+    label_boxes_overlap,
     resolve_diameter_labels,
     wrap_text,
 } from "../code/engine/vehicle_diagnostics_ui.js";
@@ -182,15 +183,63 @@ test("clustered same-caliber labels collapse and overlaps nudge apart", () => {
     const collapsed = resolve_diameter_labels([
         { text: "7.9mm", x: 100, y: 100, w: 36, h: 14 },
         { text: "7.9mm", x: 106, y: 104, w: 36, h: 14 },
-        { text: "75mm", x: 108, y: 102, w: 32, h: 14 },
-    ], 14);
+        { text: "75mm", x: 108, y: 102, w: 32, h: 14, penetrated: true },
+    ], { pad: 4 });
     const mg = collapsed.filter((label) => label.text === "7.9mm");
     const cannon = collapsed.filter((label) => label.text === "75mm");
     assert.equal(mg.length, 1);
     assert.equal(mg[0].count, 2);
     assert.equal(cannon.length, 1);
-    const dx = mg[0].x - cannon[0].x;
-    const dy = mg[0].y - cannon[0].y;
-    const separated = Math.abs(dx) >= 8 || Math.abs(dy) >= 8;
-    assert.ok(separated, "different calibers should not occupy the same spot");
+    assert.equal(cannon[0].penetrated, true);
+    assert.equal(label_boxes_overlap(mg[0], cannon[0], 0), false);
+});
+
+test("clustered front hits keep the penetration label clear of merged MG labels", () => {
+    const labels = [];
+    for (let i = 0; i < 6; i++) {
+        labels.push({
+            text: "7.9mm",
+            x: 200 + i * 6,
+            y: 80 + (i % 2) * 4,
+            w: 42,
+            h: 16,
+            penetrated: false,
+        });
+    }
+    labels.push({
+        text: "75mm",
+        x: 214,
+        y: 84,
+        w: 38,
+        h: 16,
+        penetrated: true,
+    });
+    const bounds = { x: 40, y: 40, w: 360, h: 220 };
+    const placed = resolve_diameter_labels(labels, {
+        pad: 4,
+        bounds: bounds,
+        measure: (text: string) => ({ w: text.length * 8 + 10, h: 16 }),
+    });
+    const mg = placed.filter((label) => label.text === "7.9mm");
+    const cannon = placed.filter((label) => label.text === "75mm" && label.penetrated);
+    assert.equal(mg.length, 1);
+    assert.equal(mg[0].count, 6);
+    assert.equal(mg[0].display, "7.9mm ×6");
+    assert.equal(cannon.length, 1);
+    assert.equal(cannon[0].display, "75mm");
+    for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+            assert.equal(
+                label_boxes_overlap(placed[i], placed[j], 0),
+                false,
+                "placed labels must not share any box area"
+            );
+        }
+        const label = placed[i];
+        assert.ok(label.x - label.w / 2 >= bounds.x);
+        assert.ok(label.x + label.w / 2 <= bounds.x + bounds.w);
+        assert.ok(label.y - label.h / 2 >= bounds.y);
+        assert.ok(label.y + label.h / 2 <= bounds.y + bounds.h);
+    }
+    assert.equal(placed[placed.length - 1].penetrated, true);
 });

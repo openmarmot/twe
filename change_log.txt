@@ -3,6 +3,7 @@ TWE Project : Change Log
 -------------------------------
 December 27 2026
 - vehicle diagnostics uses a dark tactical card layout with rounded fuel and armor values, a scrollable grouped hit log, and caliber labels on hit-arrow tails
+- diagnostics caliber labels merge overlapping same-caliber bounces, keep penetration labels on top, and the Turrets tab draws turret sprites again
 - replaced fuzzy terrain_green blobs with a seamless world-locked Eastern Front steppe ground tile, sparse forest-floor and meadow plates, and scattered grass tufts and low scrub
 - nearby building cache scans from the grid-square center with a radius that covers every unit in the square, so shared LOS lookups cannot miss a blocker
 - finished tank-track and dirt decals leave the per-tick update list, the world keeps a cached update list, nearby building scans are reused per grid square, and ammo checks skip unchanged inventories
