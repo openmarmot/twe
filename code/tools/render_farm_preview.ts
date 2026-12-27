@@ -382,7 +382,8 @@ function render_overview(
 
     const order: string[] = [
         "field_plowed", "field_stubble", "field_pasture",
-        "terrain_green",
+        "forest_floor", "forest_duff", "meadow_patch",
+        "grass_tuft", "low_scrub",
         "main_road", "main_road_t", "main_road_cross", "main_road_end",
         "dirt_road", "dirt_road_t", "dirt_road_cross", "dirt_road_end", "dirt_road_join",
         "country_track", "country_track_t", "country_track_cross", "country_track_end",

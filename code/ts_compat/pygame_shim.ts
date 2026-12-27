@@ -3,6 +3,8 @@
  *
  * Surfaces are HTML canvases in the browser and dimension-only objects in
  * Node (there is no canvas there, and pixel output is not tested).
+ * fill_world_pattern tiles a world-locked texture when a canvas exists and
+ * falls back to a flat fill in headless Node.
  * transform.rotate / rotozoom sizes follow pygame 2.6.1: rotate's general
  * case is the truncating corner bound in transform.c, multiples of 90 swap
  * width and height, and rotozoom follows SDL_gfx's half-size ceil (integer
@@ -484,6 +486,53 @@ export class Surface {
         });
     }
 
+    fill_world_pattern(
+        texture: Surface | null,
+        scale: number,
+        tx: number,
+        ty: number,
+        fallback: any
+    ): void {
+        // One fill per frame. Pattern space is world units: texture pixel
+        // (0, 0) sits on world (0, 0), then camera scale and translation
+        // lock the tile to the same pan/zoom as world objects.
+        if (
+            !this._ctx
+            || texture == null
+            || !texture.canvas
+            || typeof this._ctx.createPattern !== "function"
+            || !(scale > 0)
+        ) {
+            this.fill(fallback);
+            return;
+        }
+        const pattern = this._ctx.createPattern(texture.canvas, "repeat");
+        if (!pattern) {
+            this.fill(fallback);
+            return;
+        }
+        const matrix = world_pattern_transform(scale, tx, ty);
+        if (typeof pattern.setTransform === "function") {
+            const DOMMatrixCtor = (globalThis as any).DOMMatrix;
+            if (typeof DOMMatrixCtor === "function") {
+                pattern.setTransform(new DOMMatrixCtor(matrix));
+            } else {
+                pattern.setTransform({
+                    a: matrix[0],
+                    b: matrix[1],
+                    c: matrix[2],
+                    d: matrix[3],
+                    e: matrix[4],
+                    f: matrix[5],
+                });
+            }
+        }
+        this._use((ctx) => {
+            ctx.fillStyle = pattern;
+            ctx.fillRect(0, 0, this.width, this.height);
+        });
+    }
+
     blit(source: Surface, dest: any): Rect {
         let x = 0;
         let y = 0;
@@ -512,6 +561,13 @@ export class Surface {
         const sh = source ? source.height : 0;
         return new Rect(dx, dy, sw, sh);
     }
+}
+
+export function world_pattern_transform(
+    scale: number, tx: number, ty: number
+): number[] {
+    // Canvas pattern user space -> screen: [scale 0 0 scale tx ty]
+    return [scale, 0, 0, scale, tx, ty];
 }
 
 export const surface = { Surface };

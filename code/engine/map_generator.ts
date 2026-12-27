@@ -32,6 +32,7 @@ import {
 } from "./road_types.js";
 import { tree_terrain_radius } from "./tree_identities.js";
 import { generate_farm_fields } from "./farm_fields.js";
+import { is_field_identity } from "./farm_identities.js";
 
 export const HOUSE_IDENTITIES = [
     "wooden_cottage",
@@ -1172,61 +1173,50 @@ export function generate_vegetation(
         )[0];
     }
 
-    // --- 1. Small meadow clumps (never place solo terrain_green) ---
-    // terrain_green has a square sprite that looks bad in isolation; always
-    // place it in tight clumps so the pattern blends.
-    const MEADOW_CLUMPS = random.randint(55, 95);
-    const MEADOW_SEP = 420;
-    const MEADOW_MARGIN = 28;
-    const meadow_seeds: number[][] = [];
+    const fences: number[][] = [];
+    const field_edges: number[][] = [];
+    for (let i = 0; i < map_objects.length; i++) {
+        const obj = map_objects[i];
+        const wid = obj.world_builder_identity;
+        if (wid === "wooden_fence") {
+            fences.push([obj.world_coords[0], obj.world_coords[1]]);
+        } else if (is_field_identity(wid)) {
+            field_edges.push([obj.world_coords[0], obj.world_coords[1]]);
+        }
+    }
+
+    const plate_points: number[][] = [];
+    const cover_points: number[][] = [];
+
+    function push_plate(identity: string, x: number, y: number): void {
+        vegetation.push(new MapObject(
+            identity, identity, [Number(x), Number(y)], random.randint(0, 359), []));
+        plate_points.push([Number(x), Number(y)]);
+    }
+
+    function push_cover(identity: string, x: number, y: number): void {
+        vegetation.push(new MapObject(
+            identity, identity, [Number(x), Number(y)], random.randint(0, 359), []));
+        cover_points.push([Number(x), Number(y)]);
+    }
+
+    // --- 1. Sparse meadow plates in open country ---
+    const MEADOW_PLATES = random.randint(36, 62);
+    const MEADOW_SEP = 480;
+    const MEADOW_MARGIN = 46;
     let m_att = 0;
-    const m_max = MEADOW_CLUMPS * 40;
-    while (meadow_seeds.length < MEADOW_CLUMPS && m_att < m_max) {
+    const m_max = MEADOW_PLATES * 50;
+    while (plate_points.length < MEADOW_PLATES && m_att < m_max) {
         m_att += 1;
         const mx = random.randint(-half, half);
         const my = random.randint(-half, half);
         if (!_clear(mx, my, MEADOW_MARGIN)) {
             continue;
         }
-        if (too_close(meadow_seeds, mx, my, MEADOW_SEP)) {
+        if (too_close(plate_points, mx, my, MEADOW_SEP)) {
             continue;
         }
-        meadow_seeds.push([Number(mx), Number(my)]);
-    }
-    for (let si = 0; si < meadow_seeds.length; si++) {
-        const seed = meadow_seeds[si];
-        const shape = _pick_shape();
-        const axes = _blob_axes(random.uniform(55, 130), shape);
-        const major = axes[0];
-        const minor = axes[1];
-        const orient = random.random() * math.pi * 2;
-        const n_green = random.randint(4, 12);
-        const g_sep = 28;
-        const greens: number[][] = [];
-        let ga = 0;
-        const gmax = n_green * 40;
-        while (greens.length < n_green && ga < gmax) {
-            ga += 1;
-            const sampled = _sample_blob(seed[0], seed[1], major, minor, orient, shape, 0.55);
-            const gx = sampled[0];
-            const gy = sampled[1];
-            if (!_clear(gx, gy, 4)) {
-                continue;
-            }
-            if (too_close(greens, gx, gy, g_sep)) {
-                continue;
-            }
-            greens.push([gx, gy]);
-        }
-        // drop undersized clumps so we never leave a few lonely squares
-        if (greens.length < 3) {
-            continue;
-        }
-        for (let gi = 0; gi < greens.length; gi++) {
-            const gc = greens[gi];
-            vegetation.push(new MapObject(
-                "terrain_green", "terrain_green", gc, random.randint(0, 359), []));
-        }
+        push_plate("meadow_patch", mx, my);
     }
 
     // --- 2. Forest patches (main "more vegetation" mechanism) ---
@@ -1304,79 +1294,37 @@ export function generate_vegetation(
             const rot = random.randint(0, 359);
             const identity = tc[3];
             vegetation.push(new MapObject(identity, identity, [tc[0], tc[1]], rot, []));
-            // small under-tree clump (never a single square)
-            const dead = identity === "pinus_sylvestris_dead" || identity === "quercus_robur_dead";
-            if (!dead && random.random() < under_p) {
-                const clump = random.randint(3, 6);
-                for (let _i = 0; _i < clump; _i++) {
-                    const ox = random.randint(-30, 30);
-                    const oy = random.randint(-30, 30);
-                    vegetation.push(new MapObject(
-                        "terrain_green", "terrain_green",
-                        [tc[0] + ox, tc[1] + oy], random.randint(0, 359), []));
-                }
-            }
         }
 
-        // ground cover fill inside the same blob (main green carpet)
-        const g_major = major + random.uniform(60, 160);
-        const g_minor = minor + random.uniform(40, 120);
-        const target_g = py_int((g_major / 82.0) * (g_minor / 82.0) * g_scale);
-        const g_margin = 2;
-        let added = 0;
-        let tries = 0;
-        const max_tries = Math.max(30, target_g * 4);
-        while (added < target_g && tries < max_tries) {
-            tries += 1;
-            const sampled = _sample_blob(seed[0], seed[1], g_major, g_minor, orient, shape, 0.5);
-            const ex = sampled[0];
-            const ey = sampled[1];
-            if (_clear(ex, ey, g_margin)) {
-                vegetation.push(new MapObject(
-                    "terrain_green", "terrain_green",
-                    [Number(ex), Number(ey)], random.randint(0, 359), []));
-                added += 1;
+        // one or two forest-floor plates under the stand
+        const MAX_PLATES = 168;
+        const want_plates = plate_points.length >= MAX_PLATES
+            ? 0
+            : (dens_name === "dense"
+                ? (random.random() < 0.55 ? 2 : 1)
+                : (dens_name === "medium" ? 1 : (random.random() < 0.38 ? 1 : 0)));
+        for (let p = 0; p < want_plates && plate_points.length < MAX_PLATES; p++) {
+            const sampled = _sample_blob(
+                seed[0], seed[1], major * 0.42, minor * 0.42, orient, shape, 0.35);
+            if (!_clear(sampled[0], sampled[1], 18)) {
+                continue;
             }
+            if (too_close(plate_points, sampled[0], sampled[1], 160)) {
+                continue;
+            }
+            const plate_id = random.random() < 0.55 ? "forest_floor" : "forest_duff";
+            push_plate(plate_id, sampled[0], sampled[1]);
         }
 
-        // lobe / satellite sub-clumps: push along the long axis to reinforce
-        // kidney/oval silhouettes (and break remaining circular feel)
-        if (dens_name !== "sparse" && random.random() < 0.70) {
-            const nsubs = dens_name === "medium" ? 1 : random.randint(1, 2);
-            for (let _s = 0; _s < nsubs; _s++) {
-                // prefer offset along major axis with some lateral noise
-                const along = random.uniform(0.35, 0.75) * major * random.choice([-1.0, 1.0]);
-                const across = random.gauss(0, minor * 0.28);
-                const ca = math.cos(orient);
-                const sa = math.sin(orient);
-                const sub_c = [
-                    seed[0] + along * ca - across * sa,
-                    seed[1] + along * sa + across * ca,
-                ];
-                const sub_shape = random.choice(["oval", "kidney", shape]);
-                const sub_axes = _blob_axes(
-                    random.uniform(0.35, 0.65) * major, sub_shape);
-                const sub_major = sub_axes[0];
-                const sub_minor = sub_axes[1];
-                const sub_orient = orient + random.uniform(-0.55, 0.55);
-                const sub_target = py_int((sub_major / 88.0) * (sub_minor / 88.0) * g_scale * 0.85);
-                let st = 0;
-                const smax = Math.max(15, sub_target * 3);
-                let placed = 0;
-                while (placed < sub_target && st < smax) {
-                    st += 1;
-                    const sampled = _sample_blob(
-                        sub_c[0], sub_c[1], sub_major, sub_minor,
-                        sub_orient, sub_shape, 0.5);
-                    const ex = sampled[0];
-                    const ey = sampled[1];
-                    if (_clear(ex, ey, 2)) {
-                        vegetation.push(new MapObject(
-                            "terrain_green", "terrain_green",
-                            [Number(ex), Number(ey)], random.randint(0, 359), []));
-                        placed += 1;
-                    }
-                }
+        if (cover_points.length < 220 && random.random() < 0.72) {
+            const sampled = _sample_blob(
+                seed[0], seed[1], major * 0.92, minor * 0.92, orient, shape, 0.82);
+            if (
+                _clear(sampled[0], sampled[1], 10)
+                && !too_close(cover_points, sampled[0], sampled[1], 36)
+            ) {
+                const cover_id = random.random() < under_p ? "low_scrub" : "grass_tuft";
+                push_cover(cover_id, sampled[0], sampled[1]);
             }
         }
     }
@@ -1406,17 +1354,51 @@ export function generate_vegetation(
         const rot = random.randint(0, 359);
         const identity = sc[3];
         vegetation.push(new MapObject(identity, identity, [sc[0], sc[1]], rot, []));
-        // small under-tree clump (never a single square)
         const dead = identity === "pinus_sylvestris_dead" || identity === "quercus_robur_dead";
-        if (!dead && random.random() < 0.28) {
-            const clump = random.randint(3, 5);
-            for (let _i = 0; _i < clump; _i++) {
-                vegetation.push(new MapObject(
-                    "terrain_green", "terrain_green",
-                    [sc[0] + random.randint(-28, 28), sc[1] + random.randint(-28, 28)],
-                    random.randint(0, 359), []));
+        if (!dead && random.random() < 0.34) {
+            const ox = sc[0] + random.randint(-34, 34);
+            const oy = sc[1] + random.randint(-34, 34);
+            if (_clear(ox, oy, 8) && !too_close(cover_points, ox, oy, 28)) {
+                push_cover(random.random() < 0.45 ? "low_scrub" : "grass_tuft", ox, oy);
             }
         }
+    }
+
+    // --- 4. Grass and scrub along field borders and wooden fences ---
+    const COVER_TARGET = random.randint(150, 280);
+    for (let i = 0; i < fences.length && cover_points.length < COVER_TARGET; i++) {
+        if (random.random() > 0.62) {
+            continue;
+        }
+        const fx = fences[i][0] + random.randint(-28, 28);
+        const fy = fences[i][1] + random.randint(-28, 28);
+        if (!_clear(fx, fy, 8) || too_close(cover_points, fx, fy, 26)) {
+            continue;
+        }
+        push_cover(random.random() < 0.55 ? "grass_tuft" : "low_scrub", fx, fy);
+    }
+    for (let i = 0; i < field_edges.length && cover_points.length < COVER_TARGET; i++) {
+        if (random.random() > 0.38) {
+            continue;
+        }
+        const ang = random.random() * math.pi * 2;
+        const rad = random.uniform(210, 270);
+        const fx = field_edges[i][0] + Math.cos(ang) * rad;
+        const fy = field_edges[i][1] + Math.sin(ang) * rad;
+        if (!_clear(fx, fy, 12) || too_close(cover_points, fx, fy, 30)) {
+            continue;
+        }
+        push_cover("grass_tuft", fx, fy);
+    }
+    let open_att = 0;
+    while (cover_points.length < COVER_TARGET && open_att < COVER_TARGET * 20) {
+        open_att += 1;
+        const ox = random.randint(-half, half);
+        const oy = random.randint(-half, half);
+        if (!_clear(ox, oy, 16) || too_close(cover_points, ox, oy, 42)) {
+            continue;
+        }
+        push_cover(random.random() < 0.62 ? "grass_tuft" : "low_scrub", ox, oy);
     }
 
     return vegetation;

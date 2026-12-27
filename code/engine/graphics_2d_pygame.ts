@@ -38,6 +38,10 @@ import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
 import * as world_builder from "./world_builder.js";
 import { World } from "./world.js";
+import {
+    STEPPE_GROUND_COLOR,
+    STEPPE_GROUND_IMAGE,
+} from "./ground_identities.js";
 import { StrategicMap } from "./strategic_map.js";
 import * as log from "./log.js";
 import {
@@ -1234,11 +1238,26 @@ export class Graphics_2D_Pygame {
     }
 
     // ------------------------------------------------------------------------------
+    blit_tactical_ground(): void {
+        // one world-locked fill of the seamless steppe tile. headless Node
+        // has no canvas, so fill_world_pattern falls back to the earth tone.
+        const translation = this.get_translation();
+        const texture = dict_get(this.images, STEPPE_GROUND_IMAGE, null);
+        this.screen.fill_world_pattern(
+            texture,
+            this.world.scale,
+            translation[0],
+            translation[1],
+            STEPPE_GROUND_COLOR
+        );
+    }
+
+    // ------------------------------------------------------------------------------
     render_mode_1(): void {
         // render mode 1 : tactical mode
 
         this.update_render_info();
-        this.screen.blit(this.background, [0, 0]);
+        this.blit_tactical_ground();
         for (const b of this.renderlists) {
             for (const c of b) {
                 if (c.reset_image) {
@@ -1749,7 +1768,7 @@ export class Graphics_2D_Pygame {
             this.mode = 1;
             // this one has great constrast with the sprites
             // bullets are very visible
-            this.background.fill([128, 102, 77]);
+            this.background.fill(STEPPE_GROUND_COLOR);
 
         // strategic screen
         } else if (desired_mode === 2) {

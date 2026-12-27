@@ -167,7 +167,7 @@ import "./object_defs/terrain/roads.js";
 import "./object_defs/terrain/fields.js";
 import "./object_defs/terrain/wooden_fence.js";
 import "./object_defs/terrain/haystack.js";
-import "./object_defs/terrain/terrain_green.js";
+import "./object_defs/terrain/ground_plates.js";
 import "./object_defs/terrain/terrain_mottled_transparent.js";
 import "./object_defs/terrain/wood_log.js";
 import "./object_defs/terrain/wood_quarter.js";
