@@ -20,6 +20,10 @@ import {
     layout_diagnostics,
     layout_turrets_tab,
     projectile_diameter_label,
+    compact_crew_action,
+    diagram_sprite_area,
+    format_crew_role,
+    turret_armor_callouts,
     summarize_hits,
     turret_hits_for,
     turret_status,
@@ -372,9 +376,14 @@ export class VehicleDiagnostics {
                     sprite.reset_image = true;
                 }
             }
+            const callouts = turret_armor_callouts(
+                card.diagram,
+                armor_table_rows(turret && turret.ai ? turret.ai.turret_armor : null)
+            );
+            const area = diagram_sprite_area(card.diagram, callouts);
             sprite.screen_coords = [
-                card.sprite_center[0],
-                card.sprite_center[1] - this.content_scroll,
+                area.x + Math.round(area.w / 2),
+                area.y + Math.round(area.h / 2) - this.content_scroll,
             ];
         }
     }
@@ -682,16 +691,16 @@ export class VehicleDiagnostics {
                 );
                 const bp = role.human.ai ? Number(role.human.ai.blood_pressure) : 0;
                 rows.push({
-                    role: String(role.role_name || "crew"),
+                    role: format_crew_role(role.role_name || "crew"),
                     name: String(role.human.name || "unknown"),
                     blood: Number.isFinite(bp) ? bp.toFixed(0) : "—",
-                    action: action ? String(action) : "—",
+                    action: compact_crew_action(action ? String(action) : "—"),
                     occupied: true,
                     wounded: Number.isFinite(bp) && bp < 80,
                 });
             } else {
                 rows.push({
-                    role: String(role.role_name || "crew"),
+                    role: format_crew_role(role.role_name || "crew"),
                     name: "unoccupied",
                     blood: "—",
                     action: "—",

@@ -2,7 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 27 2026
-- vehicle diagnostics Turrets tab uses the Main tab dark tactical cards, with per-turret sprites, armor, weapons, crew, and a clipped hit log
+- vehicle diagnostics Turrets tab uses the Main tab dark tactical cards, with fitted turret sprites, full armor callouts, wrapped ammo, readable crew labels, and hit rows that stay inside the card
 - brightened projectile, projectile_mid, tracer_green, and shrapnel sprites with hot cores and a 1 px glow so they read clearly on the brown steppe at 1× zoom
 - explosion shrapnel now flies at 500-900 units/s with per-fragment speed, spawn jitter, and travel-distance lifetimes, so bursts look like a ragged starburst while staying slower than regular projectiles and keeping each shell's fragment_range
 - engines stall about 3 s at full throttle and 10 s at idle after the fuel tanks run dry, instead of burning a 0.1 L reservoir for 30-100 s

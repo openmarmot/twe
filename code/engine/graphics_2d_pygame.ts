@@ -34,7 +34,15 @@ import * as math_2d from "./math_2d.js";
 import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
 import { render_vehicle_diagnostics } from "./vehicle_diagnostics_render.js";
-import { fit_sprite_scale, layout_diagnostics, layout_turrets_tab } from "./vehicle_diagnostics_ui.js";
+import {
+    armor_table_rows,
+    diagram_sprite_area,
+    fit_sprite_scale,
+    layout_diagnostics,
+    layout_turrets_tab,
+    sprite_fit_extent,
+    turret_armor_callouts,
+} from "./vehicle_diagnostics_ui.js";
 import * as world_builder from "./world_builder.js";
 import { World } from "./world.js";
 import {
@@ -214,6 +222,7 @@ export function should_cull_tiny_decal(
 export class Graphics_2D_Pygame {
     images: any;
     image_cache: Map<any, any>;
+    opaque_bounds_cache: Map<string, number[]>;
     double_buffering: boolean;
     vsync_enabled: boolean;
     screen_size: any;
@@ -355,6 +364,7 @@ export class Graphics_2D_Pygame {
         this.world = new World();
         this.strategic_map = new StrategicMap(this);
         this.vehicle_diagnostics = new VehicleDiagnostics();
+        this.opaque_bounds_cache = new Map();
         this.saved_scale = null;
 
         // render level kind of a 'z' layer
@@ -1494,8 +1504,23 @@ export class Graphics_2D_Pygame {
                 && this.images
                 && this.images[sprite.image_list[sprite.image_index]]
             ) {
-                const size = this.images[sprite.image_list[sprite.image_index]].get_size();
-                next_scale = fit_sprite_scale(size, card.diagram, 56);
+                const image_name = sprite.image_list[sprite.image_index];
+                const image = this.images[image_name];
+                const size = image.get_size();
+                const bounds = this.opaque_bounds_for(image_name, image);
+                const extent = sprite_fit_extent(
+                    size,
+                    bounds,
+                    sprite.rotation_angle,
+                    sprite.image_rotation_offset
+                );
+                const turret = turrets[Number(sprite.turret_index)];
+                const callouts = turret_armor_callouts(
+                    card.diagram,
+                    armor_table_rows(turret && turret.ai ? turret.ai.turret_armor : null)
+                );
+                const area = diagram_sprite_area(card.diagram, callouts);
+                next_scale = fit_sprite_scale(extent, area, 8);
             }
             const modifier = next_scale - this.world.scale;
             if (Math.abs((sprite.scale_modifier || 0) - modifier) > 0.001) {
@@ -1503,6 +1528,25 @@ export class Graphics_2D_Pygame {
             }
             sprite.scale_modifier = modifier;
         }
+    }
+
+    opaque_bounds_for(image_name: string, image: any): number[] {
+        if (this.opaque_bounds_cache == null) {
+            this.opaque_bounds_cache = new Map();
+        }
+        if (this.opaque_bounds_cache.has(image_name)) {
+            return this.opaque_bounds_cache.get(image_name) || [0, 0, 1, 1];
+        }
+        let bounds = null;
+        if (image && typeof image.get_opaque_bounds === "function") {
+            bounds = image.get_opaque_bounds(8);
+        }
+        if (!Array.isArray(bounds) || bounds.length < 4) {
+            const size = image && typeof image.get_size === "function" ? image.get_size() : [1, 1];
+            bounds = [0, 0, size[0], size[1]];
+        }
+        this.opaque_bounds_cache.set(image_name, bounds);
+        return bounds;
     }
 
     update_vehicle_diagnostics_render(): void {

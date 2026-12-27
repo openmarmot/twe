@@ -941,9 +941,97 @@ export function layout_turrets_tab(width: any, height: any, turret_count: any): 
     };
 }
 
-export function turret_armor_callouts(diagram: any, armor_rows: any[]): any[] {
+export function default_text_width(text: any): number {
+    return String(text == null ? "" : text).length * 7;
+}
+
+export function opaque_bounds_from_rgba(
+    width: any,
+    height: any,
+    data: any,
+    alpha_min: any = 8
+): number[] {
+    const w = Math.max(0, Math.floor(Number(width) || 0));
+    const h = Math.max(0, Math.floor(Number(height) || 0));
+    const fallback = [0, 0, Math.max(1, w), Math.max(1, h)];
+    if (w <= 0 || h <= 0 || data == null || typeof data.length !== "number") {
+        return fallback;
+    }
+    const min_alpha = Math.max(1, Number(alpha_min) || 8);
+    let min_x = w;
+    let min_y = h;
+    let max_x = -1;
+    let max_y = -1;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const alpha = Number(data[(y * w + x) * 4 + 3]);
+            if (!Number.isFinite(alpha) || alpha < min_alpha) {
+                continue;
+            }
+            if (x < min_x) {
+                min_x = x;
+            }
+            if (y < min_y) {
+                min_y = y;
+            }
+            if (x > max_x) {
+                max_x = x;
+            }
+            if (y > max_y) {
+                max_y = y;
+            }
+        }
+    }
+    if (max_x < min_x || max_y < min_y) {
+        return fallback;
+    }
+    return [min_x, min_y, max_x - min_x + 1, max_y - min_y + 1];
+}
+
+export function sprite_fit_extent(
+    full_size: any,
+    bounds: any,
+    rotation_deg: any = 0,
+    rotation_offset: any = null
+): number[] {
+    const full_w = Array.isArray(full_size) ? Math.max(1, Number(full_size[0]) || 1) : 1;
+    const full_h = Array.isArray(full_size) ? Math.max(1, Number(full_size[1]) || 1) : 1;
+    const box = Array.isArray(bounds) && bounds.length >= 4
+        ? bounds
+        : [0, 0, full_w, full_h];
+    const bx = Number(box[0]) || 0;
+    const by = Number(box[1]) || 0;
+    const bw = Math.max(1, Number(box[2]) || full_w);
+    const bh = Math.max(1, Number(box[3]) || full_h);
+    const ox = full_w / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[0]) || 0 : 0);
+    const oy = full_h / 2 + (Array.isArray(rotation_offset) ? Number(rotation_offset[1]) || 0 : 0);
+    const radians = (Number(rotation_deg) || 0) * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const corners = [
+        [bx, by],
+        [bx + bw, by],
+        [bx, by + bh],
+        [bx + bw, by + bh],
+    ];
+    let max_x = 0;
+    let max_y = 0;
+    for (const corner of corners) {
+        const dx = corner[0] - ox;
+        const dy = corner[1] - oy;
+        const rx = dx * cos - dy * sin;
+        const ry = dx * sin + dy * cos;
+        max_x = Math.max(max_x, Math.abs(rx));
+        max_y = Math.max(max_y, Math.abs(ry));
+    }
+    return [Math.max(1, max_x * 2), Math.max(1, max_y * 2)];
+}
+
+export function turret_armor_callouts(diagram: any, armor_rows: any[], options: any = {}): any[] {
     const box = diagram || { x: 0, y: 0, w: 160, h: 160 };
     const rows = Array.isArray(armor_rows) ? armor_rows : [];
+    const measure = typeof options.measure === "function" ? options.measure : default_text_width;
+    const pad_x = options.pad_x == null ? 8 : Number(options.pad_x) || 8;
     const by_side: Record<string, string> = {};
     for (const row of rows) {
         if (row && row.side) {
@@ -952,65 +1040,158 @@ export function turret_armor_callouts(diagram: any, armor_rows: any[]): any[] {
     }
     const inner = inset_box(box, 6);
     const label_h = 16;
-    const label_w = Math.max(54, Math.min(92, Math.floor(inner.w * 0.42)));
-    const slots = [
-        { side: "front", x: inner.x + Math.round((inner.w - label_w) / 2), y: inner.y },
-        { side: "rear", x: inner.x + Math.round((inner.w - label_w) / 2), y: inner.y + inner.h - label_h },
-        { side: "left", x: inner.x, y: inner.y + Math.round((inner.h - label_h) / 2) },
-        { side: "right", x: inner.x + inner.w - label_w, y: inner.y + Math.round((inner.h - label_h) / 2) },
-        { side: "top", x: inner.x, y: inner.y },
-    ];
+    const max_w = Math.max(40, inner.w - 4);
+    const make_callout = (side: string, text: string) => {
+        const label = side.charAt(0).toUpperCase() + side.slice(1) + "  " + text;
+        const width = Math.min(max_w, Math.ceil(measure(label)) + pad_x * 2);
+        return {
+            side: side,
+            text: label,
+            w: Math.max(36, width),
+            h: label_h,
+        };
+    };
     const placed: any[] = [];
-    for (const slot of slots) {
-        const text = by_side[slot.side];
+    const try_place = (callout: any) => {
+        if (!box_inside(callout, box, 2)) {
+            return false;
+        }
+        for (const kept of placed) {
+            if (boxes_overlap(callout, kept, 2)) {
+                return false;
+            }
+        }
+        placed.push(callout);
+        return true;
+    };
+    const order = ["front", "rear", "left", "right", "top"];
+    for (const side of order) {
+        const text = by_side[side];
         if (!text) {
             continue;
         }
-        const callout = {
-            side: slot.side,
-            text: slot.side.charAt(0).toUpperCase() + slot.side.slice(1) + "  " + text,
-            x: slot.x,
-            y: slot.y,
-            w: label_w,
-            h: label_h,
-        };
-        if (slot.side === "top") {
-            callout.x = inner.x + inner.w - label_w;
+        const callout: any = make_callout(side, text);
+        if (side === "front") {
+            callout.x = inner.x + Math.round((inner.w - callout.w) / 2);
+            callout.y = inner.y;
+        } else if (side === "rear") {
+            callout.x = inner.x + Math.round((inner.w - callout.w) / 2);
+            callout.y = inner.y + inner.h - callout.h;
+        } else if (side === "left") {
+            callout.x = inner.x;
+            callout.y = inner.y + Math.round((inner.h - callout.h) / 2);
+        } else if (side === "right") {
+            callout.x = inner.x + inner.w - callout.w;
+            callout.y = inner.y + Math.round((inner.h - callout.h) / 2);
+        } else {
+            callout.x = inner.x + inner.w - callout.w;
+            callout.y = inner.y;
         }
-        let blocked = false;
-        for (const kept of placed) {
-            if (boxes_overlap(callout, kept, 2)) {
-                blocked = true;
-                break;
-            }
+        if (try_place(callout)) {
+            continue;
         }
-        if (blocked) {
-            if (slot.side === "top") {
-                callout.y = inner.y + label_h + 2;
-                blocked = false;
-                for (const kept of placed) {
-                    if (boxes_overlap(callout, kept, 2)) {
-                        blocked = true;
-                        break;
-                    }
-                }
-            }
-        }
-        if (!blocked && box_inside(callout, box, 2)) {
-            placed.push(callout);
+        if (side === "top") {
+            callout.y = inner.y + label_h + 2;
+            try_place(callout);
         }
     }
     return placed;
 }
 
-export function fit_sprite_scale(sprite_size: any, diagram: any, pad: any = 56): number {
+export function diagram_sprite_area(diagram: any, callouts: any[]): any {
+    const box = diagram || { x: 0, y: 0, w: 160, h: 160 };
+    let top = 8;
+    let bottom = 8;
+    let left = 8;
+    let right = 8;
+    for (const callout of Array.isArray(callouts) ? callouts : []) {
+        if (callout == null) {
+            continue;
+        }
+        if (callout.side === "front" || callout.side === "top") {
+            top = Math.max(top, (callout.y + callout.h) - box.y + 6);
+        }
+        if (callout.side === "rear") {
+            bottom = Math.max(bottom, box.y + box.h - callout.y + 6);
+        }
+        if (callout.side === "left") {
+            left = Math.max(left, (callout.x + callout.w) - box.x + 6);
+        }
+        if (callout.side === "right") {
+            right = Math.max(right, box.x + box.w - callout.x + 6);
+        }
+    }
+    return {
+        x: box.x + left,
+        y: box.y + top,
+        w: Math.max(24, box.w - left - right),
+        h: Math.max(24, box.h - top - bottom),
+    };
+}
+
+export function fit_sprite_scale(
+    sprite_size: any,
+    diagram: any,
+    pad: any = 56,
+    max_scale: any = null
+): number {
     const w = Array.isArray(sprite_size) ? Number(sprite_size[0]) || 1 : 1;
     const h = Array.isArray(sprite_size) ? Number(sprite_size[1]) || 1 : 1;
     const box = diagram || { w: 160, h: 160 };
-    const inset = Math.max(16, Number(pad) || 56);
+    const inset = Math.max(8, Number(pad) || 0);
     const sx = Math.max(8, box.w - inset) / Math.max(1, w);
     const sy = Math.max(8, box.h - inset) / Math.max(1, h);
-    return Math.max(0.35, Math.min(sx, sy, 2.4));
+    const small = Math.max(w, h) <= 40;
+    const cap = max_scale == null ? (small ? 5 : 2.4) : Number(max_scale) || 2.4;
+    return Math.max(0.35, Math.min(sx, sy, cap));
+}
+
+export function format_crew_role(role: any): string {
+    const text = role == null ? "" : String(role).trim();
+    if (text === "") {
+        return "crew";
+    }
+    return text.replace(/_/g, " ");
+}
+
+export function compact_crew_action(action: any): string {
+    const text = action == null ? "" : String(action).trim();
+    if (text === "" || text === "—") {
+        return "—";
+    }
+    const lower = text.toLowerCase();
+    if (lower.indexOf("monitoring") === 0) {
+        return "Monitoring";
+    }
+    if (lower.indexOf("scanning") === 0) {
+        return "Scanning";
+    }
+    if (lower.indexOf("reloading") === 0) {
+        return "Reloading";
+    }
+    if (lower.indexOf("rotating turret") >= 0) {
+        return "Traverse";
+    }
+    if (lower.indexOf("waiting for driver") === 0) {
+        return "Waiting";
+    }
+    if (lower.indexOf("operating the radio") >= 0 || lower.indexOf("beep boop") === 0) {
+        return "Radio";
+    }
+    if (lower.indexOf("engaging") === 0) {
+        return "Engaging";
+    }
+    return text;
+}
+
+export function row_fully_visible(y: any, row_h: any, body: any, pad: any = 2): boolean {
+    const top = Number(y) || 0;
+    const height = Math.max(0, Number(row_h) || 0);
+    const bottom_pad = Math.max(0, Number(pad) || 0);
+    if (body == null) {
+        return false;
+    }
+    return top >= body.y && top + height <= body.y + body.h - bottom_pad;
 }
 
 export function turret_hit_columns(box: any): any {
@@ -1018,14 +1199,14 @@ export function turret_hit_columns(box: any): any {
     const inner_w = Math.max(80, (box && box.w ? box.w : 240) - pad * 2);
     let status_w = 70;
     let dist_w = 52;
-    let pen_w = 88;
+    let pen_w = 78;
     if (inner_w < 280) {
         status_w = 58;
         dist_w = 44;
-        pen_w = 72;
+        pen_w = 70;
     }
     const remain = Math.max(48, inner_w - status_w - dist_w - pen_w);
-    const proj_w = Math.max(40, Math.round(remain * 0.52));
+    const proj_w = Math.max(40, Math.round(remain * 0.50));
     const zone_w = Math.max(32, remain - proj_w);
     const x = box && box.x ? box.x : 0;
     return {

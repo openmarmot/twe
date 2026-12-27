@@ -16,9 +16,15 @@ import {
     format_armor,
     format_fuel_liters,
     format_projectile_diameter,
+    compact_crew_action,
+    diagram_sprite_area,
+    format_crew_role,
     format_traverse_arc,
     format_traverse_speed,
     format_traverse_summary,
+    opaque_bounds_from_rgba,
+    row_fully_visible,
+    sprite_fit_extent,
     heading_from_rotation,
     hit_arrow_tail_label_position,
     layout_turrets_tab,
@@ -358,29 +364,63 @@ test("turrets tab layout keeps one, two, and three cards inside the viewport", (
 
 test("armor callouts stay inside the diagram and do not overlap", () => {
     const diagram = { x: 40, y: 80, w: 240, h: 220 };
+    const measure = (text: string) => text.length * 7;
     const callouts = turret_armor_callouts(diagram, [
-        { side: "Front", text: "90 mm @ 20°" },
-        { side: "Rear", text: "52 mm @ 9°" },
-        { side: "Left", text: "75 mm @ 21°" },
-        { side: "Right", text: "75 mm @ 21°" },
-        { side: "Top", text: "20 mm" },
-    ]);
+        { side: "Front", text: "50 mm @ 11°" },
+        { side: "Rear", text: "30 mm @ 15°" },
+        { side: "Left", text: "30 mm @ 23°" },
+        { side: "Right", text: "30 mm @ 23°" },
+        { side: "Top", text: "16 mm" },
+    ], { measure: measure, pad_x: 6 });
     assert.ok(callouts.length >= 4);
     for (let i = 0; i < callouts.length; i++) {
         assert.ok(box_inside(callouts[i], diagram, 2));
+        assert.ok(
+            callouts[i].w >= measure(callouts[i].text) + 12,
+            "callout pill is wide enough for " + callouts[i].text
+        );
+        assert.equal(callouts[i].text.indexOf("…"), -1);
         for (let j = i + 1; j < callouts.length; j++) {
             assert.equal(boxes_overlap(callouts[i], callouts[j], 0), false);
         }
     }
+    const area = diagram_sprite_area(diagram, callouts);
+    assert.ok(area.w > 40 && area.h > 40);
+    assert.ok(box_inside(area, diagram, 0));
 });
 
-test("turret hit columns stay inside a narrow card log", () => {
+test("opaque sprite bounds ignore transparent padding and small mounts can scale up", () => {
+    const width = 8;
+    const height = 8;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 2; y <= 5; y++) {
+        for (let x = 3; x <= 4; x++) {
+            data[(y * width + x) * 4 + 3] = 255;
+        }
+    }
+    assert.deepEqual(opaque_bounds_from_rgba(width, height, data), [3, 2, 2, 4]);
+    assert.deepEqual(opaque_bounds_from_rgba(width, height, null), [0, 0, 8, 8]);
+    const extent = sprite_fit_extent([225, 225], [70, 20, 80, 160], 0, [0, 0]);
+    assert.ok(extent[0] < 225);
+    assert.ok(extent[1] < 225);
+    assert.ok(fit_sprite_scale([80, 120], { w: 220, h: 200 }, 16) <= 2.4);
+    assert.ok(fit_sprite_scale([25, 25], { w: 180, h: 160 }, 8) > 2.4);
+    assert.ok(fit_sprite_scale([25, 25], { w: 180, h: 160 }, 8) <= 5);
+});
+
+test("crew labels and hit rows stay readable without clipping", () => {
+    assert.equal(format_crew_role("assistant_gunner"), "assistant gunner");
+    assert.equal(format_crew_role("radio_operator"), "radio operator");
+    assert.equal(compact_crew_action("Monitoring the situation"), "Monitoring");
+    assert.equal(compact_crew_action("Scanning for targets"), "Scanning");
+    const body = { x: 10, y: 40, w: 200, h: 64 };
+    assert.equal(row_fully_visible(40, 20, body, 4), true);
+    assert.equal(row_fully_visible(82, 20, body, 4), false);
     const box = { x: 20, y: 400, w: 300, h: 120 };
     const cols = turret_hit_columns(box);
     assert.ok(cols.status_x >= box.x);
     assert.ok(cols.zone_x + cols.zone_w <= box.x + box.w);
     assert.ok(cols.pen_x + cols.pen_w <= cols.zone_x);
+    assert.ok(cols.pen_w >= 70);
     assert.ok(cols.proj_w > 0);
-    assert.ok(fit_sprite_scale([80, 120], { w: 220, h: 200 }, 56) <= 2.4);
-    assert.ok(fit_sprite_scale([80, 120], { w: 220, h: 200 }, 56) >= 0.35);
 });

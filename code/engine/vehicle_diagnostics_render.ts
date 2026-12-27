@@ -15,6 +15,7 @@ import {
     layout_diagnostics,
     layout_turrets_tab,
     resolve_diameter_labels,
+    row_fully_visible,
     turret_armor_callouts,
     turret_hit_columns,
     visible_index_range,
@@ -684,12 +685,14 @@ function draw_turret_diagram(engine: any, card: any, view: any) {
             THEME.muted
         );
     }
-    const callouts = turret_armor_callouts(box, view.armor);
+    const callouts = turret_armor_callouts(box, view.armor, {
+        measure: (text: string) => engine.small_font.get_rect(text).width,
+        pad_x: 6,
+    });
     for (const callout of callouts) {
-        const text = fit_text(engine.small_font, callout.text, callout.w - 8);
         pygame.draw.rect(screen, THEME.pill_bg, [callout.x, callout.y, callout.w, callout.h], 0, 4);
         pygame.draw.rect(screen, THEME.border, [callout.x, callout.y, callout.w, callout.h], 1, 4);
-        engine.small_font.render_to(screen, [callout.x + 4, callout.y + 1], text, THEME.text);
+        engine.small_font.render_to(screen, [callout.x + 6, callout.y + 1], callout.text, THEME.text);
     }
     screen.set_clip(null);
 }
@@ -701,6 +704,11 @@ function draw_turret_armor_section(engine: any, box: any, view: any) {
     clip_box(screen, inset_clip(box));
     let y = box.y + 22;
     const two_col = box.w >= 220 && view.armor.length > 3;
+    let label_w = 0;
+    for (const row of view.armor) {
+        label_w = Math.max(label_w, engine.small_font.get_rect(row.side).width);
+    }
+    label_w += 12;
     if (two_col) {
         const col_w = Math.floor((box.w - 16) / 2);
         for (let i = 0; i < view.armor.length; i++) {
@@ -715,8 +723,8 @@ function draw_turret_armor_section(engine: any, box: any, view: any) {
             engine.small_font.render_to(screen, [x, sy], row.side, THEME.label);
             engine.small_font.render_to(
                 screen,
-                [x + 48, sy],
-                fit_text(engine.small_font, row.text, col_w - 56),
+                [x + label_w, sy],
+                fit_text(engine.small_font, row.text, col_w - label_w - 8),
                 THEME.text
             );
         }
@@ -728,8 +736,8 @@ function draw_turret_armor_section(engine: any, box: any, view: any) {
             engine.small_font.render_to(screen, [box.x + 8, y], row.side, THEME.label);
             engine.small_font.render_to(
                 screen,
-                [box.x + 56, y],
-                fit_text(engine.small_font, row.text, box.w - 68),
+                [box.x + 8 + label_w, y],
+                fit_text(engine.small_font, row.text, box.w - label_w - 20),
                 THEME.text
             );
             y += 14;
@@ -792,15 +800,20 @@ function draw_turret_weapons_section(engine: any, box: any, view: any) {
         }
         const types = weapon.ammo_types || {};
         const keys = Object.keys(types);
-        if (keys.length > 0 && y + 14 <= box.y + box.h - 4) {
+        if (keys.length > 0) {
             const summary = keys.map((key) => key + " " + String(types[key])).join("   ");
-            engine.small_font.render_to(
-                screen,
-                [box.x + 8, y],
-                fit_text(engine.small_font, summary, box.w - 16),
-                THEME.muted
+            const ammo_lines = wrap_text(
+                summary,
+                box.w - 16,
+                (text: string) => engine.small_font.get_rect(text).width
             );
-            y += 14;
+            for (const line of ammo_lines) {
+                if (y + 14 > box.y + box.h - 4) {
+                    break;
+                }
+                engine.small_font.render_to(screen, [box.x + 8, y], line, THEME.muted);
+                y += 14;
+            }
         }
         y += 4;
     }
@@ -829,24 +842,17 @@ function draw_turret_crew_section(engine: any, box: any, view: any) {
         } else if (row.wounded) {
             tone = THEME.amber;
         }
-        const role = fit_text(engine.small_font, row.role, Math.min(88, Math.round(box.w * 0.28)));
-        const action = fit_text(engine.small_font, row.action, Math.min(78, Math.round(box.w * 0.28)));
-        const action_w = engine.small_font.get_rect(action).width;
-        const name = fit_text(
-            engine.small_font,
-            row.name,
-            Math.max(36, box.w - 24 - engine.small_font.get_rect(role).width - action_w)
-        );
+        const role_w = Math.max(78, Math.round(box.w * 0.34));
+        const action_w = Math.max(72, Math.round(box.w * 0.26));
+        const name_w = Math.max(48, box.w - 24 - role_w - action_w);
+        const role = fit_text(engine.small_font, row.role, role_w);
+        const action = fit_text(engine.small_font, row.action, action_w);
+        const name = fit_text(engine.small_font, row.name, name_w);
         engine.small_font.render_to(screen, [box.x + 8, y], role, THEME.label);
+        engine.small_font.render_to(screen, [box.x + 8 + role_w, y], name, tone);
         engine.small_font.render_to(
             screen,
-            [box.x + 12 + engine.small_font.get_rect(role).width, y],
-            name,
-            tone
-        );
-        engine.small_font.render_to(
-            screen,
-            [box.x + box.w - 8 - action_w, y],
+            [box.x + box.w - 8 - engine.small_font.get_rect(action).width, y],
             action,
             THEME.muted
         );
@@ -899,7 +905,7 @@ function draw_turret_hits_section(engine: any, box: any, view: any) {
     engine.small_font.render_to(
         screen,
         [cols.pen_x, header_y],
-        fit_text(engine.small_font, "PEN / ARMOR", cols.pen_w - 4),
+        "PEN/ARM",
         THEME.muted
     );
     engine.small_font.render_to(
@@ -931,7 +937,7 @@ function draw_turret_hits_section(engine: any, box: any, view: any) {
             y += row_h;
             continue;
         }
-        if (y > body.y + body.h) {
+        if (!row_fully_visible(y, row_h, body, 4)) {
             break;
         }
         if (i % 2 === 1) {
