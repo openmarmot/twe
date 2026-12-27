@@ -1,13 +1,43 @@
 /**
  * repo : https://github.com/openmarmot/twe
  *
- * notes :
+ * notes : vehicle diagnostics overlay state, input, and sprite placement
  */
 
-import { py_bool, py_eq, py_format, py_get, py_getattr, py_in, py_is_float_field, py_items, py_iter, py_len, py_list, py_list_pop, py_mapping_get, py_set, py_slice, py_sorted, py_str, py_str_num } from "../ts_compat/py_runtime.js";
-
-import { copy, deepcopy } from "../ts_compat/copy.js";
+import { copy } from "../ts_compat/copy.js";
 import * as math_2d from "./math_2d.js";
+import * as penetration_calculator from "./penetration_calculator.js";
+import {
+    armor_table_rows,
+    clamp_scroll,
+    collapse_hit_rows,
+    filter_hit_rows,
+    format_fuel_readout,
+    fuel_fill_ratio,
+    layout_diagnostics,
+    projectile_diameter_label,
+    summarize_hits,
+    vehicle_faction_label,
+} from "./vehicle_diagnostics_ui.js";
+
+function format_crew_action(action: any): string {
+    if (action == null || action === "") {
+        return "—";
+    }
+    if (typeof action === "object") {
+        if (action.value) {
+            return String(action.value);
+        }
+        if (action.name) {
+            return String(action.name);
+        }
+    }
+    const text = String(action);
+    if (text.indexOf("VehicleCrewAction.") === 0) {
+        return text.slice("VehicleCrewAction.".length).toLowerCase().replace(/_/g, " ");
+    }
+    return text;
+}
 
 export class VehicleDiagnostics {
     vehicle: any;
@@ -15,809 +45,736 @@ export class VehicleDiagnostics {
     image_objects: any;
     exit: any;
     text_queue: any;
-    text_black: any;
-    text_red: any;
-    menu_string: any;
-    max_display_hits: any;
+    current_tab: string;
+    hit_scroll: number;
+    content_scroll: number;
+    penetrations_only: boolean;
+    screen_size: number[];
+    diagram_center: number[];
+    diagram_scale: number;
+    last_hit_count: number;
+    hit_viewport_height: number;
+    hit_content_height: number;
+    content_viewport_height: number;
+    content_height: number;
 
     constructor() {
         this.vehicle = null;
         this.screen_center = null;
-
-        // array of VehicleDiagnosticObject
         this.image_objects = [];
-
-        // tells graphic_engine to switch mode back to tactical
         this.exit = false;
-
-        // [['test,[0,0]],]
         this.text_queue = [];
+        this.current_tab = "main";
+        this.hit_scroll = 0;
+        this.content_scroll = 0;
+        this.penetrations_only = false;
+        this.screen_size = [1280, 720];
+        this.diagram_center = [640, 280];
+        this.diagram_scale = 1;
+        this.last_hit_count = -1;
+        this.hit_viewport_height = 160;
+        this.hit_content_height = 0;
+        this.content_viewport_height = 400;
+        this.content_height = 0;
+    }
 
-        this.text_black = "#000000";
-        this.text_red = "#FF2121";
-
-        this.menu_string = "[Esc to Exit]  [1 Main]  [2 Turrets]  [3 Crew]  [4 Engine]  [5 Wheels]";
-        this.max_display_hits = 10;
+    reset_session() {
+        this.hit_scroll = 0;
+        this.content_scroll = 0;
+        this.penetrations_only = false;
+        this.current_tab = "main";
+        this.last_hit_count = -1;
+        this.exit = false;
+        this.text_queue = [];
     }
 
     handle_keydown(translated_key: any) {
-
-        // ---------------------------------------------------------------------------
-        if (py_bool(py_eq(translated_key, "esc"))) {
+        if (translated_key === "esc") {
+            this.reset_session();
             this.exit = true;
             return;
         }
-        if (py_bool(py_eq(translated_key, "1"))) {
+        if (translated_key === "1") {
+            this.current_tab = "main";
+            this.content_scroll = 0;
             this.load_main_screen();
+            return;
         }
-        if (py_bool(py_eq(translated_key, "2"))) {
+        if (translated_key === "2") {
+            this.current_tab = "turrets";
+            this.content_scroll = 0;
             this.load_turret_screen();
+            return;
         }
-        if (py_bool(py_eq(translated_key, "3"))) {
+        if (translated_key === "3") {
+            this.current_tab = "crew";
+            this.content_scroll = 0;
             this.load_crew_screen();
+            return;
         }
-        if (py_bool(py_eq(translated_key, "4"))) {
+        if (translated_key === "4") {
+            this.current_tab = "engine";
+            this.content_scroll = 0;
             this.load_engine_screen();
+            return;
         }
-        if (py_bool(py_eq(translated_key, "5"))) {
+        if (translated_key === "5") {
+            this.current_tab = "wheels";
+            this.content_scroll = 0;
             this.load_wheels_screen();
+            return;
+        }
+        if (translated_key === "p" && this.current_tab === "main") {
+            this.penetrations_only = !this.penetrations_only;
+            this.hit_scroll = 0;
+            return;
+        }
+        if (translated_key === "up") {
+            this.scroll_by(-24);
+            return;
+        }
+        if (translated_key === "down") {
+            this.scroll_by(24);
+            return;
+        }
+        if (translated_key === "pageup") {
+            this.scroll_by(-this.active_viewport());
+            return;
+        }
+        if (translated_key === "pagedown") {
+            this.scroll_by(this.active_viewport());
         }
     }
 
-    load(vehicle: any, screen_center: any) {
+    handle_wheel(direction: number) {
+        // direction > 0 means wheel up / toward the top of the list
+        if (direction > 0) {
+            this.scroll_by(-36);
+        } else if (direction < 0) {
+            this.scroll_by(36);
+        }
+    }
 
-        // ---------------------------------------------------------------------------
+    active_viewport(): number {
+        if (this.current_tab === "main") {
+            return Math.max(24, this.hit_viewport_height);
+        }
+        return Math.max(24, this.content_viewport_height);
+    }
+
+    scroll_by(delta: number) {
+        if (this.current_tab === "main") {
+            this.hit_scroll = clamp_scroll(
+                this.hit_scroll + delta,
+                this.hit_content_height,
+                this.hit_viewport_height
+            );
+            return;
+        }
+        this.content_scroll = clamp_scroll(
+            this.content_scroll + delta,
+            this.content_height,
+            this.content_viewport_height
+        );
+    }
+
+    load(vehicle: any, screen_center: any) {
+        this.reset_session();
         this.vehicle = vehicle;
         this.screen_center = screen_center;
         this.load_main_screen();
     }
 
-    load_crew_screen() {
-        // load main screen text and image
-        let v: any;
-        let spacing: any;
-        let coord: any;
-        let role: any;
-        let text: any;
+    set_screen_size(width: number, height: number) {
+        this.screen_size = [width, height];
+        const layout = layout_diagnostics(width, height);
+        this.diagram_center = layout.diagram_center;
+        this.hit_viewport_height = Math.max(48, layout.hit_log.h - 78);
+        this.content_viewport_height = Math.max(48, layout.content.h - 16);
+        this.hit_scroll = clamp_scroll(
+            this.hit_scroll,
+            this.hit_content_height,
+            this.hit_viewport_height
+        );
+        this.content_scroll = clamp_scroll(
+            this.content_scroll,
+            this.content_height,
+            this.content_viewport_height
+        );
+    }
 
-        // ---------------------------------------------------------------------------
-        this.image_objects = [];
-        // add the main object
-        v = new VehicleDiagnosticObject();
-        v.image_list = this.vehicle.image_list;
-        v.world_coords = copy(this.vehicle.world_coords);
-        this.image_objects.push(v);
-
-        this.text_queue = [];
-        spacing = 15;
-        coord = [40, 15];
-
-        this.text_queue.push([this.menu_string, copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-        coord = [40, 100];
-        this.text_queue.push(["crew role | crew member (blood pressure) | current task", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        for (role of py_iter(this.vehicle.ai.vehicle_crew)) {
-            text = `${py_str(role.role_name)}: `;
-            if (py_bool(role.role_occupied)) {
-                text += `${py_str(role.human.name)} (${py_str_num(role.human.ai.blood_pressure, py_is_float_field(role.human.ai, "blood_pressure"))})`;
-                text += `: ${py_str(py_get(py_get(role.human.ai.memory, "task_vehicle_crew"), "current_action"))}`;
-            } else {
-                text += "unoccupied";
-            }
-            this.text_queue.push([text, copy(coord), this.text_black]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
+    refresh_images() {
+        if (this.vehicle == null) {
+            return;
+        }
+        const hit_count = this.vehicle.ai && Array.isArray(this.vehicle.ai.collision_log)
+            ? this.vehicle.ai.collision_log.length
+            : 0;
+        if (this.current_tab === "main" && hit_count !== this.last_hit_count) {
+            this.load_main_screen();
         }
     }
 
-    queue_line(coord: any, spacing: any, text: any, color: any = null) {
-        // append one diagnostics line and advance the y coordinate
-
-        // ---------------------------------------------------------------------------
-        if (py_bool((color === null))) {
-            color = this.text_black;
-        }
-        this.text_queue.push([text, copy(coord), color]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
+    load_crew_screen() {
+        this.image_objects = [];
+        this.last_hit_count = -1;
     }
 
     load_engine_screen() {
-        // load engine screen text and image
-        let v: any;
-        let spacing: any;
-        let coord: any;
-        let ai: any;
-        let side: any;
-        let total_engine_force: any;
-        let eng: any;
-        let drive_force: any;
-        let mount: any;
-        let gear_ratio: any;
-        let leak_color: any;
-        let disabled_color: any;
-        let b: any;
-        let output_force: any;
-        let horsepower: any;
-        let fuels: any;
-        let loaded_per_min: any;
-        let idle_per_min: any;
-        let on_color: any;
-        let current_volume: any;
-        let max_volume: any;
-        let tank: any;
-        let item: any;
-        let first: any;
-        let rejects: any;
-        let electrical_color: any;
-        let battery: any;
-        let charge_color: any;
-
-        // ---------------------------------------------------------------------------
         this.image_objects = [];
-        // add the main object
-        v = new VehicleDiagnosticObject();
-        v.image_list = this.vehicle.image_list;
-        v.screen_coords = this.screen_center;
-        this.image_objects.push(v);
+        this.last_hit_count = -1;
+    }
 
-        this.text_queue = [];
-        spacing = 15;
-        coord = [40, 15];
-        ai = this.vehicle.ai;
-
-        this.queue_line(coord, spacing, this.menu_string);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-        // fuel and electrical sit in a second column when the window is wide
-        // enough that the lines clear the vehicle sprite
-        if (py_bool((py_get(this.screen_center, 0) >= 520))) {
-            side = [(py_get(this.screen_center, 0) + 180), py_get(coord, 1)];
-        } else {
-            side = null;
-        }
-
-        // - drivetrain -
-        // drive force matches ai_vehicle.update_physics: each running engine
-        // contributes max_engine_force * throttle_control, then that sum is
-        // multiplied by the vehicle throttle again
-        total_engine_force = 0.0;
-        for (eng of py_iter(ai.engines)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((eng.ai.damaged === false)) : _t)(eng.ai.engine_on)))) {
-                total_engine_force += (eng.ai.max_engine_force * eng.ai.throttle_control);
-            }
-        }
-        drive_force = (total_engine_force * ai.throttle);
-
-        if (py_bool(ai.engine_at_front)) {
-            mount = "front";
-        } else {
-            mount = "rear";
-        }
-        gear_ratio = py_get(py_mapping_get(ai.transmission, ai.current_gear, ["?"]), 0);
-
-        this.queue_line(coord, spacing, "-- drivetrain --");
-        this.queue_line(coord, spacing, `engines on: ${py_str(ai.engines_on)}   engine mount: ${py_str(mount)}`);
-        this.queue_line(coord, spacing, `throttle: ${py_format(ai.throttle, ".2f")}   returns to zero: ${py_str(ai.throttle_zero)}`);
-        this.queue_line(coord, spacing, `brake: ${py_format(ai.brake_power, ".2f")}   strength: ${py_str(ai.brake_strength)}   returns to zero: ${py_str(ai.brake_zero)}`);
-        this.queue_line(coord, spacing, `steering: ${py_format(ai.wheel_steering, ".2f")}   hull rotation: ${py_str(ai.rotation_speed)}`);
-        this.queue_line(coord, spacing, `gear: ${py_str(ai.current_gear)} (${py_str(gear_ratio)})`);
-        this.queue_line(coord, spacing, `speed: ${py_format(ai.current_speed, ".1f")}   acceleration: ${py_format(ai.acceleration, ".2f")}`);
-        this.queue_line(coord, spacing, `max road: ${py_format(ai.max_speed, ".1f")}   offroad: ${py_format(ai.max_offroad_speed, ".1f")}   dynamic: ${py_format(ai.max_dynamic_speed, ".1f")}`);
-        this.queue_line(coord, spacing, `rolling resistance: ${py_format(ai.rolling_resistance_coeff, ".3f")}`);
-        this.queue_line(coord, spacing, `weight: ${py_str(this.vehicle.weight)} kg   drag: ${py_str(this.vehicle.drag_coefficient)}   frontal area: ${py_str(this.vehicle.frontal_area)}`);
-        this.queue_line(coord, spacing, `engine force: ${py_format(total_engine_force, ".0f")} N   drive force: ${py_format(drive_force, ".0f")} N`);
-        leak_color = this.text_black;
-        if (py_bool(ai.fuel_leak)) {
-            leak_color = this.text_red;
-        }
-        this.queue_line(coord, spacing, `fuel leak: ${py_str(ai.fuel_leak)}`, leak_color);
-        disabled_color = this.text_black;
-        if (py_bool(ai.vehicle_disabled)) {
-            disabled_color = this.text_red;
-        }
-        this.queue_line(coord, spacing, `disabled: ${py_str(ai.vehicle_disabled)}`, disabled_color);
-
-        // - engines -
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        this.queue_line(coord, spacing, "-- engines --");
-        if (py_bool(py_eq(py_len(ai.engines), 0))) {
-            this.queue_line(coord, spacing, "no engines");
-        }
-        for (b of py_iter(ai.engines)) {
-            if (py_bool((((_t: any) => py_bool(_t) ? ((b.ai.damaged === false)) : _t)(b.ai.engine_on)))) {
-                output_force = (b.ai.max_engine_force * b.ai.throttle_control);
-            } else {
-                output_force = 0.0;
-            }
-            // max_engine_force = (horsepower * 745.7) / 0.7375
-            horsepower = ((b.ai.max_engine_force * 0.7375) / 745.7);
-            if (py_bool(b.ai.fuel_type)) {
-                fuels = py_list(b.ai.fuel_type).map((x) => py_str(x)).join(", ");
-            } else {
-                fuels = "none";
-            }
-            loaded_per_min = (b.ai.fuel_consumption_rate * 60);
-            idle_per_min = (b.ai.idle_fuel_consumption_rate * 60);
-
-            this.queue_line(coord, spacing, b.name);
-            on_color = this.text_black;
-            if (py_bool(b.ai.damaged)) {
-                on_color = this.text_red;
-            }
-            this.queue_line(coord, spacing, `-> on: ${py_str(b.ai.engine_on)}   damaged: ${py_str(b.ai.damaged)}   combustion: ${py_str(b.ai.internal_combustion)}`, on_color);
-            this.queue_line(coord, spacing, `-> fuel: ${py_str(fuels)}`);
-            this.queue_line(coord, spacing, `-> burn: ${py_format(b.ai.fuel_consumption_rate, ".4f")} L/s (${py_format(loaded_per_min, ".2f")} L/min)   idle: ${py_format(b.ai.idle_fuel_consumption_rate, ".4f")} L/s (${py_format(idle_per_min, ".2f")} L/min)`);
-            this.queue_line(coord, spacing, `-> reservoir: ${py_format(b.ai.fuel_reservoir, ".3f")} L   pending: ${py_format(b.ai.fuel_consumed, ".3f")} L`);
-            this.queue_line(coord, spacing, `-> throttle control: ${py_format(b.ai.throttle_control, ".2f")}   output: ${py_format(output_force, ".0f")} N`);
-            this.queue_line(coord, spacing, `-> max force: ${py_format(b.ai.max_engine_force, ".0f")} N   (${py_format(horsepower, ".0f")} hp)   weight: ${py_str(b.weight)} kg`);
-            this.queue_line(coord, spacing, `-> exhaust offset: ${py_str(b.ai.exhaust_position_offset)}`);
-        }
-
-        // - fuel -
-        // narrow windows continue down the left column
-        if (py_bool((side === null))) {
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-            side = coord;
-        }
-        this.queue_line(side, spacing, "-- fuel --");
-        const _unpack = ai.read_fuel_gauge();
-        current_volume = _unpack[0];
-        max_volume = _unpack[1];
-        this.queue_line(side, spacing, `total: ${py_format(current_volume, ".1f")} / ${py_format(max_volume, ".1f")} L`);
-        if (py_bool(py_eq(py_len(ai.fuel_tanks), 0))) {
-            this.queue_line(side, spacing, "no fuel tanks");
-        }
-        for (tank of py_iter(ai.fuel_tanks)) {
-            this.queue_line(side, spacing, `Fuel Tank: ${py_str(tank.name)}`);
-            this.queue_line(side, spacing, `-> capacity: ${py_str(tank.volume)} L`);
-            if (py_bool(py_eq(py_len(tank.ai.inventory), 0))) {
-                this.queue_line(side, spacing, "-> contents: empty", this.text_red);
-            } else {
-                for (item of py_iter(tank.ai.inventory)) {
-                    if (py_bool(item.is_liquid)) {
-                        this.queue_line(side, spacing, `-> ${py_str(item.name)}: ${py_format(item.volume, ".2f")} L`);
-                    } else {
-                        this.queue_line(side, spacing, `-> ${py_str(item.name)} (not liquid)`, this.text_red);
-                    }
-                }
-            }
-            if (py_bool(tank.ai.punctured)) {
-                this.queue_line(side, spacing, `-> punctured   integrity: ${py_format(tank.ai.container_integrity, ".2f")}`, this.text_red);
-            } else {
-                this.queue_line(side, spacing, `-> integrity: ${py_format(tank.ai.container_integrity, ".2f")}`);
-            }
-            if (py_bool(tank.ai.contaminated)) {
-                this.queue_line(side, spacing, "-> contaminated", this.text_red);
-            }
-            this.queue_line(side, spacing, `-> self sealing: ${py_str(tank.ai.self_sealing)}`);
-            // update_fuel_system only drinks inventory[0], and only when the
-            // name is in the engine fuel_type list
-            if (py_bool((py_len(tank.ai.inventory) > 0))) {
-                first = py_get(tank.ai.inventory, 0);
-                for (eng of py_iter(ai.engines)) {
-                    rejects = (((_t: any) => py_bool(_t) ? _t : (!(py_in(eng.ai.fuel_type, first.name))))((first.is_liquid === false)));
-                    if (py_bool(rejects)) {
-                        this.queue_line(side, spacing, `-> ${py_str(eng.name)} rejects ${py_str(first.name)}`, this.text_red);
-                    }
-                }
-            }
-        }
-
-        // - electrical -
-        // engines charge the batteries, and an internal-combustion start
-        // requires a functioning electrical system
-        py_set(side, 1, (py_get(side, 1) + spacing));
-        this.queue_line(side, spacing, "-- electrical --");
-        electrical_color = this.text_black;
-        if (py_bool((ai.electrical_system_functioning === false))) {
-            electrical_color = this.text_red;
-        }
-        this.queue_line(side, spacing, `electrical system: ${py_str(ai.electrical_system_functioning)}`, electrical_color);
-        this.queue_line(side, spacing, `alternator: ${py_str(ai.alternator_amps)} A`);
-        if (py_bool(py_eq(py_len(ai.batteries), 0))) {
-            this.queue_line(side, spacing, "no batteries");
-        }
-        for (battery of py_iter(ai.batteries)) {
-            charge_color = this.text_black;
-            if (py_bool((battery.ai.state_of_charge <= 0))) {
-                charge_color = this.text_red;
-            }
-            this.queue_line(side, spacing, `${py_str(battery.name)}: ${py_format(battery.ai.state_of_charge, ".1f")}/${py_format(battery.ai.max_capacity, ".0f")} Ah   ${py_str(battery.ai.voltage)} V ${py_str(battery.ai.type)}   health ${py_format(battery.ai.health, ".2f")}`, charge_color);
-        }
+    load_wheels_screen() {
+        this.image_objects = [];
+        this.last_hit_count = -1;
     }
 
     load_main_screen() {
-        // load main screen text and image
-        let v: any;
-        let hit: any;
-        let spacing: any;
-        let coord: any;
-        let key: any;
-        let value: any;
-        let b: any;
-        let wheel_damage: any;
-        let wheel_destroyed: any;
-        let engine_damaged: any;
-        let total_penetrated: any;
-        let total_non_penetrated: any;
-        let penetrated_sorted: any;
-        let non_penetrated_sorted: any;
-        let hits_to_show: any;
-        let remaining_slots: any;
-        let pen_text: any;
-
-        // ---------------------------------------------------------------------------
         this.image_objects = [];
-        // hull at rotation 0. screen_center is the rotation origin
-        v = new VehicleDiagnosticObject();
-        v.image_list = this.vehicle.image_list;
-        v.image_index = this.vehicle.image_index;
-        v.image_rotation_offset = [py_get(this.vehicle.image_rotation_offset, 0), py_get(this.vehicle.image_rotation_offset, 1)];
-        v.screen_coords = this.screen_center;
-        this.image_objects.push(v);
+        if (this.vehicle == null) {
+            return;
+        }
 
-        // turrets sit on the hull in the same frame (rotation 0), so a
-        // traversed gun shows its yaw relative to the vehicle
+        const hull = new VehicleDiagnosticObject();
+        hull.image_list = this.vehicle.image_list;
+        hull.image_index = this.vehicle.image_index;
+        hull.image_rotation_offset = [
+            this.vehicle.image_rotation_offset[0],
+            this.vehicle.image_rotation_offset[1],
+        ];
+        hull.screen_coords = copy(this.diagram_center);
+        hull.world_coords = copy(this.vehicle.world_coords);
+        this.image_objects.push(hull);
+
         this.add_turret_sprites();
 
-        // load collision markers
-        for (hit of py_iter(this.vehicle.ai.collision_log)) {
-            v = new VehicleDiagnosticObject();
-            if (py_bool(hit.penetrated)) {
-                v.image_list = ["hit_orange"];
+        const log = this.vehicle.ai.collision_log || [];
+        this.last_hit_count = log.length;
+        for (const hit of log) {
+            const marker = new VehicleDiagnosticObject();
+            if (hit.penetrated) {
+                marker.image_list = ["hit_orange"];
             } else {
-                v.image_list = ["hit_green"];
+                marker.image_list = ["hit_green"];
             }
-            v.rotation_angle = math_2d.get_normalized_angle(hit.rotation_offset);
-            v.world_coords = math_2d.calculate_relative_position(this.vehicle.world_coords, 0, hit.position_offset);
-            this.image_objects.push(v);
-        }
-
-        this.text_queue = [];
-        spacing = 15;
-        coord = [40, 15];
-
-        this.text_queue.push([this.menu_string, copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-        this.text_queue.push([`vehicle: ${py_str(this.vehicle.name)}`, copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        if (py_bool(this.vehicle.ai.vehicle_disabled)) {
-            this.text_queue.push(["disabled", copy(coord), this.text_red]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-        }
-
-        // armor
-        coord = [40, 150];
-        this.text_queue.push(["-- armor --", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        this.text_queue.push(["[armor, slope, spaced armor]", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        this.text_queue.push(["vehicle body armor", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        for (const _pair of py_iter(py_items(this.vehicle.ai.vehicle_armor))) {
-            key = _pair[0];
-            value = _pair[1];
-            this.text_queue.push([`${py_str(key)} : ${py_str(value)}`, copy(coord), this.text_black]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-        }
-        this.text_queue.push(["passenger compartment armor", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        for (const _pair of py_iter(py_items(this.vehicle.ai.passenger_compartment_armor))) {
-            key = _pair[0];
-            value = _pair[1];
-            this.text_queue.push([`${py_str(key)} : ${py_str(value)}`, copy(coord), this.text_black]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-        }
-
-        // diagnostics
-        coord = [40, 450];
-        this.text_queue.push(["-- diagnostics --", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        for (b of py_iter(this.vehicle.ai.turrets)) {
-            if (py_bool(b.ai.turret_jammed)) {
-                this.text_queue.push([`${py_str(b.name)} jammed`, copy(coord), this.text_red]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-            }
-            if (py_bool(b.ai.primary_weapon.ai.damaged)) {
-                this.text_queue.push([`${py_str(b.ai.primary_weapon.name)} damaged`, copy(coord), this.text_red]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-            }
-        }
-
-        wheel_damage = false;
-        wheel_destroyed = false;
-        for (b of py_iter(this.vehicle.ai.front_left_wheels)) {
-            if (py_bool(b.ai.damaged)) {
-                wheel_damage = true;
-            }
-            if (py_bool(b.ai.destroyed)) {
-                wheel_destroyed = true;
-            }
-        }
-        for (b of py_iter(this.vehicle.ai.front_right_wheels)) {
-            if (py_bool(b.ai.damaged)) {
-                wheel_damage = true;
-            }
-            if (py_bool(b.ai.destroyed)) {
-                wheel_destroyed = true;
-            }
-        }
-        for (b of py_iter(this.vehicle.ai.rear_left_wheels)) {
-            if (py_bool(b.ai.damaged)) {
-                wheel_damage = true;
-            }
-            if (py_bool(b.ai.destroyed)) {
-                wheel_destroyed = true;
-            }
-        }
-        for (b of py_iter(this.vehicle.ai.rear_right_wheels)) {
-            if (py_bool(b.ai.damaged)) {
-                wheel_damage = true;
-            }
-            if (py_bool(b.ai.destroyed)) {
-                wheel_destroyed = true;
-            }
-        }
-        if (py_bool(wheel_damage)) {
-            this.text_queue.push(["wheel(s) damaged", copy(coord), this.text_red]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-        }
-        if (py_bool(wheel_destroyed)) {
-            this.text_queue.push(["wheel(s) destroyed", copy(coord), this.text_red]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-        }
-        engine_damaged = false;
-        for (b of py_iter(this.vehicle.ai.engines)) {
-            if (py_bool(b.ai.damaged)) {
-                engine_damaged = true;
-            }
-        }
-        if (py_bool(engine_damaged)) {
-            this.text_queue.push(["engine(s) damaged", copy(coord), this.text_red]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-        }
-
-        // - fuel tank data -
-        // this should move to its own page
-
-        coord = [40, 600];
-        this.text_queue.push(["-- fuel data --", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        for (b of py_iter(this.vehicle.ai.fuel_tanks)) {
-            this.text_queue.push([`Fuel Tank: ${py_str(b.name)}`, copy(coord), this.text_black]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-            if (py_bool((py_len(b.ai.inventory) > 0))) {
-                if (py_bool(py_in(py_get(b.ai.inventory, 0).name, "gas"))) {
-                    this.text_queue.push([`-> gas: ${py_str(py_get(b.ai.inventory, 0).volume)} liters`, copy(coord), this.text_black]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                }
-                if (py_bool(py_in(py_get(b.ai.inventory, 0).name, "diesel"))) {
-                    this.text_queue.push([`-> diesel: ${py_str(py_get(b.ai.inventory, 0).volume)} liters`, copy(coord), this.text_black]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                }
-            }
-            if (py_bool(b.ai.punctured)) {
-                this.text_queue.push([`-> punctured`, copy(coord), this.text_red]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-            }
-            if (py_bool(b.ai.contaminated)) {
-                this.text_queue.push([`-> contaminated`, copy(coord), this.text_red]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-            }
-        }
-
-        // - hit log data -
-        coord = [40, 700];
-        this.text_queue.push(["-- recent hit data --", copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-        total_penetrated = py_len(py_iter(this.vehicle.ai.collision_log).filter((h) => (py_bool(h.penetrated))).map((h) => (h)));
-        total_non_penetrated = py_len(py_iter(this.vehicle.ai.collision_log).filter((h) => (py_bool(!(py_bool(h.penetrated))))).map((h) => (h)));
-        this.text_queue.push([`Total hits - Penetrated: ${py_str(total_penetrated)}, Non-penetrated: ${py_str(total_non_penetrated)}`, copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-        penetrated_sorted = py_sorted(py_iter(this.vehicle.ai.collision_log).filter((h) => (py_bool(h.penetrated))).map((h) => (h)), (x) => (x.penetration_value), true);
-        non_penetrated_sorted = py_sorted(py_iter(this.vehicle.ai.collision_log).filter((h) => (py_bool(!(py_bool(h.penetrated))))).map((h) => (h)), (x) => (x.penetration_value), true);
-
-        hits_to_show = [];
-        hits_to_show.push(...py_slice(penetrated_sorted, null, this.max_display_hits));
-        remaining_slots = (this.max_display_hits - py_len(hits_to_show));
-        if (py_bool((((_t: any) => py_bool(_t) ? (non_penetrated_sorted) : _t)((remaining_slots > 0))))) {
-            hits_to_show.push(...py_slice(non_penetrated_sorted, null, remaining_slots));
-        }
-
-        for (b of py_iter(hits_to_show)) {
-            pen_text = `[penetrated: ${py_str(b.penetrated)}] [distance: ${py_str(b.distance)}] [projectile: ${py_str(b.projectile_name)}] [penetration value: ${py_str(b.penetration_value)}] [armor value: ${py_str(b.armor_value)}] [side: ${py_str(b.hit_side)}] [compartment: ${py_str(b.hit_compartment)}] [result: ${py_str(b.result)}]`;
-            if (py_bool(b.penetrated)) {
-                this.text_queue.push([pen_text, copy(coord), this.text_red]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-            } else {
-                this.text_queue.push([pen_text, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-            }
+            marker.rotation_angle = math_2d.get_normalized_angle(hit.rotation_offset);
+            marker.world_coords = math_2d.calculate_relative_position(
+                this.vehicle.world_coords, 0, hit.position_offset
+            );
+            marker.is_hit_arrow = true;
+            marker.projectile_name = hit.projectile_name;
+            marker.hit_penetrated = !!hit.penetrated;
+            this.image_objects.push(marker);
         }
     }
 
     add_turret_sprites() {
-        // draw each visible turret on the hull at its mount.
-        //
-        //         the hull sprite is shown at rotation 0, so position_offset is
-        //         applied in that frame and the sprite uses turret_rotation instead
-        //         of the world angle (vehicle rotation + turret_rotation).
-        //         image_rotation_offset keeps the pivot on the mount.
-        //         
-        let turret: any;
-        let v: any;
+        if (this.vehicle == null || this.vehicle.ai == null) {
+            return;
+        }
+        for (const turret of this.vehicle.ai.turrets) {
+            if (turret.render === false) {
+                continue;
+            }
+            if (!turret.image_list || turret.image_list.length === 0) {
+                continue;
+            }
+            const sprite = new VehicleDiagnosticObject();
+            sprite.image_list = turret.image_list;
+            sprite.image_index = turret.image_index;
+            sprite.image_rotation_offset = [
+                turret.image_rotation_offset[0],
+                turret.image_rotation_offset[1],
+            ];
+            sprite.rotation_angle = math_2d.get_normalized_angle(turret.ai.turret_rotation);
+            sprite.world_coords = math_2d.calculate_relative_position(
+                this.vehicle.world_coords, 0, turret.ai.position_offset
+            );
+            this.image_objects.push(sprite);
+        }
+    }
 
-        // ---------------------------------------------------------------------------
-        for (turret of py_iter(this.vehicle.ai.turrets)) {
-            if (py_bool((turret.render === false))) {
+    load_turret_screen() {
+        this.image_objects = [];
+        this.last_hit_count = -1;
+        if (this.vehicle == null || this.vehicle.ai == null) {
+            return;
+        }
+        const layout = layout_diagnostics(this.screen_size[0], this.screen_size[1]);
+        const turrets = this.vehicle.ai.turrets || [];
+        const count = turrets.length;
+        if (count === 0) {
+            return;
+        }
+        const band_y = layout.content.y + 70;
+        const span = Math.min(layout.content.w - 80, 220 * count);
+        const start_x = layout.content.x + Math.round((layout.content.w - span) / 2) + 80;
+        for (let i = 0; i < count; i++) {
+            const turret = turrets[i];
+            if (!turret.image_list || turret.image_list.length === 0) {
                 continue;
             }
-            if (py_bool(py_eq(py_len(turret.image_list), 0))) {
-                continue;
-            }
-            v = new VehicleDiagnosticObject();
-            v.image_list = turret.image_list;
-            v.image_index = turret.image_index;
-            v.image_rotation_offset = [py_get(turret.image_rotation_offset, 0), py_get(turret.image_rotation_offset, 1)];
-            v.rotation_angle = math_2d.get_normalized_angle(turret.ai.turret_rotation);
-            v.world_coords = math_2d.calculate_relative_position(this.vehicle.world_coords, 0, turret.ai.position_offset);
-            this.image_objects.push(v);
+            const sprite = new VehicleDiagnosticObject();
+            sprite.image_list = turret.image_list;
+            sprite.image_index = turret.image_index;
+            sprite.screen_coords = [
+                start_x + Math.round((span / count) * i),
+                band_y,
+            ];
+            this.image_objects.push(sprite);
         }
     }
 
     get_turret_ammo_types(weapon: any, vehicle: any) {
-        // get a dict of projectile types and counts for all compatible magazines
-        let ammo_types: any;
-        let b: any;
-        let projectile: any;
-        let p_type: any;
-
-        // ---------------------------------------------------------------------------
-        ammo_types = {};
-
-        // check magazines in inventory
-        for (b of py_iter(vehicle.ai.inventory)) {
-            if (py_bool(b.is_gun_magazine)) {
-                if (py_bool(py_in(b.ai.compatible_guns, weapon.world_builder_identity))) {
-                    for (projectile of py_iter(b.ai.projectiles)) {
-                        p_type = projectile.ai.projectile_type;
-                        if (py_bool(py_in(ammo_types, p_type))) {
-                            py_set(ammo_types, p_type, (py_get(ammo_types, p_type) + 1));
-                        } else {
-                            py_set(ammo_types, p_type, 1);
-                        }
-                    }
-                }
-            }
+        const ammo_types: Record<string, number> = {};
+        if (weapon == null || vehicle == null || vehicle.ai == null) {
+            return ammo_types;
         }
 
-        // check ammo_rack for vehicles
-        if (py_bool(vehicle.is_vehicle)) {
-            for (b of py_iter(vehicle.ai.ammo_rack)) {
-                if (py_bool(b.is_gun_magazine)) {
-                    if (py_bool(py_in(b.ai.compatible_guns, weapon.world_builder_identity))) {
-                        for (projectile of py_iter(b.ai.projectiles)) {
-                            p_type = projectile.ai.projectile_type;
-                            if (py_bool(py_in(ammo_types, p_type))) {
-                                py_set(ammo_types, p_type, (py_get(ammo_types, p_type) + 1));
-                            } else {
-                                py_set(ammo_types, p_type, 1);
-                            }
-                        }
-                    }
+        const add_from = (magazines: any[]) => {
+            if (!Array.isArray(magazines)) {
+                return;
+            }
+            for (const magazine of magazines) {
+                if (!magazine || !magazine.is_gun_magazine) {
+                    continue;
+                }
+                if (
+                    !magazine.ai
+                    || !Array.isArray(magazine.ai.compatible_guns)
+                    || magazine.ai.compatible_guns.indexOf(weapon.world_builder_identity) < 0
+                ) {
+                    continue;
+                }
+                for (const projectile of magazine.ai.projectiles || []) {
+                    const p_type = projectile.ai.projectile_type;
+                    ammo_types[p_type] = (ammo_types[p_type] || 0) + 1;
                 }
             }
-        }
+        };
 
+        add_from(vehicle.ai.inventory);
+        if (vehicle.is_vehicle) {
+            add_from(vehicle.ai.ammo_rack);
+        }
         return ammo_types;
     }
 
-    load_turret_screen() {
-        // load main screen text and image
-        let turret_coords: any;
-        let turret: any;
-        let v: any;
-        let spacing: any;
-        let coord: any;
-        let b: any;
-        let ammo_gun: any;
-        let ammo_inventory: any;
-        let magazine_count: any;
-        let fired_types: any;
-        let p_type: any;
-        let count: any;
-        let ammo_types: any;
+    collect_header() {
+        const vehicle = this.vehicle;
+        const disabled = !!(vehicle && vehicle.ai && vehicle.ai.vehicle_disabled);
+        const on_fire = !!(vehicle && vehicle.ai && vehicle.ai.on_fire);
+        return {
+            name: vehicle && vehicle.name ? String(vehicle.name) : "Vehicle",
+            faction: vehicle_faction_label(vehicle),
+            disabled: disabled,
+            on_fire: on_fire,
+            tab: this.current_tab,
+        };
+    }
 
-        // ---------------------------------------------------------------------------
-        this.image_objects = [];
-        turret_coords = [];
-        if (py_bool(py_eq(py_len(this.vehicle.ai.turrets), 0))) {
-            // pass
-        } else if (py_bool(py_eq(py_len(this.vehicle.ai.turrets), 1))) {
-            turret_coords = [this.screen_center];
+    collect_main_view() {
+        const vehicle = this.vehicle;
+        const ai = vehicle && vehicle.ai ? vehicle.ai : {};
+        const hits = Array.isArray(ai.collision_log) ? ai.collision_log : [];
+        const collapsed = collapse_hit_rows(hits, true);
+        const rows = filter_hit_rows(collapsed, this.penetrations_only);
+        let fuel_current = 0;
+        let fuel_capacity = 0;
+        if (typeof ai.read_fuel_gauge === "function") {
+            const gauge = ai.read_fuel_gauge();
+            fuel_current = gauge[0];
+            fuel_capacity = gauge[1];
         }
-        if (py_bool(py_eq(py_len(this.vehicle.ai.turrets), 2))) {
-            turret_coords = [];
-            turret_coords.push([(py_get(this.screen_center, 0) + 200), py_get(this.screen_center, 1)]);
-            turret_coords.push([(py_get(this.screen_center, 0) - 200), py_get(this.screen_center, 1)]);
+        return {
+            armor_sections: this.collect_armor_sections(),
+            diagnostics: this.collect_diagnostics(),
+            fuel: {
+                current: fuel_current,
+                capacity: fuel_capacity,
+                text: format_fuel_readout(fuel_current, fuel_capacity),
+                ratio: fuel_fill_ratio(fuel_current, fuel_capacity),
+                tanks: this.collect_fuel_tanks(),
+            },
+            summary: summarize_hits(hits),
+            rows: rows,
+            penetrations_only: this.penetrations_only,
+            hit_scroll: this.hit_scroll,
+        };
+    }
+
+    collect_armor_sections() {
+        const ai = this.vehicle && this.vehicle.ai ? this.vehicle.ai : {};
+        const sections = [];
+        const body = armor_table_rows(ai.vehicle_armor);
+        if (body.length > 0) {
+            sections.push({ title: "Vehicle Body", rows: body });
         }
-
-        if (py_bool(py_eq(py_len(this.vehicle.ai.turrets), 3))) {
-            turret_coords = [];
-            turret_coords.push([(py_get(this.screen_center, 0) + 200), py_get(this.screen_center, 1)]);
-            turret_coords.push([py_get(this.screen_center, 0), py_get(this.screen_center, 1)]);
-            turret_coords.push([(py_get(this.screen_center, 0) - 300), py_get(this.screen_center, 1)]);
+        const passenger = armor_table_rows(ai.passenger_compartment_armor);
+        if (passenger.length > 0) {
+            sections.push({ title: "Passenger Compartment", rows: passenger });
         }
+        return sections;
+    }
 
-        for (turret of py_iter(this.vehicle.ai.turrets)) {
-            v = new VehicleDiagnosticObject();
-            v.image_list = turret.image_list;
-            v.screen_coords = py_list_pop(turret_coords);
-            this.image_objects.push(v);
+    collect_diagnostics() {
+        const issues: { text: string, tone: string }[] = [];
+        const ai = this.vehicle && this.vehicle.ai ? this.vehicle.ai : {};
+        if (ai.vehicle_disabled) {
+            issues.push({ text: "Vehicle disabled", tone: "red" });
         }
-
-        this.text_queue = [];
-        spacing = 15;
-        coord = [40, 15];
-
-        this.text_queue.push([this.menu_string, copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-        // - turret data -
-        // this should eventually move to its own page
-        coord = [40, 150];
-
-        for (b of py_iter(this.vehicle.ai.turrets)) {
-            this.text_queue.push([`Turret: ${py_str(b.name)}`, copy(coord), this.text_black]);
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-            if (py_bool(b.ai.turret_jammed)) {
-                this.text_queue.push([" -> Turret ring is jammed", copy(coord), this.text_red]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
+        if (ai.on_fire) {
+            issues.push({ text: "Vehicle on fire", tone: "red" });
+        }
+        if (ai.fuel_leak) {
+            issues.push({ text: "Fuel leak", tone: "red" });
+        }
+        if (ai.electrical_system_functioning === false) {
+            issues.push({ text: "Electrical system failed", tone: "red" });
+        }
+        for (const turret of ai.turrets || []) {
+            if (turret.ai && turret.ai.turret_jammed) {
+                issues.push({ text: String(turret.name) + " jammed", tone: "red" });
             }
-
-            if (py_bool(!(py_eq(b.ai.primary_weapon, null)))) {
-                this.text_queue.push([` -> ${py_str(b.ai.primary_weapon.name)}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-                if (py_bool(b.ai.primary_weapon.ai.action_jammed)) {
-                    this.text_queue.push([" --> action is jammed", copy(coord), this.text_red]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                }
-                if (py_bool(b.ai.primary_weapon.ai.damaged)) {
-                    this.text_queue.push([" --> weapon is damaged", copy(coord), this.text_red]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                }
-                const _unpack = this.vehicle.world.player.ai.check_ammo(b.ai.primary_weapon, this.vehicle);
-                ammo_gun = _unpack[0];
-                ammo_inventory = _unpack[1];
-                magazine_count = _unpack[2];
-                this.text_queue.push([` --> ammo ${py_str(ammo_gun)}/${py_str(ammo_inventory)}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-                this.text_queue.push([` --> rounds fired: ${py_str(b.ai.primary_weapon.ai.rounds_fired)}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-                // display rounds fired by type
-                fired_types = py_getattr(b.ai.primary_weapon.ai, "rounds_fired_type", {}, true);
-                if (py_bool(fired_types)) {
-                    this.text_queue.push([" --> rounds fired by type:", copy(coord), this.text_black]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    for (const _pair of py_iter(py_items(fired_types))) {
-                        p_type = _pair[0];
-                        count = _pair[1];
-                        this.text_queue.push([`     ${py_str(p_type)}: ${py_str(count)}`, copy(coord), this.text_black]);
-                        py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    }
-                }
-
-                this.text_queue.push([` --> accuracy: ${py_str(b.ai.primary_weapon.ai.get_accuracy())}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-                // display ammo types breakdown
-                ammo_types = this.get_turret_ammo_types(b.ai.primary_weapon, this.vehicle);
-                if (py_bool(ammo_types)) {
-                    this.text_queue.push([" --> ammo types:", copy(coord), this.text_black]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    for (const _pair of py_iter(py_items(ammo_types))) {
-                        p_type = _pair[0];
-                        count = _pair[1];
-                        this.text_queue.push([`     ${py_str(p_type)}: ${py_str(count)}`, copy(coord), this.text_black]);
-                        py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    }
-                }
+            this.push_weapon_issues(issues, turret.ai ? turret.ai.primary_weapon : null);
+            this.push_weapon_issues(issues, turret.ai ? turret.ai.coaxial_weapon : null);
+        }
+        let wheel_damage = false;
+        let wheel_destroyed = false;
+        for (const wheel of this.all_wheels()) {
+            if (wheel.ai && wheel.ai.damaged) {
+                wheel_damage = true;
             }
-
-            if (py_bool(!(py_eq(b.ai.coaxial_weapon, null)))) {
-                this.text_queue.push([` -> ${py_str(b.ai.coaxial_weapon.name)}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-                if (py_bool(b.ai.coaxial_weapon.ai.action_jammed)) {
-                    this.text_queue.push([" --> action is jammed", copy(coord), this.text_red]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                }
-                if (py_bool(b.ai.coaxial_weapon.ai.damaged)) {
-                    this.text_queue.push([" --> weapon is damaged", copy(coord), this.text_red]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                }
-                const _unpack = this.vehicle.world.player.ai.check_ammo(b.ai.coaxial_weapon, this.vehicle);
-                ammo_gun = _unpack[0];
-                ammo_inventory = _unpack[1];
-                magazine_count = _unpack[2];
-                this.text_queue.push([` --> ammo ${py_str(ammo_gun)}/${py_str(ammo_inventory)}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-                this.text_queue.push([` --> rounds fired: ${py_str(b.ai.coaxial_weapon.ai.rounds_fired)}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-                // display rounds fired by type
-                fired_types = py_getattr(b.ai.coaxial_weapon.ai, "rounds_fired_type", {}, true);
-                if (py_bool(fired_types)) {
-                    this.text_queue.push([" --> rounds fired by type:", copy(coord), this.text_black]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    for (const _pair of py_iter(py_items(fired_types))) {
-                        p_type = _pair[0];
-                        count = _pair[1];
-                        this.text_queue.push([`     ${py_str(p_type)}: ${py_str(count)}`, copy(coord), this.text_black]);
-                        py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    }
-                }
-
-                this.text_queue.push([` --> accuracy: ${py_str(b.ai.coaxial_weapon.ai.get_accuracy())}`, copy(coord), this.text_black]);
-                py_set(coord, 1, (py_get(coord, 1) + spacing));
-
-                // display ammo types breakdown
-                ammo_types = this.get_turret_ammo_types(b.ai.coaxial_weapon, this.vehicle);
-                if (py_bool(ammo_types)) {
-                    this.text_queue.push([" --> ammo types:", copy(coord), this.text_black]);
-                    py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    for (const _pair of py_iter(py_items(ammo_types))) {
-                        p_type = _pair[0];
-                        count = _pair[1];
-                        this.text_queue.push([`     ${py_str(p_type)}: ${py_str(count)}`, copy(coord), this.text_black]);
-                        py_set(coord, 1, (py_get(coord, 1) + spacing));
-                    }
-                }
+            if (wheel.ai && wheel.ai.destroyed) {
+                wheel_destroyed = true;
             }
+        }
+        if (wheel_destroyed) {
+            issues.push({ text: "Wheel(s) destroyed", tone: "red" });
+        } else if (wheel_damage) {
+            issues.push({ text: "Wheel(s) damaged", tone: "amber" });
+        }
+        for (const engine of ai.engines || []) {
+            if (engine.ai && engine.ai.damaged) {
+                issues.push({ text: String(engine.name) + " damaged", tone: "red" });
+            }
+        }
+        for (const tank of ai.fuel_tanks || []) {
+            if (tank.ai && tank.ai.punctured) {
+                issues.push({ text: String(tank.name) + " punctured", tone: "red" });
+            }
+            if (tank.ai && tank.ai.contaminated) {
+                issues.push({ text: String(tank.name) + " contaminated", tone: "amber" });
+            }
+        }
+        if (issues.length === 0) {
+            issues.push({ text: "All systems operational", tone: "green" });
+        }
+        return issues;
+    }
 
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
-            py_set(coord, 1, (py_get(coord, 1) + spacing));
+    push_weapon_issues(issues: { text: string, tone: string }[], weapon: any) {
+        if (weapon == null || weapon.ai == null) {
+            return;
+        }
+        if (weapon.ai.damaged) {
+            issues.push({ text: String(weapon.name) + " damaged", tone: "red" });
+        }
+        if (weapon.ai.action_jammed) {
+            issues.push({ text: String(weapon.name) + " action jammed", tone: "amber" });
         }
     }
 
-    load_wheels_screen() {
-        // load main screen text and image
-        let v: any;
-        let spacing: any;
-        let coord: any;
+    collect_fuel_tanks() {
+        const tanks = [];
+        const ai = this.vehicle && this.vehicle.ai ? this.vehicle.ai : {};
+        for (const tank of ai.fuel_tanks || []) {
+            let volume = 0;
+            let fuel_name = "";
+            if (tank.ai && Array.isArray(tank.ai.inventory) && tank.ai.inventory.length > 0) {
+                const item = tank.ai.inventory[0];
+                volume = item.volume || 0;
+                fuel_name = item.name ? String(item.name) : "";
+            }
+            tanks.push({
+                name: tank.name ? String(tank.name) : "Fuel Tank",
+                text: format_fuel_readout(volume, tank.volume),
+                fuel_name: fuel_name,
+                punctured: !!(tank.ai && tank.ai.punctured),
+                contaminated: !!(tank.ai && tank.ai.contaminated),
+            });
+        }
+        return tanks;
+    }
 
-        // ---------------------------------------------------------------------------
-        this.image_objects = [];
-        // add the main object
-        v = new VehicleDiagnosticObject();
-        v.image_list = this.vehicle.image_list;
-        v.screen_coords = this.screen_center;
-        this.image_objects.push(v);
+    collect_crew_view() {
+        const rows = [];
+        const crew = this.vehicle && this.vehicle.ai ? this.vehicle.ai.vehicle_crew || [] : [];
+        for (const role of crew) {
+            if (role.role_occupied && role.human) {
+                const action = format_crew_action(
+                    role.human.ai
+                    && role.human.ai.memory
+                    && role.human.ai.memory["task_vehicle_crew"]
+                    ? role.human.ai.memory["task_vehicle_crew"]["current_action"]
+                    : ""
+                );
+                const bp = role.human.ai ? Number(role.human.ai.blood_pressure) : 0;
+                rows.push({
+                    role: String(role.role_name || "crew"),
+                    name: String(role.human.name || "unknown"),
+                    blood: Number.isFinite(bp) ? bp.toFixed(0) : "—",
+                    action: action ? String(action) : "—",
+                    occupied: true,
+                    wounded: Number.isFinite(bp) && bp < 80,
+                });
+            } else {
+                rows.push({
+                    role: String(role.role_name || "crew"),
+                    name: "unoccupied",
+                    blood: "—",
+                    action: "—",
+                    occupied: false,
+                    wounded: false,
+                });
+            }
+        }
+        return rows;
+    }
 
-        this.text_queue = [];
-        spacing = 15;
-        coord = [40, 15];
+    collect_turret_view() {
+        const cards = [];
+        const vehicle = this.vehicle;
+        const turrets = vehicle && vehicle.ai ? vehicle.ai.turrets || [] : [];
+        for (const turret of turrets) {
+            const card: any = {
+                name: turret.name ? String(turret.name) : "Turret",
+                jammed: !!(turret.ai && turret.ai.turret_jammed),
+                armor: armor_table_rows(turret.ai ? turret.ai.turret_armor : null),
+                weapons: [],
+            };
+            this.push_weapon_card(card.weapons, turret.ai ? turret.ai.primary_weapon : null, vehicle);
+            this.push_weapon_card(card.weapons, turret.ai ? turret.ai.coaxial_weapon : null, vehicle);
+            cards.push(card);
+        }
+        return cards;
+    }
 
-        this.text_queue.push([this.menu_string, copy(coord), this.text_black]);
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
-        py_set(coord, 1, (py_get(coord, 1) + spacing));
+    push_weapon_card(weapons: any[], weapon: any, vehicle: any) {
+        if (weapon == null) {
+            return;
+        }
+        let ammo_gun = 0;
+        let ammo_inventory = 0;
+        if (
+            vehicle
+            && vehicle.world
+            && vehicle.world.player
+            && vehicle.world.player.ai
+            && typeof vehicle.world.player.ai.check_ammo === "function"
+        ) {
+            const ammo = vehicle.world.player.ai.check_ammo(weapon, vehicle);
+            ammo_gun = ammo[0];
+            ammo_inventory = ammo[1];
+        }
+        const fired_types = weapon.ai && weapon.ai.rounds_fired_type
+            ? weapon.ai.rounds_fired_type
+            : {};
+        weapons.push({
+            name: weapon.name ? String(weapon.name) : "Weapon",
+            jammed: !!(weapon.ai && weapon.ai.action_jammed),
+            damaged: !!(weapon.ai && weapon.ai.damaged),
+            ammo: String(ammo_gun) + " / " + String(ammo_inventory),
+            rounds_fired: weapon.ai ? weapon.ai.rounds_fired : 0,
+            accuracy: weapon.ai && typeof weapon.ai.get_accuracy === "function"
+                ? String(weapon.ai.get_accuracy())
+                : "—",
+            fired_types: fired_types,
+            ammo_types: this.get_turret_ammo_types(weapon, vehicle),
+        });
+    }
+
+    collect_engine_view() {
+        const ai = this.vehicle && this.vehicle.ai ? this.vehicle.ai : {};
+        let total_engine_force = 0;
+        for (const engine of ai.engines || []) {
+            if (engine.ai && engine.ai.engine_on && engine.ai.damaged === false) {
+                total_engine_force += engine.ai.max_engine_force * engine.ai.throttle_control;
+            }
+        }
+        const drive_force = total_engine_force * (Number(ai.throttle) || 0);
+        let gear_ratio = "?";
+        if (ai.transmission && ai.current_gear != null && ai.transmission[ai.current_gear]) {
+            gear_ratio = String(ai.transmission[ai.current_gear][0]);
+        }
+        let fuel_current = 0;
+        let fuel_capacity = 0;
+        if (typeof ai.read_fuel_gauge === "function") {
+            const gauge = ai.read_fuel_gauge();
+            fuel_current = gauge[0];
+            fuel_capacity = gauge[1];
+        }
+        const engines = [];
+        for (const engine of ai.engines || []) {
+            const running = engine.ai && engine.ai.engine_on && engine.ai.damaged === false;
+            const output = running ? engine.ai.max_engine_force * engine.ai.throttle_control : 0;
+            const horsepower = engine.ai
+                ? (engine.ai.max_engine_force * 0.7375) / 745.7
+                : 0;
+            engines.push({
+                name: engine.name ? String(engine.name) : "Engine",
+                on: !!(engine.ai && engine.ai.engine_on),
+                damaged: !!(engine.ai && engine.ai.damaged),
+                combustion: !!(engine.ai && engine.ai.internal_combustion),
+                fuels: engine.ai && engine.ai.fuel_type
+                    ? engine.ai.fuel_type.map((item: any) => String(item)).join(", ")
+                    : "none",
+                burn: engine.ai ? Number(engine.ai.fuel_consumption_rate).toFixed(4) : "0",
+                idle: engine.ai ? Number(engine.ai.idle_fuel_consumption_rate).toFixed(4) : "0",
+                reservoir: engine.ai ? Number(engine.ai.fuel_reservoir).toFixed(2) : "0",
+                pending: engine.ai ? Number(engine.ai.fuel_consumed).toFixed(2) : "0",
+                throttle: engine.ai ? Number(engine.ai.throttle_control).toFixed(2) : "0",
+                output: output.toFixed(0),
+                max_force: engine.ai ? Number(engine.ai.max_engine_force).toFixed(0) : "0",
+                horsepower: horsepower.toFixed(0),
+                weight: engine.weight,
+            });
+        }
+        const tanks = [];
+        for (const tank of ai.fuel_tanks || []) {
+            const contents = [];
+            if (tank.ai && Array.isArray(tank.ai.inventory)) {
+                for (const item of tank.ai.inventory) {
+                    if (item.is_liquid) {
+                        contents.push(String(item.name) + ": " + Number(item.volume).toFixed(1) + " L");
+                    } else {
+                        contents.push(String(item.name) + " (not liquid)");
+                    }
+                }
+            }
+            tanks.push({
+                name: tank.name ? String(tank.name) : "Fuel Tank",
+                capacity: Number(tank.volume || 0).toFixed(1),
+                contents: contents,
+                punctured: !!(tank.ai && tank.ai.punctured),
+                contaminated: !!(tank.ai && tank.ai.contaminated),
+                integrity: tank.ai ? Number(tank.ai.container_integrity).toFixed(2) : "—",
+                self_sealing: !!(tank.ai && tank.ai.self_sealing),
+            });
+        }
+        const batteries = [];
+        for (const battery of ai.batteries || []) {
+            batteries.push({
+                name: battery.name ? String(battery.name) : "Battery",
+                charge: battery.ai ? Number(battery.ai.state_of_charge).toFixed(1) : "0",
+                capacity: battery.ai ? Number(battery.ai.max_capacity).toFixed(0) : "0",
+                voltage: battery.ai ? battery.ai.voltage : "—",
+                type: battery.ai ? battery.ai.type : "",
+                health: battery.ai ? Number(battery.ai.health).toFixed(2) : "—",
+                empty: !!(battery.ai && battery.ai.state_of_charge <= 0),
+            });
+        }
+        return {
+            drivetrain: [
+                ["Engines on", String(!!ai.engines_on)],
+                ["Mount", ai.engine_at_front ? "front" : "rear"],
+                ["Throttle", Number(ai.throttle || 0).toFixed(2)],
+                ["Brake", Number(ai.brake_power || 0).toFixed(2)],
+                ["Steering", Number(ai.wheel_steering || 0).toFixed(2)],
+                ["Hull rotation", String(ai.rotation_speed)],
+                ["Gear", String(ai.current_gear) + " (" + gear_ratio + ")"],
+                ["Speed", Number(ai.current_speed || 0).toFixed(1)],
+                ["Acceleration", Number(ai.acceleration || 0).toFixed(2)],
+                ["Max road", Number(ai.max_speed || 0).toFixed(1)],
+                ["Offroad", Number(ai.max_offroad_speed || 0).toFixed(1)],
+                ["Dynamic", Number(ai.max_dynamic_speed || 0).toFixed(1)],
+                ["Rolling resistance", Number(ai.rolling_resistance_coeff || 0).toFixed(3)],
+                ["Weight", String(this.vehicle ? this.vehicle.weight : 0) + " kg"],
+                ["Engine force", total_engine_force.toFixed(0) + " N"],
+                ["Drive force", drive_force.toFixed(0) + " N"],
+                ["Fuel leak", ai.fuel_leak ? "yes" : "no"],
+                ["Disabled", ai.vehicle_disabled ? "yes" : "no"],
+            ],
+            engines: engines,
+            fuel_text: format_fuel_readout(fuel_current, fuel_capacity),
+            fuel_ratio: fuel_fill_ratio(fuel_current, fuel_capacity),
+            tanks: tanks,
+            electrical_ok: ai.electrical_system_functioning !== false,
+            alternator: ai.alternator_amps,
+            batteries: batteries,
+        };
+    }
+
+    collect_wheels_view() {
+        const groups = [
+            ["Front left", this.vehicle.ai.front_left_wheels],
+            ["Front right", this.vehicle.ai.front_right_wheels],
+            ["Rear left", this.vehicle.ai.rear_left_wheels],
+            ["Rear right", this.vehicle.ai.rear_right_wheels],
+            ["Spare", this.vehicle.ai.spare_wheels],
+        ];
+        const cards = [];
+        for (const group of groups) {
+            const wheels = [];
+            for (const wheel of group[1] || []) {
+                let status = "operational";
+                let tone = "green";
+                if (wheel.ai && wheel.ai.destroyed) {
+                    status = "destroyed";
+                    tone = "red";
+                } else if (wheel.ai && wheel.ai.damaged) {
+                    status = "damaged";
+                    tone = "amber";
+                } else if (wheel.ai && wheel.ai.tire_destroyed) {
+                    status = "tire destroyed";
+                    tone = "red";
+                } else if (wheel.ai && wheel.ai.tire_damaged) {
+                    status = "tire damaged";
+                    tone = "amber";
+                }
+                wheels.push({
+                    name: wheel.name ? String(wheel.name) : "Wheel",
+                    status: status,
+                    tone: tone,
+                    armor: wheel.ai ? wheel.ai.armor : null,
+                });
+            }
+            cards.push({ title: group[0], wheels: wheels });
+        }
+        return cards;
+    }
+
+    all_wheels() {
+        const ai = this.vehicle && this.vehicle.ai ? this.vehicle.ai : {};
+        return []
+            .concat(ai.front_left_wheels || [])
+            .concat(ai.front_right_wheels || [])
+            .concat(ai.rear_left_wheels || [])
+            .concat(ai.rear_right_wheels || [])
+            .concat(ai.spare_wheels || []);
+    }
+
+    diameter_label_for(projectile_name: any): string {
+        return projectile_diameter_label(
+            projectile_name,
+            penetration_calculator.projectile_data
+        );
     }
 
     update() {
-        // update. called by graphics_2d_pygame
-
-        // ---------------------------------------------------------------------------
-        // pass
+        this.refresh_images();
+        this.hit_scroll = clamp_scroll(
+            this.hit_scroll,
+            this.hit_content_height,
+            this.hit_viewport_height
+        );
+        this.content_scroll = clamp_scroll(
+            this.content_scroll,
+            this.content_height,
+            this.content_viewport_height
+        );
     }
-
 }
 
 export class VehicleDiagnosticObject {
@@ -831,6 +788,9 @@ export class VehicleDiagnosticObject {
     image_rotation_offset: any;
     rotation_angle: any;
     reset_image: any;
+    is_hit_arrow: any;
+    projectile_name: any;
+    hit_penetrated: any;
 
     constructor() {
         this.screen_coords = [0, 0];
@@ -843,6 +803,8 @@ export class VehicleDiagnosticObject {
         this.image_rotation_offset = [0, 0];
         this.rotation_angle = 0;
         this.reset_image = true;
+        this.is_hit_arrow = false;
+        this.projectile_name = "";
+        this.hit_penetrated = false;
     }
-
 }
