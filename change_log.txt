@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 27 2026
+- brightened projectile, projectile_mid, tracer_green, and shrapnel sprites with hot cores and a 1 px glow so they read clearly on the brown steppe at 1× zoom
 - engines stall about 3 s at full throttle and 10 s at idle after the fuel tanks run dry, instead of burning a 0.1 L reservoir for 30-100 s
 - removed unreferenced files, unused helpers, and empty boilerplate comments
 - turret arrival snap stores hull-relative traverse, gunner aim no longer overshoots at low fps, manual traverse stops on key release, and normalized angles stay in [0, 360)
