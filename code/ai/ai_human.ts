@@ -1064,8 +1064,10 @@ export class AIHuman {
         //         outside the search radius still get considered. Callers that
         //         evaluate diagonal targets should pass the farthest candidate
         //         distance, not the axis-aligned search radius.
-        //         Units in the same grid square share a cached scan until a
-        //         building is added or removed.
+        //         Units in the same grid square share a cached scan from the
+        //         square center until a building is added or removed. The
+        //         cached list is a superset of buildings any unit in the
+        //         square could need, so LOS cannot miss a blocker.
         const grid_manager = this.owner.world.grid_manager;
         if (typeof grid_manager.get_cached_nearby_buildings === "function") {
             return grid_manager.get_cached_nearby_buildings(

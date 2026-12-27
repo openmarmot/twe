@@ -469,17 +469,22 @@ export class WorldGridManager {
     //---------------------------------------------------------------------------
     get_cached_nearby_buildings(square: any, coord: number[], max_search_distance: number): any[] {
         // Units in the same grid square share one nearby-building scan.
+        // The scan is from the square center, with enough extra radius to
+        // cover the farthest corner, so the cached list is a superset of
+        // every building any unit in the square could need for LOS.
         // buildings_version clears the cache when a building is added or removed.
         if (square === null || square === undefined) {
             return this.scan_nearby_buildings(coord, max_search_distance);
         }
-        const radius_bucket = Math.ceil(max_search_distance);
+        const radius_bucket = Math.ceil(max_search_distance / 250) * 250;
         const key = String(grid_square_key(square.i, square.j)) + ":" + String(radius_bucket);
         const cached = this.nearby_buildings_cache.get(key);
         if (cached !== undefined) {
             return cached;
         }
-        const buildings = this.scan_nearby_buildings(coord, max_search_distance);
+        const half_diagonal = Math.ceil(this.grid_size * Math.SQRT1_2);
+        const effective_radius = radius_bucket + half_diagonal;
+        const buildings = this.scan_nearby_buildings(square.center, effective_radius);
         this.nearby_buildings_cache.set(key, buildings);
         return buildings;
     }

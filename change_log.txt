@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 27 2026
+- nearby building cache scans from the grid-square center with a radius that covers every unit in the square, so shared LOS lookups cannot miss a blocker
 - finished tank-track and dirt decals leave the per-tick update list, the world keeps a cached update list, nearby building scans are reused per grid square, and ammo checks skip unchanged inventories
 - explosion, fire, and smoke sprites are redrawn as layered 90° top-down effects, light_smoke mixes with medium and dark smoke across blast tiers and burning vehicles, and light_smoke joins decorative sub-pixel culling
 - unclipped blits skip canvas save/restore, the sprite cache is a bounded LRU with coarser rotation steps when zoomed out, and sub-pixel decorative decals are skipped without dropping humans, vehicles, buildings, or terrain

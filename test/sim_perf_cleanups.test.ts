@@ -117,6 +117,12 @@ test("persistent update list stays in sync across add, remove, and no_update cha
     assert.equal(world.grid_manager.get_all_wo_update().includes(other), true);
 });
 
+function assert_includes_all(actual: any[], expected: any[], label: string): void {
+    for (const item of expected) {
+        assert.equal(actual.includes(item), true, label);
+    }
+}
+
 test("cached nearby buildings match an uncached scan and invalidate on add or remove", () => {
     const world = new World();
     const observer = place(world, [0, 0], "german_soldier");
@@ -124,7 +130,7 @@ test("cached nearby buildings match an uncached scan and invalidate on add or re
 
     const uncached = world.grid_manager.scan_nearby_buildings(observer.world_coords, 500);
     const cached = observer.ai._get_nearby_buildings(500);
-    assert.deepEqual(cached, uncached);
+    assert_includes_all(cached, uncached, "cached list missed a building from the uncached scan");
     assert.equal(cached.includes(house), true);
 
     const cached_again = observer.ai._get_nearby_buildings(500);
@@ -138,15 +144,54 @@ test("cached nearby buildings match an uncached scan and invalidate on add or re
     const blocker = place(world, [0, 80], "wooden_cottage");
     const after_add = observer.ai._get_nearby_buildings(500);
     const uncached_after_add = world.grid_manager.scan_nearby_buildings(observer.world_coords, 500);
-    assert.deepEqual(after_add, uncached_after_add);
+    assert_includes_all(after_add, uncached_after_add, "cache stayed stale after a building was added");
     assert.equal(after_add.includes(blocker), true);
     assert.notEqual(after_add, cached);
 
     world.remove_object(blocker);
     const after_remove = observer.ai._get_nearby_buildings(500);
     const uncached_after_remove = world.grid_manager.scan_nearby_buildings(observer.world_coords, 500);
-    assert.deepEqual(after_remove, uncached_after_remove);
+    assert_includes_all(after_remove, uncached_after_remove, "cache stayed stale after a building was removed");
     assert.equal(after_remove.includes(blocker), false);
+});
+
+test("units at opposite corners of a grid square keep every building in their search radius", () => {
+    const world = new World();
+    const soldier_a = place(world, [50, 50], "german_soldier");
+    const soldier_b = place(world, [900, 900], "german_soldier");
+    assert.equal(soldier_a.grid_square, soldier_b.grid_square);
+
+    const near_a = place(world, [80, 200], "village_house");
+    const east_of_b = place(world, [1400, 900], "wooden_cottage");
+    const south_of_b = place(world, [900, 1300], "wooden_cottage");
+
+    const radius = 500;
+    const a_first = soldier_a.ai._get_nearby_buildings(radius);
+    const b_after_a = soldier_b.ai._get_nearby_buildings(radius);
+    const a_uncached = world.grid_manager.scan_nearby_buildings(soldier_a.world_coords, radius);
+    const b_uncached = world.grid_manager.scan_nearby_buildings(soldier_b.world_coords, radius);
+
+    assert_includes_all(a_first, a_uncached, "soldier A missed a building in range");
+    assert_includes_all(b_after_a, b_uncached, "soldier B inherited soldier A's incomplete building list");
+    assert.equal(a_first.includes(near_a), true);
+    assert.equal(b_after_a.includes(east_of_b), true);
+    assert.equal(b_after_a.includes(south_of_b), true);
+    assert.equal(b_after_a, a_first);
+});
+
+test("fractional nearby-building radii never miss a building between bucket edges", () => {
+    const world = new World();
+    const observer = place(world, [50, 50], "german_soldier");
+    const building = place(world, [50 + 828.5, 50], "village_house");
+
+    const first = observer.ai._get_nearby_buildings(828.1);
+    const second = observer.ai._get_nearby_buildings(828.9);
+    const uncached_wide = world.grid_manager.scan_nearby_buildings(observer.world_coords, 828.9);
+
+    assert.equal(uncached_wide.includes(building), true);
+    assert.equal(second.includes(building), true);
+    assert_includes_all(second, uncached_wide, "radius 828.9 missed a building found by the uncached scan");
+    assert.equal(first.includes(building) || second.includes(building), true);
 });
 
 test("cached check_ammo matches uncached scans and invalidates on inventory changes", () => {
