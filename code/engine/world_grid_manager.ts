@@ -17,10 +17,6 @@ import { py_floordiv, py_int } from "../ts_compat/python_semantics.js";
 import { is_road_identity, ROAD_SEGMENT_LENGTH } from "./road_types.js";
 import * as math_2d from "./math_2d.js";
 
-// Largest building footprint, used when a wing hangs into a neighboring
-// 1000-unit square. Hangar collision_radius is 460; keep a little margin.
-export const MAX_BUILDING_FOOTPRINT = 500;
-
 export class WorldGridManager {
     // (i, j) -> GridSquare. Tuple keys are a string "i,j" so negatives stay distinct.
     index_map: Map<string, WorldGridSquare>;
@@ -178,6 +174,9 @@ export class WorldGridManager {
         if (wo_object.grid_square === null) {
             // pass
         } else {
+            if (wo_object.is_building) {
+                this.unindex_building_overhang(wo_object);
+            }
             wo_object.grid_square.remove_wo_object(wo_object);
             wo_object.grid_square = null;
         }
@@ -195,16 +194,86 @@ export class WorldGridManager {
         if (wo_object.grid_square === null) {
             wo_object.grid_square = new_square;
             wo_object.grid_square.add_wo_object(wo_object);
+            if (wo_object.is_building) {
+                this.index_building_overhang(wo_object);
+            }
             return;
         }
 
         if (wo_object.grid_square !== new_square) {
+            if (wo_object.is_building) {
+                this.unindex_building_overhang(wo_object);
+            }
             wo_object.grid_square.remove_wo_object(wo_object);
             wo_object.grid_square = new_square;
             wo_object.grid_square.add_wo_object(wo_object);
+            if (wo_object.is_building) {
+                this.index_building_overhang(wo_object);
+            }
         }
 
         // otherwise it is already in the right square
+    }
+
+    //---------------------------------------------------------------------------
+    circle_overlaps_square(cx: number, cy: number, radius: number, square: WorldGridSquare): boolean {
+        let closest_x = cx;
+        let closest_y = cy;
+        if (closest_x < square.top_left[0]) {
+            closest_x = square.top_left[0];
+        } else if (closest_x > square.bottom_right[0]) {
+            closest_x = square.bottom_right[0];
+        }
+        if (closest_y < square.top_left[1]) {
+            closest_y = square.top_left[1];
+        } else if (closest_y > square.bottom_right[1]) {
+            closest_y = square.bottom_right[1];
+        }
+        const dx = cx - closest_x;
+        const dy = cy - closest_y;
+        return (dx * dx + dy * dy) <= (radius * radius);
+    }
+
+    //---------------------------------------------------------------------------
+    index_building_overhang(building: any): void {
+        // Register a large building in every neighboring square its footprint
+        // overlaps, so projectile collision does not scan neighbors later.
+        math_2d.ensure_building_collision_cache(building);
+        this.unindex_building_overhang(building);
+        const radius = building.footprint_radius;
+        const squares = this.get_grid_squares_near_world_coords(building.world_coords, radius);
+        const overhang_squares = [];
+        for (const square of squares) {
+            if (square === building.grid_square) {
+                continue;
+            }
+            if (this.circle_overlaps_square(
+                building.world_coords[0], building.world_coords[1], radius, square
+            )) {
+                if (square.overhanging_buildings.indexOf(building) === -1) {
+                    square.overhanging_buildings.push(building);
+                    square.projectile_collision_cache = null;
+                }
+                overhang_squares.push(square);
+            }
+        }
+        building._overhang_squares = overhang_squares;
+    }
+
+    //---------------------------------------------------------------------------
+    unindex_building_overhang(building: any): void {
+        const squares = building._overhang_squares;
+        if (squares == null) {
+            return;
+        }
+        for (const square of squares) {
+            const idx = square.overhanging_buildings.indexOf(building);
+            if (idx !== -1) {
+                square.overhanging_buildings.splice(idx, 1);
+                square.projectile_collision_cache = null;
+            }
+        }
+        building._overhang_squares = [];
     }
 
     //---------------------------------------------------------------------------
@@ -229,29 +298,12 @@ export class WorldGridManager {
     //---------------------------------------------------------------------------
     get_projectile_collision_objects(wo_object: any): any[] {
         // Collision candidates for a projectile or throwable.
-        //
-        // The current square covers humans, vehicles, and buildings whose
-        // center is in this square. Large buildings registered in a neighbor
-        // square still collide when a wing overhangs this one.
+        // Overhanging buildings are pre-indexed onto the square, so this
+        // does not scan neighbors or recompute footprints.
         if (wo_object.grid_square === null) {
             return [];
         }
-        const objects = wo_object.grid_square.wo_objects_projectile_collision.slice();
-        const nearby = this.get_grid_squares_near_world_coords(
-            wo_object.world_coords, MAX_BUILDING_FOOTPRINT
-        );
-        for (const g of nearby) {
-            if (g === wo_object.grid_square) {
-                continue;
-            }
-            for (const b of g.wo_objects_building) {
-                const reach = (wo_object.collision_radius || 0) + math_2d.building_footprint_radius(b);
-                if (math_2d.get_distance(wo_object.world_coords, b.world_coords) < reach) {
-                    objects.push(b);
-                }
-            }
-        }
-        return objects;
+        return wo_object.grid_square.get_projectile_collision_objects();
     }
 
     //---------------------------------------------------------------------------

@@ -273,6 +273,47 @@ test("crew seat position does not jump when the grid square is not visible", () 
     assert.equal(crewman.world_coords[1], expected[1]);
 });
 
+test("units just outside a building wall do not get LOS through the building", () => {
+    const world = new World();
+    const house = place(world, [0, 0], "village_house");
+    const observer = place(world, [0, 400], "german_soldier");
+    // Wall centers sit near y=±131. y=-120 is still inside; y=-145 and y=-170
+    // are outside the back wall even though they overlap collision_radius.
+    const inside = place(world, [0, -120], "soviet_mosin_nagant");
+    const just_outside = place(world, [0, -145], "soviet_mosin_nagant");
+    const outside_list = place(world, [0, -170], "soviet_mosin_nagant");
+    inside.ai.building_check();
+    just_outside.ai.building_check();
+    outside_list.ai.building_check();
+
+    const nearby = observer.ai._get_nearby_buildings(600);
+    assert.equal(math_2d.point_inside_building(inside.world_coords, house), true);
+    assert.equal(los_between(observer, inside, nearby), true);
+    assert.equal(math_2d.point_inside_building(just_outside.world_coords, house), false);
+    assert.equal(los_between(observer, just_outside, nearby), false);
+    assert.equal(math_2d.point_inside_building(outside_list.world_coords, house), false);
+    assert.equal(los_between(observer, outside_list, nearby), false);
+
+    const hangar = place(world, [2000, 0], "hangar");
+    const hangar_observer = place(world, [1600, 0], "german_soldier");
+    const hangar_inside = place(world, [2000, 0], "soviet_mosin_nagant");
+    const hangar_behind = place(world, [2250, 0], "soviet_mosin_nagant");
+    hangar_inside.ai.building_check();
+    hangar_behind.ai.building_check();
+    const hangar_nearby = hangar_observer.ai._get_nearby_buildings(800);
+    assert.equal(math_2d.point_inside_building(hangar_inside.world_coords, hangar), true);
+    assert.equal(los_between(hangar_observer, hangar_inside, hangar_nearby), true);
+    assert.equal(math_2d.point_inside_building(hangar_behind.world_coords, hangar), false);
+    assert.equal(los_between(hangar_observer, hangar_behind, hangar_nearby), false);
+
+    const townhouse = place(world, [0, 2000], "townhouse_l");
+    assert.equal(math_2d.point_inside_building([80, 2080], townhouse), false);
+    const courtyard_target = place(world, [80, 2080], "soviet_mosin_nagant");
+    const l_observer = place(world, [-250, 2000], "german_soldier");
+    const l_nearby = l_observer.ai._get_nearby_buildings(500);
+    assert.equal(los_between(l_observer, courtyard_target, l_nearby), false);
+});
+
 test("nearby building search covers diagonal candidates past the axis search radius", () => {
     const world = new World();
     const observer = place(world, [0, 0], "german_soldier");

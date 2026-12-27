@@ -3,6 +3,7 @@ TWE Project : Change Log
 -------------------------------
 December 27 2026
 - infantry can shoot out of buildings and outsiders can engage spotted occupants; intervening walls still block LOS, doorways and ruin gaps stay open, hangars use wall circles on the real footprint, large buildings that overhang a grid square still collide, vehicle gunners re-check turret LOS before firing, and indirect fire ignores the direct-fire building filter
+- LOS exemption now requires a unit to be inside the wall-enclosed interior, so troops just outside a wall cannot see through the building; projectile collision uses cached building footprints and pre-indexed overhanging wings
 
 -------------------------------
 December 26 2026

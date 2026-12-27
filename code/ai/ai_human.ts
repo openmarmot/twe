@@ -1052,18 +1052,11 @@ export class AIHuman {
     }
     // ---------------------------------------------------------------------------
     _building_contains_endpoint(building: any, coords: any, unit: any) {
-        // True when this endpoint belongs to the building: listed on the
-        // unit, or standing inside the collision disk.
-        if ((unit !== null) && (unit !== undefined) && (unit.ai !== undefined) && (unit.ai !== null)) {
-            if (unit.ai.building_list && (unit.ai.building_list.indexOf(building) !== -1)) {
-                return true;
-            }
-        }
-        const radius = building.collision_radius;
-        if ((radius <= 0)) {
-            return false;
-        }
-        return (math_2d.get_distance(coords, building.world_coords) < radius);
+        // True only when this endpoint is inside the wall-enclosed interior.
+        // building_list and collision_radius also cover ground just outside
+        // the walls, which must not exempt the building from LOS.
+        void unit;
+        return math_2d.point_inside_building(coords, building);
     }
     // ---------------------------------------------------------------------------
     has_line_of_sight(target: any, buildings: any, origin_coords: any = null) {
