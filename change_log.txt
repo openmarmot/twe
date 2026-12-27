@@ -3,6 +3,7 @@ TWE Project : Change Log
 -------------------------------
 December 27 2026
 - turret arrival snap stores hull-relative traverse, gunner aim no longer overshoots at low fps, manual traverse stops on key release, and normalized angles stay in [0, 360)
+- squad leaders keep building cover inside the defend radius, leave move orders alone under fire, finish uncontested defend holds, drop unknown queue heads, and pass remaining orders to a replacement leader
 - removed data.sqlite; game_data.ts is the sole source of static names, projectiles, squads, and scenarios for the game, tools, tests, and site/
 - browser build is a static site/ folder: rebuild.sh replaces start.sh, npm run serve hosts those files, and the dev tools read game_data.ts in the page
 - vehicle diagnostics uses a dark tactical card layout with rounded fuel and armor values, a scrollable grouped hit log, and caliber labels on hit-arrow tails
