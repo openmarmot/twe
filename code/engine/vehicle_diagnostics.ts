@@ -14,10 +14,17 @@ import {
     filter_hit_rows,
     format_fuel_readout,
     fuel_fill_ratio,
+    format_traverse_arc,
+    format_traverse_speed,
+    format_traverse_summary,
     layout_diagnostics,
+    layout_turrets_tab,
     projectile_diameter_label,
     summarize_hits,
+    turret_hits_for,
+    turret_status,
     vehicle_faction_label,
+    weapon_ready_label,
 } from "./vehicle_diagnostics_ui.js";
 
 function format_crew_action(action: any): string {
@@ -190,7 +197,15 @@ export class VehicleDiagnostics {
         const layout = layout_diagnostics(width, height);
         this.diagram_center = layout.diagram_center;
         this.hit_viewport_height = Math.max(48, layout.hit_log.h - 78);
-        this.content_viewport_height = Math.max(48, layout.content.h - 16);
+        if (this.current_tab === "turrets") {
+            const turret_count = this.vehicle && this.vehicle.ai && Array.isArray(this.vehicle.ai.turrets)
+                ? this.vehicle.ai.turrets.length
+                : 0;
+            const turret_layout = layout_turrets_tab(width, height, turret_count);
+            this.content_viewport_height = Math.max(48, turret_layout.viewport.h);
+        } else {
+            this.content_viewport_height = Math.max(48, layout.content.h - 16);
+        }
         this.hit_scroll = clamp_scroll(
             this.hit_scroll,
             this.hit_content_height,
@@ -301,28 +316,66 @@ export class VehicleDiagnostics {
         if (this.vehicle == null || this.vehicle.ai == null) {
             return;
         }
-        const layout = layout_diagnostics(this.screen_size[0], this.screen_size[1]);
         const turrets = this.vehicle.ai.turrets || [];
-        const count = turrets.length;
-        if (count === 0) {
-            return;
-        }
-        const band_y = layout.content.y + 70;
-        const span = Math.min(layout.content.w - 80, 220 * count);
-        const start_x = layout.content.x + Math.round((layout.content.w - span) / 2) + 80;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < turrets.length; i++) {
             const turret = turrets[i];
+            if (turret.render === false) {
+                continue;
+            }
             if (!turret.image_list || turret.image_list.length === 0) {
                 continue;
             }
             const sprite = new VehicleDiagnosticObject();
             sprite.image_list = turret.image_list;
             sprite.image_index = turret.image_index;
-            sprite.screen_coords = [
-                start_x + Math.round((span / count) * i),
-                band_y,
+            sprite.image_rotation_offset = [
+                turret.image_rotation_offset ? turret.image_rotation_offset[0] : 0,
+                turret.image_rotation_offset ? turret.image_rotation_offset[1] : 0,
             ];
+            sprite.rotation_angle = math_2d.get_normalized_angle(
+                turret.ai ? turret.ai.turret_rotation : 0
+            );
+            sprite.turret_index = i;
             this.image_objects.push(sprite);
+        }
+        this.place_turret_sprites();
+    }
+
+    place_turret_sprites() {
+        if (this.current_tab !== "turrets") {
+            return;
+        }
+        const turrets = this.vehicle && this.vehicle.ai ? this.vehicle.ai.turrets || [] : [];
+        const layout = layout_turrets_tab(
+            this.screen_size[0],
+            this.screen_size[1],
+            turrets.length
+        );
+        this.content_height = layout.content_height;
+        this.content_viewport_height = Math.max(48, layout.viewport.h);
+        this.content_scroll = clamp_scroll(
+            this.content_scroll,
+            this.content_height,
+            this.content_viewport_height
+        );
+        for (const sprite of this.image_objects) {
+            const index = Number(sprite.turret_index);
+            const card = layout.cards[index];
+            if (card == null) {
+                continue;
+            }
+            const turret = turrets[index];
+            if (turret && turret.ai) {
+                const next_angle = math_2d.get_normalized_angle(turret.ai.turret_rotation);
+                if (sprite.rotation_angle !== next_angle) {
+                    sprite.rotation_angle = next_angle;
+                    sprite.reset_image = true;
+                }
+            }
+            sprite.screen_coords = [
+                card.sprite_center[0],
+                card.sprite_center[1] - this.content_scroll,
+            ];
         }
     }
 
@@ -547,24 +600,110 @@ export class VehicleDiagnostics {
         const cards = [];
         const vehicle = this.vehicle;
         const turrets = vehicle && vehicle.ai ? vehicle.ai.turrets || [] : [];
-        for (const turret of turrets) {
+        const hits = vehicle && vehicle.ai && Array.isArray(vehicle.ai.collision_log)
+            ? vehicle.ai.collision_log
+            : [];
+        for (let i = 0; i < turrets.length; i++) {
+            const turret = turrets[i];
+            const name = turret.name ? String(turret.name) : "Turret";
+            const rotation_range = turret.ai && Array.isArray(turret.ai.rotation_range)
+                ? turret.ai.rotation_range
+                : [-20, 20];
+            const rotation_speed = turret.ai ? turret.ai.rotation_speed : 0;
+            const rotation = turret.ai ? turret.ai.turret_rotation : 0;
+            const turret_hits = turret_hits_for(hits, name);
+            const collapsed = collapse_hit_rows(turret_hits, true);
             const card: any = {
-                name: turret.name ? String(turret.name) : "Turret",
+                index: i,
+                name: name,
                 jammed: !!(turret.ai && turret.ai.turret_jammed),
+                damaged: false,
+                primary: !!(turret.ai && turret.ai.primary_turret),
+                small: !!(turret.ai && turret.ai.small),
+                remote: !!(turret.ai && turret.ai.remote_operated),
+                rotation: rotation,
+                rotation_range: rotation_range,
+                rotation_speed: rotation_speed,
+                traverse_arc: format_traverse_arc(rotation_range),
+                traverse_speed: format_traverse_speed(rotation_speed),
+                traverse_summary: format_traverse_summary(rotation_range, rotation_speed, rotation),
                 armor: armor_table_rows(turret.ai ? turret.ai.turret_armor : null),
                 weapons: [],
+                crew: this.collect_turret_crew(turret, vehicle),
+                hits: turret_hits,
+                hit_rows: collapsed,
+                hit_summary: summarize_hits(turret_hits),
+                has_sprite: !!(turret.image_list && turret.image_list.length > 0 && turret.render !== false),
             };
-            this.push_weapon_card(card.weapons, turret.ai ? turret.ai.primary_weapon : null, vehicle);
-            this.push_weapon_card(card.weapons, turret.ai ? turret.ai.coaxial_weapon : null, vehicle);
+            this.push_weapon_card(
+                card.weapons,
+                turret.ai ? turret.ai.primary_weapon : null,
+                vehicle,
+                turret.ai ? turret.ai.primary_weapon_reload_speed : 0
+            );
+            this.push_weapon_card(
+                card.weapons,
+                turret.ai ? turret.ai.coaxial_weapon : null,
+                vehicle,
+                turret.ai ? turret.ai.coaxial_weapon_reload_speed : 0
+            );
+            for (const weapon of card.weapons) {
+                if (weapon.damaged) {
+                    card.damaged = true;
+                }
+            }
+            const status = turret_status(card);
+            card.status = status.label;
+            card.status_tone = status.tone;
             cards.push(card);
         }
         return cards;
     }
 
-    push_weapon_card(weapons: any[], weapon: any, vehicle: any) {
-        if (weapon == null) {
-            return;
+    collect_turret_crew(turret: any, vehicle: any) {
+        const rows = [];
+        const crew = vehicle && vehicle.ai ? vehicle.ai.vehicle_crew || [] : [];
+        const primary = !!(turret && turret.ai && turret.ai.primary_turret);
+        for (const role of crew) {
+            const bound = role.turret === turret;
+            const turret_support = primary
+                && role.turret == null
+                && (role.is_assistant_gunner || role.is_commander);
+            if (!bound && !turret_support) {
+                continue;
+            }
+            if (role.role_occupied && role.human) {
+                const action = format_crew_action(
+                    role.human.ai
+                    && role.human.ai.memory
+                    && role.human.ai.memory["task_vehicle_crew"]
+                    ? role.human.ai.memory["task_vehicle_crew"]["current_action"]
+                    : ""
+                );
+                const bp = role.human.ai ? Number(role.human.ai.blood_pressure) : 0;
+                rows.push({
+                    role: String(role.role_name || "crew"),
+                    name: String(role.human.name || "unknown"),
+                    blood: Number.isFinite(bp) ? bp.toFixed(0) : "—",
+                    action: action ? String(action) : "—",
+                    occupied: true,
+                    wounded: Number.isFinite(bp) && bp < 80,
+                });
+            } else {
+                rows.push({
+                    role: String(role.role_name || "crew"),
+                    name: "unoccupied",
+                    blood: "—",
+                    action: "—",
+                    occupied: false,
+                    wounded: false,
+                });
+            }
         }
+        return rows;
+    }
+
+    count_weapon_ammo(weapon: any, vehicle: any): number[] {
         let ammo_gun = 0;
         let ammo_inventory = 0;
         if (
@@ -575,24 +714,92 @@ export class VehicleDiagnostics {
             && typeof vehicle.world.player.ai.check_ammo === "function"
         ) {
             const ammo = vehicle.world.player.ai.check_ammo(weapon, vehicle);
-            ammo_gun = ammo[0];
-            ammo_inventory = ammo[1];
+            return [ammo[0], ammo[1]];
         }
+        if (weapon && weapon.ai && weapon.ai.magazine && weapon.ai.magazine.ai) {
+            ammo_gun = Array.isArray(weapon.ai.magazine.ai.projectiles)
+                ? weapon.ai.magazine.ai.projectiles.length
+                : 0;
+        }
+        const add_from = (magazines: any[]) => {
+            if (!Array.isArray(magazines) || weapon == null) {
+                return;
+            }
+            for (const magazine of magazines) {
+                if (!magazine || !magazine.is_gun_magazine) {
+                    continue;
+                }
+                if (
+                    !magazine.ai
+                    || !Array.isArray(magazine.ai.compatible_guns)
+                    || magazine.ai.compatible_guns.indexOf(weapon.world_builder_identity) < 0
+                ) {
+                    continue;
+                }
+                ammo_inventory += Array.isArray(magazine.ai.projectiles)
+                    ? magazine.ai.projectiles.length
+                    : 0;
+            }
+        };
+        if (vehicle && vehicle.ai) {
+            add_from(vehicle.ai.inventory);
+            if (vehicle.is_vehicle) {
+                add_from(vehicle.ai.ammo_rack);
+            }
+        }
+        return [ammo_gun, ammo_inventory];
+    }
+
+    loaded_round_label(weapon: any): string {
+        if (weapon == null || weapon.ai == null) {
+            return "—";
+        }
+        const magazine = weapon.ai.magazine;
+        const projectiles = magazine && magazine.ai && Array.isArray(magazine.ai.projectiles)
+            ? magazine.ai.projectiles
+            : [];
+        if (projectiles.length === 0) {
+            return "Empty";
+        }
+        const next = projectiles[projectiles.length - 1];
+        if (next && next.ai && next.ai.projectile_type) {
+            return String(next.ai.projectile_type);
+        }
+        if (next && next.name) {
+            return String(next.name);
+        }
+        return "Loaded";
+    }
+
+    push_weapon_card(weapons: any[], weapon: any, vehicle: any, reload_speed: any = 0) {
+        if (weapon == null) {
+            return;
+        }
+        const ammo = this.count_weapon_ammo(weapon, vehicle);
+        const ammo_gun = ammo[0];
+        const ammo_inventory = ammo[1];
         const fired_types = weapon.ai && weapon.ai.rounds_fired_type
             ? weapon.ai.rounds_fired_type
             : {};
-        weapons.push({
+        const card = {
             name: weapon.name ? String(weapon.name) : "Weapon",
             jammed: !!(weapon.ai && weapon.ai.action_jammed),
             damaged: !!(weapon.ai && weapon.ai.damaged),
             ammo: String(ammo_gun) + " / " + String(ammo_inventory),
+            ammo_gun: ammo_gun,
+            ammo_inventory: ammo_inventory,
+            loaded_round: this.loaded_round_label(weapon),
+            reload_speed: Number(reload_speed) || (weapon.ai ? Number(weapon.ai.reload_speed) || 0 : 0),
             rounds_fired: weapon.ai ? weapon.ai.rounds_fired : 0,
             accuracy: weapon.ai && typeof weapon.ai.get_accuracy === "function"
                 ? String(weapon.ai.get_accuracy())
                 : "—",
             fired_types: fired_types,
             ammo_types: this.get_turret_ammo_types(weapon, vehicle),
-        });
+            ready: "",
+        };
+        card.ready = weapon_ready_label(card);
+        weapons.push(card);
     }
 
     collect_engine_view() {
@@ -764,6 +971,9 @@ export class VehicleDiagnostics {
 
     update() {
         this.refresh_images();
+        if (this.current_tab === "turrets") {
+            this.place_turret_sprites();
+        }
         this.hit_scroll = clamp_scroll(
             this.hit_scroll,
             this.hit_content_height,
@@ -791,6 +1001,7 @@ export class VehicleDiagnosticObject {
     is_hit_arrow: any;
     projectile_name: any;
     hit_penetrated: any;
+    turret_index: any;
 
     constructor() {
         this.screen_coords = [0, 0];
@@ -806,5 +1017,6 @@ export class VehicleDiagnosticObject {
         this.is_hit_arrow = false;
         this.projectile_name = "";
         this.hit_penetrated = false;
+        this.turret_index = -1;
     }
 }

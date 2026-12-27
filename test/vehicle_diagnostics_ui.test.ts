@@ -7,17 +7,29 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+    box_inside,
+    boxes_overlap,
     clamp_scroll,
     collapse_hit_rows,
     filter_hit_rows,
+    fit_sprite_scale,
     format_armor,
     format_fuel_liters,
     format_projectile_diameter,
+    format_traverse_arc,
+    format_traverse_speed,
+    format_traverse_summary,
     heading_from_rotation,
     hit_arrow_tail_label_position,
+    layout_turrets_tab,
     projectile_diameter_label,
     label_boxes_overlap,
     resolve_diameter_labels,
+    turret_armor_callouts,
+    turret_hit_columns,
+    turret_hits_for,
+    turret_status,
+    weapon_ready_label,
     wrap_text,
 } from "../code/engine/vehicle_diagnostics_ui.js";
 
@@ -242,4 +254,133 @@ test("clustered front hits keep the penetration label clear of merged MG labels"
         assert.ok(label.y + label.h / 2 <= bounds.y + bounds.h);
     }
     assert.equal(placed[placed.length - 1].penetrated, true);
+});
+
+test("traverse arc formatting covers full rings and limited casemates", () => {
+    assert.equal(format_traverse_arc([-360, 360]), "360°");
+    assert.equal(format_traverse_arc([-12, 12]), "-12°..+12°");
+    assert.equal(format_traverse_arc([-11, 5]), "-11°..+5°");
+    assert.equal(format_traverse_speed(18), "18°/s");
+    assert.equal(format_traverse_summary([-360, 360], 18, 12), "360°  ·  18°/s  ·  +12°");
+});
+
+test("turret status prefers jammed rings, then damaged or jammed guns", () => {
+    assert.deepEqual(turret_status({ jammed: true, weapons: [] }), { label: "JAMMED", tone: "red" });
+    assert.deepEqual(
+        turret_status({ jammed: false, weapons: [{ damaged: true }] }),
+        { label: "DAMAGED", tone: "red" }
+    );
+    assert.deepEqual(
+        turret_status({ jammed: false, weapons: [{ jammed: true }] }),
+        { label: "JAMMED", tone: "amber" }
+    );
+    assert.deepEqual(
+        turret_status({ jammed: false, weapons: [{ damaged: false, jammed: false }] }),
+        { label: "OPERATIONAL", tone: "green" }
+    );
+    assert.equal(weapon_ready_label({ damaged: true }), "Damaged");
+    assert.equal(weapon_ready_label({ jammed: true }), "Jammed");
+    assert.equal(weapon_ready_label({ ammo_gun: 0 }), "Empty");
+    assert.equal(weapon_ready_label({ ammo_gun: 4 }), "Ready");
+});
+
+test("turret hit filter keeps only that turret compartment", () => {
+    const hits = [
+        { hit_compartment: "Vehicle Body", projectile_name: "7.92x57_SME" },
+        { hit_compartment: "Turret T34-85 Turret", projectile_name: "PzGr39_75_L48" },
+        { hit_compartment: "Turret T34 hull mg turret", projectile_name: "7.92x57_SME" },
+    ];
+    const turret_hits = turret_hits_for(hits, "T34-85 Turret");
+    assert.equal(turret_hits.length, 1);
+    assert.equal(turret_hits[0].projectile_name, "PzGr39_75_L48");
+    const rows = collapse_hit_rows(turret_hits, false);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].projectile, "PzGr39_75_L48");
+});
+
+function assert_card_sections(card: any, viewport: any) {
+    const sections = [card.header, card.diagram, card.armor, card.weapons, card.crew, card.hits];
+    for (const section of sections) {
+        assert.ok(box_inside(section, card, 0), "section escaped card");
+        assert.ok(section.w > 0 && section.h > 0, "section has no area");
+    }
+    assert.equal(boxes_overlap(card.diagram, card.armor), false);
+    assert.equal(boxes_overlap(card.diagram, card.weapons), false);
+    assert.equal(boxes_overlap(card.diagram, card.crew), false);
+    assert.equal(boxes_overlap(card.diagram, card.hits), false);
+    assert.equal(boxes_overlap(card.armor, card.weapons), false);
+    assert.equal(boxes_overlap(card.weapons, card.crew), false);
+    assert.equal(boxes_overlap(card.armor, card.hits), false);
+    assert.equal(boxes_overlap(card.crew, card.hits), false);
+    assert.equal(boxes_overlap(card.header, card.diagram), false);
+    assert.equal(boxes_overlap(card.header, card.hits), false);
+    assert.ok(card.x >= viewport.x);
+    assert.ok(card.x + card.w <= viewport.x + viewport.w);
+}
+
+test("turrets tab layout keeps one, two, and three cards inside the viewport", () => {
+    const sizes = [
+        [1280, 720],
+        [800, 600],
+        [640, 480],
+    ];
+    for (const size of sizes) {
+        for (const count of [1, 2, 3]) {
+            const layout = layout_turrets_tab(size[0], size[1], count);
+            assert.equal(layout.cards.length, count);
+            assert.ok(layout.viewport.w > 0 && layout.viewport.h > 0);
+            for (let i = 0; i < layout.cards.length; i++) {
+                assert_card_sections(layout.cards[i], layout.viewport);
+                for (let j = i + 1; j < layout.cards.length; j++) {
+                    assert.equal(
+                        boxes_overlap(layout.cards[i], layout.cards[j]),
+                        false,
+                        "turret cards overlap at " + size[0] + "x" + size[1]
+                    );
+                }
+            }
+            if (count === 1) {
+                assert.equal(layout.columns, 1);
+                assert.equal(layout.scrollable, false);
+            }
+            if (count === 2 && size[0] >= 1280) {
+                assert.equal(layout.columns, 2);
+                assert.equal(layout.scrollable, false);
+            }
+            if (count === 3 && size[0] >= 1280) {
+                assert.equal(layout.columns, 2);
+                assert.equal(layout.scrollable, true);
+                assert.ok(layout.content_height > layout.viewport.h);
+            }
+        }
+    }
+});
+
+test("armor callouts stay inside the diagram and do not overlap", () => {
+    const diagram = { x: 40, y: 80, w: 240, h: 220 };
+    const callouts = turret_armor_callouts(diagram, [
+        { side: "Front", text: "90 mm @ 20°" },
+        { side: "Rear", text: "52 mm @ 9°" },
+        { side: "Left", text: "75 mm @ 21°" },
+        { side: "Right", text: "75 mm @ 21°" },
+        { side: "Top", text: "20 mm" },
+    ]);
+    assert.ok(callouts.length >= 4);
+    for (let i = 0; i < callouts.length; i++) {
+        assert.ok(box_inside(callouts[i], diagram, 2));
+        for (let j = i + 1; j < callouts.length; j++) {
+            assert.equal(boxes_overlap(callouts[i], callouts[j], 0), false);
+        }
+    }
+});
+
+test("turret hit columns stay inside a narrow card log", () => {
+    const box = { x: 20, y: 400, w: 300, h: 120 };
+    const cols = turret_hit_columns(box);
+    assert.ok(cols.status_x >= box.x);
+    assert.ok(cols.zone_x + cols.zone_w <= box.x + box.w);
+    assert.ok(cols.pen_x + cols.pen_w <= cols.zone_x);
+    assert.ok(cols.proj_w > 0);
+    assert.ok(fit_sprite_scale([80, 120], { w: 220, h: 200 }, 56) <= 2.4);
+    assert.ok(fit_sprite_scale([80, 120], { w: 220, h: 200 }, 56) >= 0.35);
 });

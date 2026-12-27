@@ -34,7 +34,7 @@ import * as math_2d from "./math_2d.js";
 import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
 import { render_vehicle_diagnostics } from "./vehicle_diagnostics_render.js";
-import { layout_diagnostics } from "./vehicle_diagnostics_ui.js";
+import { fit_sprite_scale, layout_diagnostics, layout_turrets_tab } from "./vehicle_diagnostics_ui.js";
 import * as world_builder from "./world_builder.js";
 import { World } from "./world.js";
 import {
@@ -1444,6 +1444,10 @@ export class Graphics_2D_Pygame {
         const layout_w = this.screen_size[0];
         const layout_h = this.screen_size[1];
         diag.set_screen_size(layout_w, layout_h);
+        if (diag.current_tab === "turrets") {
+            this.fit_vehicle_diagnostics_turret_sprites();
+            return;
+        }
         let next_scale = 1;
         if (
             vehicle
@@ -1473,6 +1477,34 @@ export class Graphics_2D_Pygame {
         }
     }
 
+    fit_vehicle_diagnostics_turret_sprites(): void {
+        const diag = this.vehicle_diagnostics;
+        const turrets = diag.vehicle && diag.vehicle.ai ? diag.vehicle.ai.turrets || [] : [];
+        const layout = layout_turrets_tab(
+            this.screen_size[0],
+            this.screen_size[1],
+            turrets.length
+        );
+        for (const sprite of diag.image_objects) {
+            const card = layout.cards[Number(sprite.turret_index)];
+            let next_scale = 1;
+            if (
+                card
+                && sprite.image_list
+                && this.images
+                && this.images[sprite.image_list[sprite.image_index]]
+            ) {
+                const size = this.images[sprite.image_list[sprite.image_index]].get_size();
+                next_scale = fit_sprite_scale(size, card.diagram, 56);
+            }
+            const modifier = next_scale - this.world.scale;
+            if (Math.abs((sprite.scale_modifier || 0) - modifier) > 0.001) {
+                sprite.reset_image = true;
+            }
+            sprite.scale_modifier = modifier;
+        }
+    }
+
     update_vehicle_diagnostics_render(): void {
         // convert world coordinates to screen coordinates for vehicle diagnostics
         if (this.mode !== 3) {
@@ -1484,6 +1516,10 @@ export class Graphics_2D_Pygame {
         );
         this.fit_vehicle_diagnostics_diagram();
 
+        if (this.vehicle_diagnostics.current_tab === "turrets") {
+            this.vehicle_diagnostics.place_turret_sprites();
+            return;
+        }
         if (this.vehicle_diagnostics.current_tab !== "main") {
             return;
         }
