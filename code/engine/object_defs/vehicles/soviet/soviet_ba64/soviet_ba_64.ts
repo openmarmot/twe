@@ -31,8 +31,9 @@ export const create = register_object("soviet_ba_64")(function create(world: any
     py_set(z.ai.passenger_compartment_armor, "right", [9, 30, 0]);
     py_set(z.ai.passenger_compartment_armor, "front", [12, 30, 0]);
     py_set(z.ai.passenger_compartment_armor, "rear", [9, 34, 0]);
-    z.ai.max_speed = 385.9;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "wheeled_4x4";
+    z.ai.max_speed = 583.3;
+    z.ai.max_offroad_speed = 233.3;
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;
     z.bounding_circles.push([[(-(43.0)), 0.0], 25]);

@@ -16,12 +16,13 @@ It is never clear whether length measurements include gun barrels and there is a
 # -- game units --
 
 # distance
-1 foot = 8.0608 game units
-1 game unit - 0.124 feet
+1 foot = 8.0 game units
+1 game unit = 0.125 feet
 
 # speed
-1 mile per hour = 11.84 game units per second
-1 game unit per second = 0.08484 miles per hour
+1 mile per hour = 11.733 game units per second
+1 game unit per second = 0.08523 miles per hour
+1 km/h = 7.291 game units per second
 
 # max offroad speed for heavy vehicles
 15 mph = 177.6

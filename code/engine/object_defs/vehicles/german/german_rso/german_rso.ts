@@ -29,8 +29,9 @@ export const create = register_object("german_rso")(function create(world: any, 
         passenger.is_passenger = true;
         z.ai.vehicle_crew.push(passenger);
     }
-    z.ai.max_speed = 224.96;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "tracked";
+    z.ai.max_speed = 123.9;
+    z.ai.max_offroad_speed = 87.5;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;

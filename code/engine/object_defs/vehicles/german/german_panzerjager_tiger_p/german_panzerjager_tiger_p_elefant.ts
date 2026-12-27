@@ -65,8 +65,9 @@ export const create = register_object("german_panzerjager_tiger_p_elefant")(func
     role = new VehicleRole("assistant_gunner", z);
     role.is_assistant_gunner = true;
     z.ai.vehicle_crew.push(role);
-    z.ai.max_speed = 367.04;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "tracked";
+    z.ai.max_speed = 218.7;
+    z.ai.max_offroad_speed = 72.9;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;

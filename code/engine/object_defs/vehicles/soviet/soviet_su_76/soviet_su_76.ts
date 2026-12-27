@@ -74,10 +74,10 @@ export const create = register_object("soviet_su_76")(function create(world: any
     role = new VehicleRole("assistant_gunner", z);
     role.is_assistant_gunner = true;
     z.ai.vehicle_crew.push(role);
-    // 45 km/h on the road. 1 mph = 11.84 game units/s.
-    // cross-country average is about 21 km/h. the T-70 cap is 177.6.
-    z.ai.max_speed = 331.0;
-    z.ai.max_offroad_speed = 160.0;
+    // 45 km/h on the road, 19 km/h cross-country. 1 km/h = 7.291 game units/s.
+    z.ai.drivetrain = "tracked";
+    z.ai.max_speed = 328.1;
+    z.ai.max_offroad_speed = 138.5;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;

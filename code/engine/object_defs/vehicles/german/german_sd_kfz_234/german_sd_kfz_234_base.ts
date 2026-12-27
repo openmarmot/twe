@@ -28,8 +28,9 @@ export const create = register_object("german_sd_kfz_234_base")(function create(
     py_set(z.ai.passenger_compartment_armor, "right", [8, 35, 0]);
     py_set(z.ai.passenger_compartment_armor, "front", [30, 40, 0]);
     py_set(z.ai.passenger_compartment_armor, "rear", [10, 38, 0]);
-    z.ai.max_speed = 385.9;
-    z.ai.max_offroad_speed = 177.6;
+    z.ai.drivetrain = "wheeled_8x8";
+    z.ai.max_speed = 619.7;
+    z.ai.max_offroad_speed = 240.6;
     z.ai.rotation_speed = 40.0;
     z.collision_radius = 100;
     z.bounding_circles.push([[(-(52.0)), 0.0], 30]);
