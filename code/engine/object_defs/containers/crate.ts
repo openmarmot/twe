@@ -1,13 +1,6 @@
-/**
- * crate object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../world_object.js";
 import { AIContainer } from "../../../ai/ai_container.js";
-import * as world_builder from "../../world_builder.js";
 import { register_object } from "../../object_registry.js";
 
 export const create = register_object("crate")(function create(world: any, world_coords: any): any {

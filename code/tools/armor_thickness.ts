@@ -37,10 +37,6 @@ function float_str(value: number): string {
     return String(value);
 }
 
-export function effective_armor_thickness(armor_thickness: number, armor_slope: number): number {
-    return armor_thickness / math.cos(math.radians(armor_slope));
-}
-
 // The Python file runs at import. This runs only when the file is the
 // program, so a test can import the formula without exiting the process.
 export function main(argv: string[]): void {

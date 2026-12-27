@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 export class AIMedical {
     owner: any;
     health_effect: number;
@@ -25,7 +19,6 @@ export class AIMedical {
         this.spoiled = false;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
     }

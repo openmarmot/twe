@@ -41,7 +41,6 @@ export class AIDani {
         this.pounce_target = null;
     }
 
-    // ---------------------------------------------------------------------------
     speak(what: string): void {
         // cat meows and sounds
         if (what !== this.last_speak) {
@@ -55,7 +54,6 @@ export class AIDani {
         }
     }
 
-    // ---------------------------------------------------------------------------
     switch_task_move_to_location(destination: any, moving_object: any): void {
         // switch task
         const task_name = "task_move_to_location";
@@ -87,7 +85,6 @@ export class AIDani {
         this.speed = 0;
     }
 
-    // ---------------------------------------------------------------------------
     switch_task_think(): void {
         // switch to task_think
         const task_name = "task_think";
@@ -98,7 +95,6 @@ export class AIDani {
         this.speed = 40;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // update
         if (dict_has(this.memory, this.memory["current_task"]) && dict_has(this.task_map, this.memory["current_task"])) {
@@ -108,7 +104,6 @@ export class AIDani {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_task_move_to_location(): void {
         const last_think_time = this.memory["task_move_to_location"]["last_think_time"];
         const think_interval = this.memory["task_move_to_location"]["think_interval"];
@@ -139,7 +134,6 @@ export class AIDani {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_task_pounce(): void {
         // The cat's square, same as the think loop. World keeps squares on grid_manager.
         const square = this.owner.grid_square;
@@ -165,7 +159,6 @@ export class AIDani {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_task_sleep(): void {
         const task = dict_get(this.memory, "task_sleep", {});
         if (this.owner.world.world_seconds - dict_get(task, "start_time", 0) > dict_get(task, "duration", 10)) {
@@ -176,7 +169,6 @@ export class AIDani {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_task_think(): void {
         let action = false;
         const now = this.owner.world.world_seconds;

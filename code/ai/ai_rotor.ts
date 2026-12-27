@@ -69,13 +69,11 @@ export class AIRotor {
         this.collision_log = [];
     }
 
-    //---------------------------------------------------------------------------
     event_collision(EVENT_DATA: any): void {
         void EVENT_DATA;
         this.health -= random.randint(1, 100);
     }
 
-    //---------------------------------------------------------------------------
     handle_event(event: string, event_data: any): void {
         //  overrides base handle_event
         // EVENT - text describing event
@@ -88,17 +86,14 @@ export class AIRotor {
         }
     }
 
-    //---------------------------------------------------------------------------
     handle_rotate_left(): void {
         this.rotation_change = 1;
     }
 
-    //---------------------------------------------------------------------------
     handle_rotate_right(): void {
         this.rotation_change = -1;
     }
 
-    //---------------------------------------------------------------------------
     neutral_controls(): void {
         //  return controls to neutral over time
 
@@ -110,13 +105,11 @@ export class AIRotor {
         }
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
 
         this.update_physics();
     }
 
-    //---------------------------------------------------------------------------
     update_physics(): void {
         const time_passed = this.owner.world.time_passed_seconds;
         let moved = false;

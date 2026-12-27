@@ -1,9 +1,3 @@
-/**
- * projectile object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../../engine/world_object.js";
 import { AIProjectile } from "../../../ai/ai_projectile.js";
 import { register_object } from "../../../engine/object_registry.js";

@@ -11,7 +11,6 @@ export class AINone {
         this.owner = owner;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
     }

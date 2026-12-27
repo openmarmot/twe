@@ -16,8 +16,6 @@ import * as log from "../engine/log.js";
 
 void random;
 
-// global variables
-
 const WATCHED_PROJECTILE_TYPES = new Set([
     'Sprgr_30_grenade',
     'PzGr_30_grenade',
@@ -102,8 +100,6 @@ export class AIGun {
         // this is the actual value used by the projectile
         this.calculated_range = 0;
 
-
-
         // internal counter of rounds fired
         this.rounds_fired = 0;
         this.rounds_hit = 0;
@@ -133,7 +129,6 @@ export class AIGun {
         this.damaged = false; // gun is damaged and cannot operate
         this.action_jammed = false; // gun action is jammed witha shell in the chamber
 
-
         // what type of fire mode the weapon supports
         this.direct_fire = true;
         this.indirect_fire = false;
@@ -149,7 +144,6 @@ export class AIGun {
         this.bipod = false;
     }
 
-    //---------------------------------------------------------------------------
     check_if_can_fire(): boolean {
         // bool as to whether the gun can fire
         // used externally and by the fire function
@@ -168,7 +162,6 @@ export class AIGun {
         return false;
     }
 
-    //---------------------------------------------------------------------------
     fire(): void {
         // fire the gun. run check_if_can_fire first if you have calculations to do
         if (this.check_if_can_fire()) {
@@ -267,7 +260,6 @@ export class AIGun {
         }
     }
 
-    //---------------------------------------------------------------------------
     get_accuracy(): string {
         // get the accuracy of the weapon
 
@@ -283,7 +275,6 @@ export class AIGun {
         return String(pct) + "%";
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
         // update
     }

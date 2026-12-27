@@ -1,9 +1,3 @@
-/**
- * 8cmGrW34 object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../../../engine/world_object.js";
 import { AIGun } from "../../../../ai/ai_gun.js";
 import * as world_builder from "../../../../engine/world_builder.js";

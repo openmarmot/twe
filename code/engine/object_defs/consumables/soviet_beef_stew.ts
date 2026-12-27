@@ -1,9 +1,3 @@
-/**
- * soviet_beef_stew object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../world_object.js";
 import { AIConsumable } from "../../../ai/ai_consumable.js";

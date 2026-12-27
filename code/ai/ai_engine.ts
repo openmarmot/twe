@@ -49,7 +49,6 @@ export class AIEngine {
         this.engine_on = false;
 
         // engine force in watts
-        // engine_force = (horsepower * 745.7) / 0.7375
         // 1 hp = 745.7 Watts
         this.max_engine_force = 0;
 
@@ -61,7 +60,6 @@ export class AIEngine {
         this.damaged = false;
     }
 
-    // ---------------------------------------------------------------------------
     consume_fuel(): void {
         if (this.engine_on) {
             if (this.throttle_control > 0) {
@@ -77,7 +75,6 @@ export class AIEngine {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
 
@@ -88,5 +85,4 @@ export class AIEngine {
         }
     }
 
-    // ---------------------------------------------------------------------------
 }

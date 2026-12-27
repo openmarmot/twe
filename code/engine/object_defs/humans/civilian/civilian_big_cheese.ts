@@ -1,14 +1,6 @@
-/**
- *
- * civilian_big_cheese object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as world_builder from "../../../world_builder.js";
 import { register_object } from "../../../object_registry.js";
 
-// import custom packages
 export const create = register_object("civilian_big_cheese")(function create(world: any, world_coords: any): any {
     let z: any;
     // big cheese!

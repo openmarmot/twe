@@ -18,9 +18,6 @@ if (typeof process !== "undefined" && process.env && process.env.PYGAME_HIDE_SUP
 
 export const pygame: any = pygame_shim;
 
-// `import pygame.freetype` in Python. The tools call pygame.freetype.*.
-export const pygame_freetype: any = pygame_shim.freetype;
-
 // The Python tools block in `while not quit`. A browser tab cannot.
 // Node keeps that loop. The page runs the same body once per frame.
 export function pump_frames(step: () => boolean): void {

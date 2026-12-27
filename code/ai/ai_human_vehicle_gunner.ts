@@ -10,10 +10,6 @@ import * as math_2d from "../engine/math_2d.js";
 import * as log from "../engine/log.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
 
-// import built in modules
-
-// import custom packages
-
 // dict.get: a stored 0, false, "", or null is a real value, not a miss.
 function mapping_get(obj: any, key: string, default_value: any = null): any {
     if (Object.prototype.hasOwnProperty.call(obj, key)) {
@@ -69,7 +65,6 @@ export class AIHumanVehicleGunner {
     action() {
         // action - called by ai_human_vehicle.update_task_vehicle_crew()
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const role = crew.vehicle_role;
         const vehicle = role.vehicle;
@@ -111,7 +106,6 @@ export class AIHumanVehicleGunner {
     }
 
     action_align_turret_forward() {
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const turret = crew.vehicle_role.turret;
         const vehicle = crew.vehicle_role.vehicle;
@@ -127,7 +121,6 @@ export class AIHumanVehicleGunner {
     }
 
     action_engage_indirect_fire() {
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const turret = crew.vehicle_role.turret;
         const fire_mission = crew.fire_missions[0];
@@ -161,7 +154,6 @@ export class AIHumanVehicleGunner {
     action_engage_target() {
         // thats pretty much it. think can stop the engagement when we've fired enough as indirect fire weapons are fairly slow firing
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const target = crew.target;
         // the computed lead on the target
@@ -221,7 +213,6 @@ export class AIHumanVehicleGunner {
     calculate_turret_aim(turret: any, target: any, weapon: any) {
         // calculates the correct turret angle to hit a target - now with angular dispersion
 
-        // ---------------------------------------------------------------------------
         const base_coords = target.world_coords;
         const distance = math_2d.get_distance(turret.world_coords, base_coords);
 
@@ -300,7 +291,6 @@ export class AIHumanVehicleGunner {
     calculate_turret_aim_indirect(turret: any, target_position: any, weapon: any) {
         // calculates the correct turret angle to hit a target
 
-        // ---------------------------------------------------------------------------
         // guess how long it will take for the bullet to arrive
         const distance = math_2d.get_distance(turret.world_coords, target_position);
 
@@ -347,7 +337,6 @@ export class AIHumanVehicleGunner {
     check_vehicle_turret_rotation_real_angle(rotation_angle: any, turret: any) {
         // checks whether a vehicle turret can rotate to match a world angle
 
-        // ---------------------------------------------------------------------------
         const vehicle_angle = math_2d.get_normalized_angle(turret.ai.vehicle.rotation_angle);
         const target_angle = math_2d.get_normalized_angle(rotation_angle);
         const required_delta = signed_angle_delta(vehicle_angle, target_angle);
@@ -357,7 +346,6 @@ export class AIHumanVehicleGunner {
     crew_has_driver(vehicle: any) {
         // True if an occupied driver role exists (do not assume crew[0]).
 
-        // ---------------------------------------------------------------------------
         for (const role of vehicle.ai.vehicle_crew) {
             if (role.is_driver && role.role_occupied) {
                 return true;
@@ -369,7 +357,6 @@ export class AIHumanVehicleGunner {
     rotate_turret(turret: any, desired_angle: any) {
         // rotates a turret. returns True/False as to whether the turret is at the desired angle
 
-        // ---------------------------------------------------------------------------
         const current_angle = math_2d.get_normalized_angle(turret.rotation_angle);
         desired_angle = math_2d.get_normalized_angle(desired_angle);
 
@@ -397,7 +384,6 @@ export class AIHumanVehicleGunner {
     think() {
         // think - called by ai_human_vehicle.update_task_vehicle_crew
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const vehicle = crew.vehicle_role.vehicle;
         const turret = crew.vehicle_role.turret;
@@ -615,7 +601,6 @@ export class AIHumanVehicleGunner {
         //         Spotted infantry or vehicles keep a type-change going.
         //
 
-        // ---------------------------------------------------------------------------
         const [ammo_gun] = this.owner.ai.check_ammo(weapon, vehicle);
         if (ammo_gun === 0) {
             return true;
@@ -636,7 +621,6 @@ export class AIHumanVehicleGunner {
     cancel_reload() {
         // drop a reload and the target that caused it
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         crew.current_action = VehicleCrewAction.SCANNING;
         crew.target = null;
@@ -646,7 +630,6 @@ export class AIHumanVehicleGunner {
     think_examine_target(out_of_ammo_primary: any, out_of_ammo_coax: any) {
         // thinking about the current target after other things have been thought about
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const vehicle = crew.vehicle_role.vehicle;
         const turret = crew.vehicle_role.turret;
@@ -875,7 +858,6 @@ export class AIHumanVehicleGunner {
     think_fire_mission() {
         // indirect fire mission
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const turret = crew.vehicle_role.turret;
         const fire_mission = crew.fire_missions[0];
@@ -927,7 +909,6 @@ export class AIHumanVehicleGunner {
     think_idle() {
         // think about what to do when we have no other tasks
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         if ([
             VehicleCrewAction.WAITING_FOR_ROTATE,
@@ -943,7 +924,6 @@ export class AIHumanVehicleGunner {
     magazine_projectile_type(magazine: any) {
         // projectile name loaded in a magazine, or None
 
-        // ---------------------------------------------------------------------------
         if (magazine === null || magazine.ai.projectiles.length === 0) {
             return null;
         }
@@ -953,7 +933,6 @@ export class AIHumanVehicleGunner {
     is_subcaliber(projectile_type: any) {
         // tungsten core. full-caliber AP is preferred when it can penetrate
 
-        // ---------------------------------------------------------------------------
         if (projectile_type === null) {
             return false;
         }
@@ -967,7 +946,6 @@ export class AIHumanVehicleGunner {
     magazine_can_pen_vehicle(magazine: any, target: any) {
         // True if this round can penetrate the faced hull or casemate
 
-        // ---------------------------------------------------------------------------
         const projectile = magazine.ai.projectiles[0];
         const distance = math_2d.get_distance(this.owner.world_coords, target.world_coords);
         const rotation_angle = math_2d.get_rotation(this.owner.world_coords, target.world_coords);
@@ -986,7 +964,6 @@ export class AIHumanVehicleGunner {
     choose_at_magazine(magazines: any, target: any, heat_magazines: any = null) {
         // full-caliber AP, then HEAT, then subcaliber, whichever can penetrate
 
-        // ---------------------------------------------------------------------------
         if (heat_magazines === null) {
             heat_magazines = [];
         }
@@ -1035,7 +1012,6 @@ export class AIHumanVehicleGunner {
     swap_at_round(weapon: any, vehicle: any, target: any) {
         // start a reload when the loaded AT round is the wrong type. returns bool
 
-        // ---------------------------------------------------------------------------
         if (weapon === null || weapon.ai.magazine === null) {
             return false;
         }
@@ -1106,7 +1082,6 @@ export class AIHumanVehicleGunner {
     think_reload(weapon: any) {
         // think about how we want to reload
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory.task_vehicle_crew;
         const vehicle = crew.vehicle_role.vehicle;
         const turret = crew.vehicle_role.turret;

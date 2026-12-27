@@ -12,10 +12,6 @@ import * as math_2d from "../engine/math_2d.js";
 import { TacticalOrder } from "../engine/tactical_order.js";
 import { VehicleOrder } from "../engine/vehicle_order.js";
 
-// import built in modules
-
-// import custom packages
-
 // the command group starts walking once it is farther than this from its hold
 export const HOLD_DISTANCE = 400;
 

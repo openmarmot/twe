@@ -1,10 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
-// import built in modules
 import * as random from "../ts_compat/random.js";
 import * as math from "../ts_compat/math.js";
 import { py_int } from "../ts_compat/python_semantics.js";
@@ -97,7 +90,6 @@ function pick_farm_house(): string {
     return "ruined_house";
 }
 
-// ------------------------------------------------------------------------------
 export function generate_civilians(map_objects: any[], corridors: any[] = []): any[] {
     // generates and returns a array of civilian map_objects
     const civilians = [];
@@ -160,7 +152,6 @@ export function generate_civilians(map_objects: any[], corridors: any[] = []): a
     return civilians;
 }
 
-// ------------------------------------------------------------------------------
 export function generate_clutter(map_objects: any[], corridors: any[] = []): any[] {
     // generates and auto places small objects around the map
     // map_objects - array of map_objects
@@ -268,7 +259,6 @@ export function generate_clutter(map_objects: any[], corridors: any[] = []): any
     return clutter;
 }
 
-// ------------------------------------------------------------------------------
 export function generate_map(map_areas: any[]): any[] {
     // entry point
     // generate a map. return a list of map objects
@@ -348,7 +338,6 @@ export function generate_map(map_areas: any[]): any[] {
         }
     }
 
-    // generate clutter
     const clutter = generate_clutter(map_objects, corridors);
     for (let i = 0; i < clutter.length; i++) {
         map_objects.push(clutter[i]);
@@ -366,7 +355,6 @@ export function generate_map(map_areas: any[]): any[] {
         map_objects.push(veg[i]);
     }
 
-    // generate civilians
     const civilians = generate_civilians(map_objects, corridors);
     for (let i = 0; i < civilians.length; i++) {
         map_objects.push(civilians[i]);
@@ -377,7 +365,6 @@ export function generate_map(map_areas: any[]): any[] {
     return map_objects;
 }
 
-// ------------------------------------------------------------------------------
 export function generate_map_area_airport(world_coords: any, name: any): any[] {
     const map_objects = [];
     // create a long runway
@@ -399,7 +386,6 @@ export function generate_map_area_airport(world_coords: any, name: any): any[] {
     return map_objects;
 }
 
-// ------------------------------------------------------------------------------
 export function generate_map_area_rail_yard(world_coords: any, name: any): any[] {
     // generate rail yard map area
     // industrial buildings are placed after the road graph so lots stay clear
@@ -411,7 +397,6 @@ export function generate_map_area_rail_yard(world_coords: any, name: any): any[]
     return map_objects;
 }
 
-// ------------------------------------------------------------------------------
 export function generate_map_area_town(world_coords: any, name: any): any[] {
     const map_objects = [];
     // buildings are placed after the road graph so lots can face the street
@@ -420,7 +405,6 @@ export function generate_map_area_town(world_coords: any, name: any): any[] {
     return map_objects;
 }
 
-// ------------------------------------------------------------------------------
 function sat_overlap(a: number[][], b: number[][]): boolean {
     const polys = [a, b];
     for (let p = 0; p < polys.length; p++) {
@@ -632,24 +616,6 @@ function add_poly_slots(
             });
         }
     }
-}
-
-function fill_from_slots(
-    identity: string, name: string, slots: any[], count: number,
-    corridors: any[], placed: any[], buildings: any[]
-): number {
-    let placed_count = 0;
-    for (let i = 0; i < slots.length && placed_count < count; i++) {
-        const slot = slots[i];
-        const placed_one = try_place_building(
-            identity, name, slot.coords, slot.rotation, corridors, placed
-        );
-        if (placed_one !== null) {
-            buildings.push(placed_one);
-            placed_count += 1;
-        }
-    }
-    return placed_count;
 }
 
 function fill_mixed_industrial_slots(
@@ -987,7 +953,6 @@ export function generate_town_industry(
     return buildings;
 }
 
-// ------------------------------------------------------------------------------
 export function generate_vegetation(
     map_objects: any[], world_size: number, corridors: any[] = []
 ): any[] {
@@ -1256,7 +1221,6 @@ export function generate_vegetation(
         const profile = DENSITY_PROFILES[dens_name];
         const t_scale = profile[0];
         const t_sep = profile[1];
-        const g_scale = profile[2];
         const under_p = profile[3];
         const shape = _pick_shape();
         const orient = random.random() * math.pi * 2;

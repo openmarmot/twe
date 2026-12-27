@@ -9,7 +9,6 @@ import { py_bool, py_catch, py_eq, py_format, py_get, py_hasattr, py_in, py_is_f
 
 import * as math_2d from "./math_2d.js";
 
-//---------------------------------------------------------------------------
 export function run_object_counts_report(world: any) {
     // generates a list of objects in world with a count per type
     let wo_list: any;
@@ -40,7 +39,6 @@ export function run_object_counts_report(world: any) {
     py_print("------------------------------------");
 }
 
-//---------------------------------------------------------------------------
 export function check_task_vehicle_crew(b: any, issues: any, world: any) {
     // sanity checks for task_vehicle_crew
     let vcrew: any;
@@ -86,7 +84,6 @@ export function check_task_vehicle_crew(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_enter_vehicle(b: any, issues: any, world: any) {
     // sanity checks for task_enter_vehicle
     let task_mem: any;
@@ -121,7 +118,6 @@ export function check_task_enter_vehicle(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_move_to_location(b: any, issues: any, world: any) {
     // sanity checks for task_move_to_location
     let task_mem: any;
@@ -156,7 +152,6 @@ export function check_task_move_to_location(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_engage_enemy(b: any, issues: any, world: any) {
     // sanity checks for task_engage_enemy
     let task_mem: any;
@@ -191,7 +186,6 @@ export function check_task_engage_enemy(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_exit_vehicle(b: any, issues: any, _world: any) {
     // minimal sanity for task_exit_vehicle (memory is intentionally empty)
     if (py_bool(!(py_in(b.ai.memory, "task_exit_vehicle")))) {
@@ -199,7 +193,6 @@ export function check_task_exit_vehicle(b: any, issues: any, _world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_loot_container(b: any, issues: any, world: any) {
     // sanity for task_loot_container
     let task_mem: any;
@@ -220,7 +213,6 @@ export function check_task_loot_container(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_medic(b: any, issues: any, world: any) {
     // sanity for task_medic
     let task_mem: any;
@@ -255,7 +247,6 @@ export function check_task_medic(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_mechanic(b: any, issues: any, world: any) {
     // sanity for task_mechanic
     let task_mem: any;
@@ -290,7 +281,6 @@ export function check_task_mechanic(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_pickup_objects(b: any, issues: any, world: any) {
     // sanity for task_pickup_objects
     let task_mem: any;
@@ -312,7 +302,6 @@ export function check_task_pickup_objects(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_player_control(b: any, issues: any, _world: any) {
     // minimal sanity for task_player_control (memory intentionally minimal for player)
     if (py_bool((((_t: any) => py_bool(_t) ? (!(py_in(b.ai.memory, "task_player_control"))) : _t)(!(py_bool(b.is_player)))))) {
@@ -320,7 +309,6 @@ export function check_task_player_control(b: any, issues: any, _world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_reload(b: any, issues: any, world: any) {
     // sanity for task_reload
     let task_mem: any;
@@ -344,7 +332,6 @@ export function check_task_reload(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_sit_down(b: any, issues: any, world: any) {
     // sanity for task_sit_down
     let task_mem: any;
@@ -368,7 +355,6 @@ export function check_task_sit_down(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_command(b: any, issues: any, _world: any) {
     // sanity for task_command
     let task_mem: any;
@@ -382,7 +368,6 @@ export function check_task_command(b: any, issues: any, _world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_squad_leader(b: any, issues: any, _world: any) {
     // sanity for task_squad_leader (orders are TacticalOrder objects, not world objs)
     let task_mem: any;
@@ -396,7 +381,6 @@ export function check_task_squad_leader(b: any, issues: any, _world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_think(b: any, issues: any, _world: any) {
     // minimal sanity for task_think
     if (py_bool(!(py_in(b.ai.memory, "task_think")))) {
@@ -404,7 +388,6 @@ export function check_task_think(b: any, issues: any, _world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_think_idle(b: any, issues: any, _world: any) {
     // minimal sanity for task_think_idle
     if (py_bool(!(py_in(b.ai.memory, "task_think_idle")))) {
@@ -412,7 +395,6 @@ export function check_task_think_idle(b: any, issues: any, _world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_wait(b: any, issues: any, _world: any) {
     // sanity for task_wait
     let task_mem: any;
@@ -423,7 +405,6 @@ export function check_task_wait(b: any, issues: any, _world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_task_trader(b: any, issues: any, world: any) {
     // sanity for task_trader
     let task_mem: any;
@@ -446,15 +427,12 @@ export function check_task_trader(b: any, issues: any, world: any) {
     }
 }
 
-//---------------------------------------------------------------------------
 export function check_vehicle_sanity(b: any, issues: any, world: any) {
     // sanity checks for vehicles
-    let i: any;
     let role: any;
     let vc: any;
     let engine: any;
     let current_fuel: any;
-    let max_fuel: any;
     let distance: any;
     let total_wheels: any;
     let healthy_wheels: any;
@@ -463,7 +441,6 @@ export function check_vehicle_sanity(b: any, issues: any, world: any) {
     {
         const _seq = b.ai.vehicle_crew;
         for (let _ei = 0; _ei < py_len(_seq); _ei++) {
-            i = _ei;
             role = py_get(_seq, _ei);
             if (py_bool((((_t: any) => py_bool(_t) ? ((role.human === null)) : _t)(role.role_occupied)))) {
                 issues.push(`CRITICAL DATA ERROR: ${py_str(b.name)} role ${py_str(role.role_name)} is OCCUPIED but human is None!`);
@@ -514,7 +491,6 @@ export function check_vehicle_sanity(b: any, issues: any, world: any) {
                 } else {
                     const _unpack = b.ai.read_fuel_gauge();
                     current_fuel = _unpack[0];
-                    max_fuel = _unpack[1];
                     if (py_bool(py_eq(current_fuel, 0))) {
                         issues.push(`${py_str(b.name)} engine on but no fuel`);
                     }
@@ -564,7 +540,6 @@ export function check_vehicle_sanity(b: any, issues: any, world: any) {
     }
 }
 
-// ---------------------------------------------------------------------------
 export function check_human_primary_weapon(b: any, issues: any, _world: any) {
     // sanity checks for human primary_weapon
     let item: any;
@@ -617,7 +592,6 @@ export function check_human_primary_weapon(b: any, issues: any, _world: any) {
     }
 }
 
-// ---------------------------------------------------------------------------
 export function run_wo_objects_check(world: any) {
     // sanity checks all world objects
     let b: any;
@@ -670,7 +644,6 @@ export function run_wo_objects_check(world: any) {
     py_print("------------------------------------");
 }
 
-//---------------------------------------------------------------------------
 export function start(world: any) {
     // entry point. starts the debug
     run_object_counts_report(world);

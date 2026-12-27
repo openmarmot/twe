@@ -19,7 +19,6 @@ import * as world_builder from "../engine/world_builder.js";
 import * as log from "../engine/log.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
 import { VehicleOrder } from "../engine/vehicle_order.js";
-import { TacticalOrder } from "../engine/tactical_order.js";
 import { AIHumanVehicle } from "./ai_human_vehicle.js";
 import { VehicleCrewAction } from "./ai_human_vehicle_crew_action.js";
 import { AIHumanRadioOperator } from "./ai_human_radio_operator.js";
@@ -27,9 +26,6 @@ import { AIHumanSquadLeader } from "./ai_human_squad_leader.js";
 import { AIHumanCommand } from "./ai_human_command.js";
 import { AIHumanTrader } from "./ai_human_trader.js";
 
-// import built in modules
-// import custom packages
-// global variables
 export class AIHuman {
     [key: string]: any;
     owner: any;
@@ -226,7 +222,6 @@ export class AIHuman {
         // used to prevent repeats
         this.last_speak = "";
     }
-    // ---------------------------------------------------------------------------
     add_journal_entry(message: any) {
         // Add an entry to the journal with world_seconds timestamp.
         //         Skips duplicate messages within 60 seconds to prevent spam.
@@ -241,7 +236,6 @@ export class AIHuman {
         this.last_journal_time = this.owner.world.world_seconds;
         this.journal.push(`${this.last_journal_time.toFixed(2)}: ${message}`);
     }
-    // ---------------------------------------------------------------------------
     building_check() {
         // Check building proximity and in-building status
         let closest_distance: any, b: any, distance: any;
@@ -278,7 +272,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     terrain_check() {
         // sample the terrain type under this human
         let grid_square: any;
@@ -290,7 +283,6 @@ export class AIHuman {
         }
         this.terrain = grid_square.get_terrain_type(this.owner.world_coords);
     }
-    // ---------------------------------------------------------------------------
     calculate_engagement(weapon: any, target: any) {
         // Calculate bool for successful weapon engagement with target
         let
@@ -368,7 +360,6 @@ export class AIHuman {
         // default
         return [true, ""];
     }
-    // ---------------------------------------------------------------------------
     calculate_human_accuracy(target_coords: any, distance: any, weapon: any) {
         // Return target_coords adjusted for human weapon accuracy
         let adjust_max: any, adjust0: any, adjust1: any, calculated_range: any;
@@ -449,7 +440,6 @@ export class AIHuman {
         calculated_range = (distance + random.uniform((-(adjust_max)), (adjust_max + 500)));
         return [target_coords, calculated_range];
     }
-    // ---------------------------------------------------------------------------
     calculate_projectile_damage(projectile: any, distance: any) {
         // calculate and apply damage from projectile hit
         let
@@ -458,8 +448,6 @@ export class AIHuman {
             hit_side: any,
             relative_angle: any,
             penetration: any,
-            pen_value: any,
-            armor_value: any,
             _: any;
         bleeding_hit = false;
         hit = random.randint(1, 5);
@@ -470,7 +458,7 @@ export class AIHuman {
                 bleeding_hit = true;
             } else {
                 [hit_side, relative_angle] = math_2d.calculate_hit_side(this.owner.rotation_angle, projectile.rotation_angle);
-                [penetration, pen_value, armor_value, _] = penetration_calculator.calculate_penetration(projectile, distance, "steel", this.wearable_head.ai.armor[hit_side], hit_side, relative_angle);
+                [penetration, _, _, _] = penetration_calculator.calculate_penetration(projectile, distance, "steel", this.wearable_head.ai.armor[hit_side], hit_side, relative_angle);
                 if (penetration) {
                     this.blood_pressure -= random.randint(30, 75);
                     bleeding_hit = true;
@@ -489,7 +477,7 @@ export class AIHuman {
                 bleeding_hit = true;
             } else {
                 [hit_side, relative_angle] = math_2d.calculate_hit_side(this.owner.rotation_angle, projectile.rotation_angle);
-                [penetration, pen_value, armor_value, _] = penetration_calculator.calculate_penetration(projectile, distance, "steel", this.wearable_upper_body.ai.armor[hit_side], hit_side, relative_angle);
+                [penetration, _, _, _] = penetration_calculator.calculate_penetration(projectile, distance, "steel", this.wearable_upper_body.ai.armor[hit_side], hit_side, relative_angle);
                 if (penetration) {
                     this.blood_pressure -= random.randint(30, 75);
                     bleeding_hit = true;
@@ -535,7 +523,6 @@ export class AIHuman {
         }
         this.speak("react to being shot");
     }
-    // ---------------------------------------------------------------------------
     check_ammo(gun: any, object_with_inventory: any) {
         // check ammo and magazines for a gun. return ammo_gun,ammo_inventory,magazine_count
         let ammo_gun: any, ammo_inventory: any, magazine_count: any, b: any;
@@ -597,11 +584,10 @@ export class AIHuman {
         holder_ai._check_ammo_scan_count = (holder_ai._check_ammo_scan_count ?? 0) + 1;
         return [ammo_gun, ammo_inventory, magazine_count];
     }
-    // ---------------------------------------------------------------------------
     check_ammo_bool(gun: any, object_with_inventory: any) {
         // returns True/False as to whether gun has ammo
-        let ammo_gun: any, ammo_inventory: any, magazine_count: any;
-        [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(gun, object_with_inventory);
+        let ammo_gun: any, ammo_inventory: any;
+        [ammo_gun, ammo_inventory] = this.check_ammo(gun, object_with_inventory);
         if ((ammo_gun > 0)) {
             return true;
         }
@@ -611,7 +597,6 @@ export class AIHuman {
         // default
         return false;
     }
-    // ---------------------------------------------------------------------------
     find_squad_magazine(gun: any) {
         // closest squadmate's fullest compatible magazine that still has rounds.
         // 
@@ -683,7 +668,6 @@ export class AIHuman {
         }
         return [best_human, best_magazine];
     }
-    // ---------------------------------------------------------------------------
     weapon_is_useful(gun: any) {
         // True when the gun has rounds, or someone or a nearby body can feed it.
         let _human: any, magazine: any;
@@ -707,7 +691,6 @@ export class AIHuman {
         }
         return false;
     }
-    // ---------------------------------------------------------------------------
     containers_within(world_coords: any, max_distance: any) {
         // containers within max_distance of world_coords, closest first
         let squares: any, found: any, square: any, container: any, distance: any;
@@ -724,7 +707,6 @@ export class AIHuman {
         found.sort((a, b) => a[0] - b[0]);
         return found.map(([_distance, container]) => (container));
     }
-    // ---------------------------------------------------------------------------
     containers_with_ammo(world_coords: any, max_distance: any, gun: any) {
         // nearby containers that hold rounds.
         // 
@@ -758,7 +740,6 @@ export class AIHuman {
         }
         return matches;
     }
-    // ---------------------------------------------------------------------------
     find_weapon_in_grid_square() {
         // closest useful gun lying in this grid square, or None.
         let grid_square: any, best: any, best_distance: any, gun: any, distance: any;
@@ -781,7 +762,6 @@ export class AIHuman {
         }
         return best;
     }
-    // ---------------------------------------------------------------------------
     get_object_from_human_failed() {
         // True when the magazine can no longer be collected from that soldier.
         // 
@@ -811,7 +791,6 @@ export class AIHuman {
         }
         return false;
     }
-    // ---------------------------------------------------------------------------
     recently_fired() {
         // True if this human shot within the recent-noise window.
         if ((this.last_shot_time < 0)) {
@@ -819,7 +798,6 @@ export class AIHuman {
         }
         return ((this.owner.world.world_seconds - this.last_shot_time) < this.recent_noise_or_move_reset_seconds);
     }
-    // ---------------------------------------------------------------------------
     wearing_camo_still() {
         // True when this human's smock conceals them in vegetation.
         // 
@@ -844,7 +822,6 @@ export class AIHuman {
         }
         return true;
     }
-    // ---------------------------------------------------------------------------
     terrain_hides_human(target: any, vegetation_hides: any, allow_camo: any = true) {
         // True when this human is concealed by the terrain under them.
         // 
@@ -872,7 +849,6 @@ export class AIHuman {
         }
         return false;
     }
-    // ---------------------------------------------------------------------------
     check_visibility(target: any, distance: any) {
         // check whether we can see a target at a distance
         if ((distance < 400)) {
@@ -934,7 +910,6 @@ export class AIHuman {
         // default
         return false;
     }
-    // ---------------------------------------------------------------------------
     check_visibility_from_vehicle(target: any, distance: any) {
         // check whether we can see a target at a distance from inside a vehicle
         if ((distance < 200)) {
@@ -1026,7 +1001,6 @@ export class AIHuman {
         // default
         return false;
     }
-    // ---------------------------------------------------------------------------
     drop_object(OBJECT_TO_DROP: any) {
         // drop object into the world
         if (OBJECT_TO_DROP.is_large_human_pickup) {
@@ -1044,7 +1018,6 @@ export class AIHuman {
             this.owner.world.add_queue.push(OBJECT_TO_DROP);
         }
     }
-    // ---------------------------------------------------------------------------
     eat(CONSUMABLE: any) {
         // Consume consumable and apply effects to human stats
         // eat the consumable object. or part of it anyway
@@ -1056,7 +1029,6 @@ export class AIHuman {
         // this should remove the object from the game because it is not added to world
         this.event_remove_inventory(CONSUMABLE);
     }
-    // ---------------------------------------------------------------------------
     _get_nearby_buildings(max_search_distance: any) {
         // buildings that could block LOS within max_search_distance.
         //
@@ -1092,7 +1064,6 @@ export class AIHuman {
         }
         return buildings;
     }
-    // ---------------------------------------------------------------------------
     _building_contains_endpoint(building: any, coords: any, unit: any) {
         // True only when this endpoint is inside the wall-enclosed interior.
         // building_list and collision_radius also cover ground just outside
@@ -1100,7 +1071,6 @@ export class AIHuman {
         void unit;
         return math_2d.point_inside_building(coords, building);
     }
-    // ---------------------------------------------------------------------------
     has_line_of_sight(target: any, buildings: any, origin_coords: any = null) {
         // True if no intervening building wall blocks the segment to target.
         //
@@ -1125,7 +1095,6 @@ export class AIHuman {
         }
         return true;
     }
-    // ---------------------------------------------------------------------------
     evaluate_targets(max_search_distance: any) {
         // find and categorize targets. react to close ones
         let
@@ -1245,7 +1214,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     event_collision(event_data: any) {
         // Handle collision event processing for projectiles
         let distance: any, collision_description: any, starting_health: any, run_distance: any, destination: any;
@@ -1330,7 +1298,6 @@ export class AIHuman {
             log.add_data("debug", ("unidentified collision: " + event_data.name), true);
         }
     }
-    // ---------------------------------------------------------------------------
     event_add_inventory(event_data: any) {
         // add object to inventory. does not remove obj from world
         this.recent_noise_or_move = true;
@@ -1396,7 +1363,6 @@ export class AIHuman {
             log.add_data("error", ("ai_human.event_add_inventory - obj already in inventory: " + event_data.name), true);
         }
     }
-    // ---------------------------------------------------------------------------
     event_explosion(event_data: any) {
         // explosion event
         let power: any, coords: any;
@@ -1431,7 +1397,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     event_remove_inventory(event_data: any) {
         // remove object from inventory. does NOT add to world
         if (this.inventory.includes(event_data)) {
@@ -1461,7 +1426,6 @@ export class AIHuman {
             log.add_data("error", ("ai_human.event_remove_inventory object is not in inventory: " + event_data.name), true);
         }
     }
-    // ---------------------------------------------------------------------------
     event_speak(event_data: any) {
         // speak event
         // note - this replaces the 'react' system
@@ -1487,7 +1451,6 @@ export class AIHuman {
             log.add_data("error", (("speak inscruction: " + event_data[0]) + " not handled"), true);
         }
     }
-    // ---------------------------------------------------------------------------
     fire(weapon: any, target: any) {
         // fires a weapon
         let
@@ -1538,17 +1501,16 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     fire_player(weapon: any, mouse_coords: any) {
         // Fire weapon at mouse coordinates
-        let adjusted_coords: any, calculated_range: any, rotation_angle: any;
+        let adjusted_coords: any, rotation_angle: any;
         // mouse_coords - mouse screen coords
         if (weapon.ai.check_if_can_fire()) {
             // do computations based off of where the mouse is.
             // adjusted coords
             // this function was meant for world coords.
             // because it is mouse coords distance won't apply, which may even it out a bit
-            [adjusted_coords, calculated_range] = this.calculate_human_accuracy(mouse_coords, 0, weapon);
+            [adjusted_coords] = this.calculate_human_accuracy(mouse_coords, 0, weapon);
             rotation_angle = math_2d.get_rotation(this.owner.screen_coords, adjusted_coords);
             weapon.rotation_angle = rotation_angle;
             // we discard calculated range for the player
@@ -1559,7 +1521,6 @@ export class AIHuman {
             weapon.ai.fire();
         }
     }
-    // ---------------------------------------------------------------------------
     get_calculated_speed() {
         // Calculate current speed based on fatigue factors
         let calc_speed: any;
@@ -1590,7 +1551,6 @@ export class AIHuman {
         }
         return calc_speed;
     }
-    // ---------------------------------------------------------------------------
     get_civilian_flee_destination() {
         // Pick a flee point in a neighboring grid square, preferring buildings.
         let current: any, grid_size: any, nearby: any, other_squares: any, buildings: any, s: any, square: any;
@@ -1613,7 +1573,6 @@ export class AIHuman {
         }
         return [(this.owner.world_coords[0] + random.randint((-(grid_size)), grid_size)), (this.owner.world_coords[1] + random.randint((-(grid_size)), grid_size))];
     }
-    // ---------------------------------------------------------------------------
     civilian_flee_gunfire(reason: any = "Heard gunfire, fleeing") {
         // Stand up and run to a neighboring grid square.
         if (this.prone) {
@@ -1623,7 +1582,6 @@ export class AIHuman {
         this.add_journal_entry(reason);
         this.switch_task_move_to_location(this.get_civilian_flee_destination(), null);
     }
-    // ---------------------------------------------------------------------------
     get_nearby_damaged_vehicles(max_range: any) {
         // return a list of nearby disabled vehicles
         let damaged_vehicles: any, vehicle: any;
@@ -1639,7 +1597,6 @@ export class AIHuman {
         }
         return damaged_vehicles;
     }
-    // ---------------------------------------------------------------------------
     get_nearby_wounded_humans(human_list: any, max_range: any) {
         // return a list of nearby wounded humans
         let wounded_humans: any, human: any;
@@ -1653,11 +1610,8 @@ export class AIHuman {
         }
         return wounded_humans;
     }
-    // ---------------------------------------------------------------------------
     get_target(prefer_soft_target: any, prefer_vehicle: any) {
         // returns a target or none if there are none
-        let target: any;
-        target = null;
         if (prefer_soft_target) {
             if (this.human_targets.length > 0 && this.vehicle_targets.length > 0) {
                 if ((this.vehicle_targets[0].ai.passenger_compartment_armor["right"][0] < 2)) {
@@ -1678,84 +1632,6 @@ export class AIHuman {
         }
         return null;
     }
-    // ---------------------------------------------------------------------------
-    give_squad_transportation_orders(vehicle_order: any) {
-        // assign transportation for the squad
-        let
-            near_squad: any,
-            squad_afv_training: any,
-            b: any,
-            vehicle_distance: any,
-            possible_vehicles: any,
-            near_vehicle: any,
-            occupants: any,
-            c: any;
-        near_squad = this.owner.world.get_objects_within_range(this.owner.world_coords, this.squad.members, 800);
-        // determine if the whole squad is afv trained
-        squad_afv_training = true;
-        for (b of near_squad) {
-            if ((b.ai.is_afv_trained === false)) {
-                squad_afv_training = false;
-                break;
-            }
-        }
-        // remove yourself to prevent recursion
-        { const _at = near_squad.indexOf(this.owner); if (_at !== -1) near_squad.splice(_at, 1); }
-        vehicle_distance = 600;
-        possible_vehicles = this.owner.world.grid_manager.get_objects_from_grid_squares_near_world_coords(this.owner.world_coords, vehicle_distance, false, true);
-        near_vehicle = this.owner.world.get_objects_within_range(this.owner.world_coords, possible_vehicles, vehicle_distance);
-        for (b of near_vehicle) {
-            // skip disabled vehicles
-            if (b.ai.vehicle_disabled) {
-                continue;
-            }
-            // skip AFVs if the whole squad isn't trained
-            if ((b.ai.requires_afv_training && (squad_afv_training === false))) {
-                continue;
-            }
-            // skip non-transport vehicles out of ammo
-            if (b.ai.vehicle_out_of_ammo && (b.ai.is_transport === false)) {
-                continue;
-            }
-            if ((near_squad.length === 0)) {
-                break;
-            }
-            // calculate occupants
-            occupants = 0;
-            // count the occupants already in the vehicle
-            for (c of b.ai.vehicle_crew) {
-                if (c.role_occupied) {
-                    occupants += 1;
-                }
-            }
-            for (c of this.owner.world.grid_manager.get_objects_from_all_grid_squares(true, false)) {
-                if (Object.prototype.hasOwnProperty.call(c.ai.memory, "task_enter_vehicle")) {
-                    if ((c.ai.memory["task_enter_vehicle"]["vehicle"] === b)) {
-                        occupants += 1;
-                    }
-                }
-            }
-            while ((occupants < b.ai.vehicle_crew.length)) {
-                if ((near_squad.length > 0)) {
-                    // want to exclude the player as otherwise the ai will take over, but want to also let the player know somehow
-                    if (near_squad[0].is_player) {
-                        this.speak("Get in the vehicle");
-                        near_squad.shift();
-                    } else if (near_squad[0].ai.in_vehicle()) {
-                        // already in a vehicle, so no further action needed
-                        near_squad.shift();
-                    } else {
-                        near_squad[0].ai.switch_task_enter_vehicle(b, vehicle_order);
-                        occupants += 1;
-                        near_squad.shift();
-                    }
-                } else {
-                    break;
-                }
-            }
-        }
-    }
-    // ---------------------------------------------------------------------------
     handle_event(event: any, event_data: any) {
         // overrides base handle_event
         // this is supposed to be the main interface that the outside world uses to interact with the ai
@@ -1786,13 +1662,11 @@ export class AIHuman {
             log.add_data("error", ("ai_human.handle_event cannot handle event" + event), true);
         }
     }
-    // ---------------------------------------------------------------------------
     handle_hit_with_flame() {
         // handle being hit with something that is on fire
         this.blood_pressure -= random.randint(20, 100);
         this.collision_log.push("burned by fire");
     }
-    // ---------------------------------------------------------------------------
     handle_player_reload() {
         // handle player hitting r to reload
         let
@@ -1801,8 +1675,7 @@ export class AIHuman {
             current_action: any,
             can_reload: any,
             ammo_gun: any,
-            ammo_inventory: any,
-            magazine_count: any;
+            ammo_inventory: any;
         // called by world.handle_key_press
         // check if we are in a vehicle
         if (this.in_vehicle()) {
@@ -1818,13 +1691,13 @@ export class AIHuman {
                 // open unified menu if main gun and/or coax need reload with ammo available
                 can_reload = false;
                 if ((turret.ai.primary_weapon !== null)) {
-                    [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(turret.ai.primary_weapon, vehicle);
+                    [ammo_gun, ammo_inventory] = this.check_ammo(turret.ai.primary_weapon, vehicle);
                     if (((ammo_gun === 0) && (ammo_inventory > 0))) {
                         can_reload = true;
                     }
                 }
                 if ((turret.ai.coaxial_weapon !== null)) {
-                    [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(turret.ai.coaxial_weapon, vehicle);
+                    [ammo_gun, ammo_inventory] = this.check_ammo(turret.ai.coaxial_weapon, vehicle);
                     if (((ammo_gun === 0) && (ammo_inventory > 0))) {
                         can_reload = true;
                     }
@@ -1841,7 +1714,7 @@ export class AIHuman {
             // player is not in a vehicle so lets reload their regular weapons
             // check AT weapon first
             if ((this.antitank !== null)) {
-                [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(this.antitank, this.owner);
+                [ammo_gun, ammo_inventory] = this.check_ammo(this.antitank, this.owner);
                 if (((ammo_gun === 0) && (ammo_inventory > 0))) {
                     this.switch_task_reload(this.antitank);
                     this.speak(`reloading ${this.antitank.name}`);
@@ -1852,7 +1725,7 @@ export class AIHuman {
             // player gun reload is special - the player doesn't check ammo in gun so they can reload
             // partially full magazines
             if ((this.primary_weapon !== null)) {
-                [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(this.primary_weapon, this.owner);
+                [ammo_gun, ammo_inventory] = this.check_ammo(this.primary_weapon, this.owner);
                 if ((ammo_inventory > 0)) {
                     this.switch_task_reload(this.primary_weapon);
                     this.speak(`reloading ${this.primary_weapon.name}`);
@@ -1860,7 +1733,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     launch_antitank(target_coords: any, mouse_screen_coords: any = null) {
         // launch antitank
         let
@@ -1869,8 +1741,7 @@ export class AIHuman {
             distance: any,
             fired_at: any,
             ammo_gun: any,
-            ammo_inventory: any,
-            magazine_count: any;
+            ammo_inventory: any;
         // standup. kneel would be better if it becomes an option later
         if (this.prone) {
             this.prone_state_change();
@@ -1901,7 +1772,7 @@ export class AIHuman {
             }
             // attempt reload. drop if fail
             if ((this.owner.is_player === false)) {
-                [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(this.antitank, this.owner);
+                [ammo_gun, ammo_inventory] = this.check_ammo(this.antitank, this.owner);
                 if ((ammo_gun === 0) && (ammo_inventory === 0)) {
                     // drop the tube now that it is empty
                     this.drop_object(this.antitank);
@@ -1911,7 +1782,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     in_vehicle() {
         // simple check if the ai is currently in a vehicle
         // this was being checked a lot, so this reduces spelling mistakes
@@ -1920,7 +1790,6 @@ export class AIHuman {
         }
         return false;
     }
-    // ---------------------------------------------------------------------------
     morale_check() {
         // checks morale, returns results
         let check: any;
@@ -1930,7 +1799,6 @@ export class AIHuman {
         }
         return true;
     }
-    // ---------------------------------------------------------------------------
     pickup_object(world_object: any) {
         // pick up a world object
         let in_use: any, b: any;
@@ -1956,7 +1824,6 @@ export class AIHuman {
             this.owner.world.remove_queue.push(world_object);
         }
     }
-    // ---------------------------------------------------------------------------
     player_vehicle_role_change(requested_role: any) {
         // player changes vehicle roles
         let vehicle: any, role: any;
@@ -2000,7 +1867,6 @@ export class AIHuman {
             log.add_data("warn", ("ai_human.player_vehicle_role - current task is not task_vehicle_crew," + String(this.memory["current_task"])), true);
         }
     }
-    // ---------------------------------------------------------------------------
     prone_state_change() {
         // if prone, stand up. If standing, go prone
         // reverse state
@@ -2017,7 +1883,6 @@ export class AIHuman {
             this.fatigue += 15;
         }
     }
-    // ---------------------------------------------------------------------------
     start_player_vehicle_reload(magazine: any, reload_action: any, weapon_label: any) {
         // begin timed vehicle gun reload with a chosen magazine
         // called by world_menu.vehicle_reload_menu after ammo type selection
@@ -2027,7 +1892,6 @@ export class AIHuman {
         this.memory["task_vehicle_crew"]["reload_magazine"] = magazine;
         this.speak(`reloading ${weapon_label}`);
     }
-    // -----------------------------------------------------------------------
     reload_weapon(weapon: any, obj_with_inventory: any, new_magazine: any) {
         // reload weapon. return bool as to whether it was successful
         let success: any, old_magazine: any, biggest: any, b: any;
@@ -2110,7 +1974,6 @@ export class AIHuman {
             return false;
         }
     }
-    // ---------------------------------------------------------------------------
     speak(what: any) {
         // say something if the ai is close to the player
         let distance: any, s: any, recent_entry: any;
@@ -2142,7 +2005,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     get_recent_journal_entry(max_age_seconds: any) {
         // Get the most recent journal entry within max_age_seconds. Returns None if none found.
         let current_time: any, entry: any, timestamp_str: any, timestamp: any;
@@ -2161,7 +2023,6 @@ export class AIHuman {
         }
         return null;
     }
-    // ---------------------------------------------------------------------------
     switch_task_enter_vehicle(vehicle: any, vehicle_order: any) {
         // switch task
         let distance: any, task_name: any, task_details: any;
@@ -2172,7 +2033,6 @@ export class AIHuman {
         this.memory[task_name] = task_details;
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_engage_enemy(enemy: any) {
         // switch task
         let task_name: any, task_details: any;
@@ -2185,7 +2045,6 @@ export class AIHuman {
         // tell graphics engine to redo the image
         this.owner.reset_image = true;
     }
-    // ---------------------------------------------------------------------------
     switch_task_exit_vehicle() {
         // switch task
         let task_name: any, task_details: any;
@@ -2194,7 +2053,6 @@ export class AIHuman {
         this.memory[task_name] = task_details;
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_loot_container(container: any, containers: any = null, then_think: any = false) {
         // switch task. containers is an optional queue, closest first.
         // 
@@ -2215,7 +2073,6 @@ export class AIHuman {
         this.memory[task_name] = task_details;
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_medic(wounded_humans: any) {
         // switch to task_think
         let task_name: any, task_details: any;
@@ -2229,7 +2086,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_mechanic(damaged_vehicles: any) {
         // switch to task_think
         let task_name: any, task_details: any;
@@ -2243,7 +2099,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     is_retreating_on_foot() {
         // true while walking on an ordered fallback
         let task_mem: any;
@@ -2256,7 +2111,6 @@ export class AIHuman {
         }
         return (Object.prototype.hasOwnProperty.call(task_mem, "is_retreat") ? task_mem["is_retreat"] : false);
     }
-    // ---------------------------------------------------------------------------
     squad_retreat_order() {
         // the squad leader's active retreat TacticalOrder, or None
         let leader: any, task_mem: any, orders: any, order: any;
@@ -2281,7 +2135,6 @@ export class AIHuman {
         }
         return null;
     }
-    // ---------------------------------------------------------------------------
     switch_task_move_to_location(destination: any, moving_object: any, is_retreat: any = false) {
         // switch task
         let task_name: any, task_details: any;
@@ -2298,7 +2151,6 @@ export class AIHuman {
         // tell graphics engine to redo the image
         this.owner.reset_image = true;
     }
-    // ---------------------------------------------------------------------------
     switch_task_get_object_from_human(human: any, world_object: any) {
         // switch to task_get_object_from_human
         let task_name: any;
@@ -2306,7 +2158,6 @@ export class AIHuman {
         this.memory[task_name] = {"human": human, "object": world_object};
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_out_of_ammo() {
         // switch to task_out_of_ammo
         let task_name: any;
@@ -2314,7 +2165,6 @@ export class AIHuman {
         this.memory[task_name] = {};
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_pickup_objects(objects: any) {
         // switch task
         let task_name: any, obj: any, task_details: any;
@@ -2334,7 +2184,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_player_control() {
         // switch task
         let task_name: any, task_details: any;
@@ -2343,7 +2192,6 @@ export class AIHuman {
         this.memory[task_name] = task_details;
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_reload(weapon: any) {
         // switch to task_reload
         let task_name: any, task_details: any;
@@ -2357,7 +2205,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_sit_down() {
         // switch task
         let task_name: any, task_details: any;
@@ -2366,7 +2213,6 @@ export class AIHuman {
         this.memory[task_name] = task_details;
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     give_squad_order(order: any) {
         // write a tactical order onto this squad leader.
         // 
@@ -2395,7 +2241,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_command() {
         // switch to the command group task
         let task_name: any;
@@ -2406,7 +2251,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_squad_leader(order: any) {
         // switch task
         let task_name: any, task_details: any;
@@ -2426,7 +2270,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_think() {
         // switch to task_think
         let task_name: any, task_details: any;
@@ -2440,7 +2283,6 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_think_idle() {
         // switch to task_think_idle
         let task_name: any, task_details: any;
@@ -2454,12 +2296,9 @@ export class AIHuman {
         }
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_trader() {
-        // switch to task_trader
         this.trader_ai.switch_task_trader();
     }
-    // ---------------------------------------------------------------------------
     switch_task_vehicle_crew(vehicle: any, vehicle_order: any) {
         // switch task to vehicle crew and determine role
         let
@@ -2525,7 +2364,6 @@ export class AIHuman {
         this.memory[task_name] = task_details;
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     switch_task_wait(wait_time_seconds: any) {
         // switch task wait
         let task_name: any, task_details: any;
@@ -2534,7 +2372,6 @@ export class AIHuman {
         this.memory[task_name] = task_details;
         this.memory["current_task"] = task_name;
     }
-    // ---------------------------------------------------------------------------
     "throw"(target_coords: any, mouse_screen_coords: any = null) {
         // throw like you know the thing. cmon man
         let scale: any, dx: any, dy: any, distance: any;
@@ -2570,7 +2407,6 @@ export class AIHuman {
             this.drop_object(this.throwable);
         }
     }
-    // ---------------------------------------------------------------------------
     transfer_liquid(from_object: any, to_object: any) {
         // transfer liquid/ammo/??? from one object to another
         let
@@ -2601,11 +2437,9 @@ export class AIHuman {
             log.add_data("error", "ai_human.transfer_liquid - src/dest not recognized", true);
         }
     }
-    // ---------------------------------------------------------------------------
     update() {
         // update
         let max_search_distance: any, vehicle_role: any;
-        // update health
         this.update_health();
         if ((this.blood_pressure > this.blood_pressure_min)) {
             // update the current task
@@ -2672,7 +2506,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_equipment_slots() {
         // update any empty equipment slots
         let b: any;
@@ -2688,7 +2521,6 @@ export class AIHuman {
             }
         }
         // secondary weapon
-        // throwable
         if ((this.throwable === null)) {
             for (b of this.inventory) {
                 if (b.is_throwable) {
@@ -2709,7 +2541,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_health() {
         // update health and handle death
         let b: any, death_log: any, entry: any, member: any;
@@ -2825,7 +2656,6 @@ export class AIHuman {
                     console.log((("!! Error : " + this.owner.name) + " not in squad somehow"));
                 }
             }
-            // spawn body
             world_builder.spawn_container_body(("body: " + this.owner.name), this.owner, 2);
             this.owner.world.remove_queue.push(this.owner);
             if (this.owner.is_player) {
@@ -2837,7 +2667,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_large_pickup_position() {
         // update large pickup position
         // eventually will support custom angles and offsets
@@ -2845,7 +2674,6 @@ export class AIHuman {
         this.large_pickup.world_coords = math_2d.calculate_relative_position(this.owner.world_coords, this.owner.rotation_angle, this.large_pickup.large_pickup_offset);
         this.large_pickup.reset_image = true;
     }
-    // ---------------------------------------------------------------------------
     update_task_engage_enemy() {
         // Engage enemy targets with weapons or tactics
         let enemy: any, can_vehicle: any, last_think_time: any, think_interval: any;
@@ -2895,7 +2723,6 @@ export class AIHuman {
             py_mark_float(this, "fatigue");
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_engage_enemy_human() {
         // Engage human enemy targets with primary weapon or tactics
         let
@@ -2903,7 +2730,6 @@ export class AIHuman {
             distance: any,
             ammo_gun: any,
             ammo_inventory: any,
-            magazine_count: any,
             aim_coords: any,
             vehicle: any,
             speed: any,
@@ -2925,7 +2751,7 @@ export class AIHuman {
                 this.prone_state_change();
             }
             // out of ammo ?
-            [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(this.primary_weapon, this.owner);
+            [ammo_gun, ammo_inventory] = this.check_ammo(this.primary_weapon, this.owner);
             if ((ammo_gun === 0)) {
                 if ((ammo_inventory > 0)) {
                     this.switch_task_reload(this.primary_weapon);
@@ -2986,7 +2812,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_engage_enemy_vehicle() {
         // Engage vehicle targets with anti-tank or grenades
         let
@@ -3000,9 +2825,7 @@ export class AIHuman {
             max_flight: any,
             ammo_gun: any,
             ammo_inventory: any,
-            magazine_count: any,
-            engage: any,
-            engage_reason: any;
+            engage: any;
         // note this is a think method
         enemy = this.memory["task_engage_enemy"]["enemy"];
         distance = math_2d.get_distance(this.owner.world_coords, enemy.world_coords);
@@ -3043,7 +2866,7 @@ export class AIHuman {
                 return;
             }
             // out of ammo ?
-            [ammo_gun, ammo_inventory, magazine_count] = this.check_ammo(this.primary_weapon, this.owner);
+            [ammo_gun, ammo_inventory] = this.check_ammo(this.primary_weapon, this.owner);
             if ((ammo_gun === 0)) {
                 if ((ammo_inventory > 0)) {
                     this.switch_task_reload(this.primary_weapon);
@@ -3055,7 +2878,7 @@ export class AIHuman {
                     return;
                 }
             }
-            [engage, engage_reason] = this.calculate_engagement(this.primary_weapon, enemy);
+            [engage] = this.calculate_engagement(this.primary_weapon, enemy);
             if ((engage === false)) {
                 // could speak the reason possibly
                 delete this.memory["task_engage_enemy"];
@@ -3063,7 +2886,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_enter_vehicle() {
         // update task_enter_vehicle
         let vehicle: any, distance: any, precheck: any, role: any, vehicle_order: any;
@@ -3138,13 +2960,11 @@ export class AIHuman {
             this.switch_task_think();
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_exit_vehicle() {
         // Exit current vehicle and return to regular AI behavior
         let
             vehicle_role: any,
             spawn_coords: any,
-            distance_to_spawn: any,
             retreat_distance: any,
             vec_to_spawn: any,
             vec_normalized: any,
@@ -3181,7 +3001,6 @@ export class AIHuman {
                 // different reaction if the vehicle is disabled
                 if (vehicle_role.vehicle.ai.vehicle_disabled) {
                     spawn_coords = this.squad.faction_tactical.spawn_location;
-                    distance_to_spawn = math_2d.get_distance(this.owner.world_coords, spawn_coords);
                     // only want to move away slightly before re-engaging
                     if ((this.human_targets.length > 0)) {
                         retreat_distance = random.randint(100, 200);
@@ -3208,7 +3027,6 @@ export class AIHuman {
             this.owner.world_coords = [(this.owner.world_coords[0] + random.randint(5, 15)), (this.owner.world_coords[1] + random.randint(5, 15))];
         }
     }
-    // ---------------------------------------------------------------------------
     next_loot_container(wait_when_done: any) {
         // finish the current container and open the next one in the queue.
         // 
@@ -3250,7 +3068,6 @@ export class AIHuman {
             this.switch_task_think();
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_loot_container() {
         // loot a container or object with ai.inventory
         let
@@ -3379,7 +3196,6 @@ export class AIHuman {
         // the distance is intermediate. we still want to pick the item up
         this.switch_task_move_to_location(container.world_coords, null);
     }
-    // ---------------------------------------------------------------------------
     update_task_mechanic() {
         // update task mechanic
         let current_vehicle: any, distance: any, b: any;
@@ -3419,7 +3235,6 @@ export class AIHuman {
         this.memory["task_mechanic"]["current_vehicle"] = null;
         this.owner.world.mechanic_fixes += 1;
     }
-    // ---------------------------------------------------------------------------
     update_task_medic() {
         // update task medic
         let patient: any, distance: any;
@@ -3456,7 +3271,6 @@ export class AIHuman {
         this.speak("You will live soldier. All patched up.");
         this.owner.world.medic_heals += 1;
     }
-    // ---------------------------------------------------------------------------
     update_task_move_to_location() {
         // update task
         let last_think_time: any, think_interval: any, distance: any, b: any, vehicle_order: any;
@@ -3518,14 +3332,12 @@ export class AIHuman {
             }
         } else {
             // -- walk --
-            // move
             this.owner.world_coords = math_2d.moveTowardsTarget(this.get_calculated_speed(), this.owner.world_coords, this.memory["task_move_to_location"]["destination"], this.owner.world.time_passed_seconds);
             // add some fatigue
             this.fatigue += (this.fatigue_add_rate * this.owner.world.time_passed_seconds);
             py_mark_float(this, "fatigue");
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_get_object_from_human() {
         // walk to a soldier and take a specific object from their inventory
         let human: any, obj: any, distance: any;
@@ -3550,7 +3362,6 @@ export class AIHuman {
         delete this.memory["task_get_object_from_human"];
         this.switch_task_think();
     }
-    // ---------------------------------------------------------------------------
     update_task_out_of_ammo() {
         // resupply the primary gun from the squad, or replace the gun
         let human: any, magazine: any, containers: any, gun: any;
@@ -3598,7 +3409,6 @@ export class AIHuman {
         }
         this.switch_task_think();
     }
-    // ---------------------------------------------------------------------------
     update_task_pickup_objects() {
         // Pick up and process nearby objects from task memory
         let
@@ -3662,12 +3472,10 @@ export class AIHuman {
             this.switch_task_wait(random.randint(5, 15));
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_player_control() {
         // Handle player control for AI human
         // controls got moved to world. nothing left over here for now
     }
-    // ---------------------------------------------------------------------------
     update_task_reload() {
         // Reload weapon from task memory
         // this is used to reload a hand held gun or at weapon
@@ -3677,7 +3485,6 @@ export class AIHuman {
             this.switch_task_think();
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_sit_down() {
         // update task_sit_down
         let recent_fire: any, distance: any, temp: any;
@@ -3723,7 +3530,6 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_think() {
         // task think - thinking about what to do next
         let
@@ -3977,7 +3783,6 @@ export class AIHuman {
         // ! NOTE Squad Lead will never get this far
         this.switch_task_think_idle();
     }
-    // ---------------------------------------------------------------------------
     update_task_think_idle() {
         // update task_think_idle
         let decision: any, coords: any, containers: any, b: any;
@@ -4016,14 +3821,12 @@ export class AIHuman {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_wait() {
         // update task wait
         if ((this.owner.world.world_seconds > this.memory["task_wait"]["end_time"])) {
             this.switch_task_think();
         }
     }
-    // -----------------------------------------------------------------------
     use_medical_object(medical: any) {
         // Apply medical object effects to heal or treat damage
         // MEDICAL - a medical object

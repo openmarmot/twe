@@ -1,9 +1,3 @@
-/**
- * german_field_shovel object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../../engine/world_object.js";
 import { AIThrowable } from "../../../ai/ai_throwable.js";

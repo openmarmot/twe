@@ -1,9 +1,3 @@
-/**
- * concrete_square object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../world_object.js";
 import { AINone } from "../../../ai/ai_none.js";
 import { register_object } from "../../object_registry.js";

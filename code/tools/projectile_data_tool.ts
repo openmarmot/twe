@@ -17,7 +17,6 @@
  * click a round to plot it. shift-click or right-click adds it to the comparison.
  */
 
-// import built in modules
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -102,14 +101,12 @@ function code_directory(): string {
     return path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 }
 
-// ------------------------------------------------------------------------------
 export function database_path(): string {
     // default game_data.ts next to this script's code directory
     const code_dir = code_directory();
     return path.join(code_dir, "data", "game_data.ts");
 }
 
-// ------------------------------------------------------------------------------
 export function load_projectiles(db_path?: string): any[] {
     // read projectile_data. one dict per row, plus a pen list aligned to RANGE_COLUMNS
     const data_path = db_path === undefined ? database_path() : db_path;
@@ -175,7 +172,6 @@ export function load_projectiles(db_path?: string): any[] {
     return rows;
 }
 
-// ------------------------------------------------------------------------------
 export function format_diameter(value: any): string {
     // 7.62 stays 7.62, 88 stays 88
     let text = py_fixed(py_float(value), 2);
@@ -188,7 +184,6 @@ export function format_diameter(value: any): string {
     return text;
 }
 
-// ------------------------------------------------------------------------------
 export function heat_color(value: any): number[] {
     // fixed color scale so 80 mm looks the same in every view
     if (value === null || value === undefined || value <= 0) {
@@ -226,7 +221,6 @@ export function heat_color(value: any): number[] {
     return stops[stops.length - 1][1];
 }
 
-// ------------------------------------------------------------------------------
 export function readable_ink(color: number[]): number[] {
     // dark text on pale cells, light text on deep red
     const luminance = (color[0] * 0.30) + (color[1] * 0.59) + (color[2] * 0.11);
@@ -236,7 +230,6 @@ export function readable_ink(color: number[]): number[] {
     return INK;
 }
 
-// ------------------------------------------------------------------------------
 export function text_width(font: any, text: string): number {
     if (text === "") {
         return 0;
@@ -244,7 +237,6 @@ export function text_width(font: any, text: string): number {
     return font.get_rect(text).width;
 }
 
-// ------------------------------------------------------------------------------
 export function fit_text(font: any, text: any, max_width: number): string {
     // truncate with an ellipsis so a label stays inside its cell
     if (text === null || text === undefined) {
@@ -260,7 +252,6 @@ export function fit_text(font: any, text: any, max_width: number): string {
     return trimmed + "...";
 }
 
-// ------------------------------------------------------------------------------
 export function wrap_text(font: any, text: string, max_width: number): string[] {
     // word wrap. long single words are truncated
     const lines = [];
@@ -289,7 +280,6 @@ export function wrap_text(font: any, text: string, max_width: number): string[] 
     return lines;
 }
 
-// ------------------------------------------------------------------------------
 export function curve_flags(row: any): string[] {
     // short review notes that are properties of the stored columns
     const flags = [];
@@ -307,7 +297,6 @@ export function curve_flags(row: any): string[] {
     return flags;
 }
 
-// ------------------------------------------------------------------------------
 export function series_end(pen: any[]): number {
     // last index to draw. keep the first zero so the drop off the chart is visible
     let any_positive = false;
@@ -327,7 +316,6 @@ export function series_end(pen: any[]): number {
     return Math.min(pen.length - 1, last + 1);
 }
 
-// ------------------------------------------------------------------------------
 export function axis_max(peak: number): number {
     // round the penetration axis up so small arms and cannon shots both read.
     //
@@ -343,7 +331,6 @@ export function axis_max(peak: number): number {
     return py_int(math.ceil(padded / 50.0) * 50);
 }
 
-// ------------------------------------------------------------------------------
 export function y_tick_step(y_max: number): number {
     if (y_max <= 20) {
         return 5;
@@ -357,7 +344,6 @@ export function y_tick_step(y_max: number): number {
     return 50;
 }
 
-// ------------------------------------------------------------------------------
 export function draw_dashed_hline(surface: any, color: any, x0: number, x1: number, y: number, dash: number = 7, gap: number = 5): void {
     let x = py_int(x0);
     x1 = py_int(x1);
@@ -368,7 +354,6 @@ export function draw_dashed_hline(surface: any, color: any, x0: number, x1: numb
     }
 }
 
-// ------------------------------------------------------------------------------
 export class ProjectileReview {
     // pygame browser for projectile_data penetration columns
 
@@ -441,7 +426,6 @@ export class ProjectileReview {
         this.font_value = pygame.freetype.SysFont(null, 16);
     }
 
-    // --------------------------------------------------------------------------
     sort_value(row: any): any {
         const key = this.sort_column;
         if (key === "name") {
@@ -472,14 +456,12 @@ export class ProjectileReview {
         return row["name"].toLowerCase();
     }
 
-    // --------------------------------------------------------------------------
     ordered_rows(): any[] {
         const rows = this.rows.slice();
         py_sort_inplace(rows, (row: any) => [this.sort_value(row), row["name"].toLowerCase()], this.sort_reverse);
         return rows;
     }
 
-    // --------------------------------------------------------------------------
     matches(row: any, query: string): boolean {
         const haystack = [
             row["name"],
@@ -494,7 +476,6 @@ export class ProjectileReview {
         return py_in(haystack, query);
     }
 
-    // --------------------------------------------------------------------------
     filtered_rows(): any[] {
         const query = this.filter_text.trim().toLowerCase();
         const result = [];
@@ -519,7 +500,6 @@ export class ProjectileReview {
         return result;
     }
 
-    // --------------------------------------------------------------------------
     rows_on_screen(): number {
         if (this.mode === "table") {
             return Math.max(1, py_floordiv(BODY_H - TABLE_HEADER_H, TABLE_ROW_H));
@@ -527,7 +507,6 @@ export class ProjectileReview {
         return Math.max(1, py_floordiv(BODY_H - LIST_HEADER_H, LIST_ROW_H));
     }
 
-    // --------------------------------------------------------------------------
     clamp_scroll(): void {
         const window = this.rows_on_screen();
         const limit = Math.max(0, this.filtered_rows().length - window);
@@ -539,7 +518,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     reveal_focus(): void {
         const filtered = this.filtered_rows();
         const names = [];
@@ -558,7 +536,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     move_focus(delta: number): void {
         const rows = this.filtered_rows();
         if (!py_bool(rows)) {
@@ -581,14 +558,12 @@ export class ProjectileReview {
         this.reveal_focus();
     }
 
-    // --------------------------------------------------------------------------
     plot_only(name: string): void {
         this.plotted = [name];
         this.focus_name = name;
         this.status = "";
     }
 
-    // --------------------------------------------------------------------------
     plot_toggle(name: string): void {
         this.focus_name = name;
         if (py_in(this.plotted, name)) {
@@ -604,7 +579,6 @@ export class ProjectileReview {
         this.status = "";
     }
 
-    // --------------------------------------------------------------------------
     plot_visible(): void {
         const rows = this.filtered_rows();
         if (!py_bool(rows)) {
@@ -627,7 +601,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     color_for(name: string): any {
         if (!py_in(this.plotted, name)) {
             return null;
@@ -635,7 +608,6 @@ export class ProjectileReview {
         return PLOT_COLORS[this.plotted.indexOf(name) % PLOT_COLORS.length];
     }
 
-    // --------------------------------------------------------------------------
     set_sort(key: string): void {
         if (this.sort_column === key) {
             this.sort_reverse = !this.sort_reverse;
@@ -647,7 +619,6 @@ export class ProjectileReview {
         this.scroll = 0;
     }
 
-    // --------------------------------------------------------------------------
     mark_header(rect: any, key: string): void {
         // tint the sorted column. a text arrow does not fit in the range columns
         if (this.sort_column !== key) {
@@ -660,7 +631,6 @@ export class ProjectileReview {
         );
     }
 
-    // --------------------------------------------------------------------------
     hit(pos: any): any[] {
         for (let i = this.hot.length - 1; i >= 0; i--) {
             const rect = this.hot[i][0];
@@ -673,7 +643,6 @@ export class ProjectileReview {
         return [null, null];
     }
 
-    // --------------------------------------------------------------------------
     handle_click(pos: any, toggle: boolean): void {
         const hit = this.hit(pos);
         const action = hit[0];
@@ -708,7 +677,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     handle_event(event: any): void {
         if (event.type === pygame.QUIT) {
             this.quit = true;
@@ -794,7 +762,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     blit(font: any, text: any, pos: any, color: any): number {
         if (text === null || text === undefined || text === "") {
             return 0;
@@ -805,7 +772,6 @@ export class ProjectileReview {
         return rendered.get_width();
     }
 
-    // --------------------------------------------------------------------------
     blit_in(font: any, text: any, rect: any, color: any, align: string): void {
         if (text === null || text === undefined) {
             text = "";
@@ -824,7 +790,6 @@ export class ProjectileReview {
         this.screen.blit(rendered, [x, y]);
     }
 
-    // --------------------------------------------------------------------------
     chip(label: string, x: number, y: number, active: boolean, action: any, payload: any): number {
         const width = text_width(this.font, label) + 18;
         // border_radius is pygame's 5th positional (width stays 0, filled)
@@ -848,7 +813,6 @@ export class ProjectileReview {
         return width;
     }
 
-    // --------------------------------------------------------------------------
     render_top(): void {
         this.blit(this.font_title, "projectile data", [MARGIN, 12], INK);
         const shown = this.filtered_rows().length;
@@ -935,7 +899,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     list_header_rects(panel: any): any[] {
         // column headers inside the round list. values are (key, label, rect)
         const y = panel.y;
@@ -959,7 +922,6 @@ export class ProjectileReview {
         return headers;
     }
 
-    // --------------------------------------------------------------------------
     render_list(): void {
         const panel = pygame.Rect(MARGIN, BODY_Y, LIST_W, BODY_H);
         pygame.draw.rect(this.screen, PANEL, panel);
@@ -1046,7 +1008,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     table_columns(panel: any): any[] {
         const range_w = 50;
         const range_total = range_w * RANGE_COLUMNS.length;
@@ -1083,7 +1044,6 @@ export class ProjectileReview {
         return laid;
     }
 
-    // --------------------------------------------------------------------------
     render_table(): void {
         const panel = pygame.Rect(MARGIN, BODY_Y, SCREEN_W - MARGIN * 2, BODY_H);
         pygame.draw.rect(this.screen, PANEL, panel);
@@ -1166,7 +1126,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     layout_legend(width: number): any[] {
         const chips = [];
         if (!py_bool(this.plotted)) {
@@ -1193,7 +1152,6 @@ export class ProjectileReview {
         return [chips, y + line_h];
     }
 
-    // --------------------------------------------------------------------------
     hover_column(pos: any): any {
         const box = this.plot_box;
         if (box === null || box === undefined || box.collidepoint(pos) === false) {
@@ -1218,14 +1176,12 @@ export class ProjectileReview {
         return nearest;
     }
 
-    // --------------------------------------------------------------------------
     chart_point(box: any, y_max: number, distance: number, pen: number): number[] {
         const x = box.x + (distance / RANGE_COLUMNS[RANGE_COLUMNS.length - 1]) * box.width;
         const y = box.bottom - (pen / y_max) * box.height;
         return [py_int(x), py_int(y)];
     }
 
-    // --------------------------------------------------------------------------
     render_chart(): void {
         const panel = pygame.Rect(MARGIN + LIST_W + 10, BODY_Y, SCREEN_W - LIST_W - MARGIN * 2 - 10, BODY_H);
         pygame.draw.rect(this.screen, PANEL, panel);
@@ -1379,7 +1335,6 @@ export class ProjectileReview {
         this.render_hover(plot, y_max);
     }
 
-    // --------------------------------------------------------------------------
     render_hover(plot: any, y_max: number): void {
         if (this.hover_distance === null || this.hover_distance === undefined || this.mode !== "curves") {
             return;
@@ -1418,7 +1373,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     render_detail(): void {
         const rect = pygame.Rect(MARGIN, DETAIL_Y, SCREEN_W - MARGIN * 2, DETAIL_H);
         pygame.draw.rect(this.screen, PANEL, rect);
@@ -1492,7 +1446,6 @@ export class ProjectileReview {
         }
     }
 
-    // --------------------------------------------------------------------------
     render_help(): void {
         if (py_bool(this.status)) {
             this.blit(this.font_small, this.status, [MARGIN, SCREEN_H - 18], WARN);
@@ -1507,7 +1460,6 @@ export class ProjectileReview {
         this.blit(this.font_small, help_text, [MARGIN, SCREEN_H - 18], MUTED);
     }
 
-    // --------------------------------------------------------------------------
     render(): void {
         this.hot = [];
         this.clamp_scroll();
@@ -1528,14 +1480,12 @@ export class ProjectileReview {
     }
 }
 
-// ------------------------------------------------------------------------------
 export function print_usage(): void {
     console.log("Usage: node ts_build/code/tools/projectile_data_tool.js");
     console.log("  http://127.0.0.1:8080/play.html?tool=projectile_data_tool");
     console.log("Opens a chart and table of projectile_data penetration columns.");
 }
 
-// ------------------------------------------------------------------------------
 export function run_check(tool: ProjectileReview, folder: string): void {
     // draw a few views to png files without opening a window
     tool.plot_only("PzGr39_75_L48");
@@ -1570,7 +1520,6 @@ export function run_check(tool: ProjectileReview, folder: string): void {
     console.log("rounds " + String(tool.rows.length));
 }
 
-// ------------------------------------------------------------------------------
 export function main(argv?: string[]): void {
     const args = argv === undefined ? process.argv.slice(2) : argv;
     let check = false;

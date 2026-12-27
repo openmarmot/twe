@@ -27,12 +27,9 @@ import { py_round, py_mod, py_floordiv, py_bool, PyError } from "../ts_compat/py
 // velocity of gravity in meters/second
 export const GRAVITY = -9.8;
 
-export const cache_check: any[] = [];
-
 const _HEADING_CACHE_MAX = 2000;
 const _heading_cache = new Map<number, [number, number]>();
 
-// ------------------------------------------------------------------------------
 export function calculate_acceleration(force: number, rolling_resistance: number, drag_coefficient: number, air_density: number, frontal_area: number, mass: number, velocity: number, g: number = 9.81): number {
     // Calculate acceleration based on net force, including velocity-dependent drag.
     // force: engine force in Newtons
@@ -75,7 +72,6 @@ export function calculate_acceleration(force: number, rolling_resistance: number
     return acceleration;
 }
 
-// ------------------------------------------------------------------------------
 export function get_collision_half_extents(wo: any): [number, number] {
     // estimate local half-length (x) and half-width (y) from collision geometry
     // empty list is false in Python, so an empty bounding_circles falls through
@@ -94,7 +90,6 @@ export function get_collision_half_extents(wo: any): [number, number] {
     return [r, r];
 }
 
-// ------------------------------------------------------------------------------
 export function _aabb_entry_side(lx: number, ly: number, dx: number, dy: number, hx: number, hy: number): string | null {
     // which AABB face a ray entered, given a hit point (possibly inside).
     //
@@ -157,7 +152,6 @@ export function _aabb_entry_side(lx: number, ly: number, dx: number, dy: number,
     return best_side;
 }
 
-// ------------------------------------------------------------------------------
 export function calculate_hit_side_with_local(
     vehicle_angle: number,
     projectile_angle: number,
@@ -199,7 +193,6 @@ export function calculate_hit_side_with_local(
     return [side, relative_angle, lx, ly, dx, dy];
 }
 
-// ------------------------------------------------------------------------------
 export function calculate_hit_side(
     vehicle_angle: number,
     projectile_angle: number,
@@ -250,7 +243,6 @@ export function calculate_hit_side(
     return [side, relative_angle];
 }
 
-// ------------------------------------------------------------------------------
 export function calculate_offset_coords_and_rotation(base_coords: number[], base_rotation: number, offset_obj_coords: number[], offset_obj_rotation: number): [number[], number] {
     // for when you have two objects, and want to get the coords and rotation of one relative to the other
 
@@ -269,7 +261,6 @@ export function calculate_offset_coords_and_rotation(base_coords: number[], base
     return [true_offset, true_offset_rot];
 }
 
-// ------------------------------------------------------------------------------
 export function calculate_relative_position(coords: number[], rotation: number, offset: number[]): number[] {
     // calculate a position based on a offset and a given coordinate and rotation
     const rotated_offset = get_vector_rotation(offset, rotation);
@@ -277,7 +268,6 @@ export function calculate_relative_position(coords: number[], rotation: number, 
     return relative_position;
 }
 
-// ------------------------------------------------------------------------------
 export function check_collision_bounding_circles(collision_coord: number[], collision_object: any): boolean {
     for (const circle of collision_object.bounding_circles) {
         const adjusted_coords = calculate_relative_position(collision_object.world_coords, collision_object.rotation_angle, circle[0]);
@@ -290,7 +280,6 @@ export function check_collision_bounding_circles(collision_coord: number[], coll
     return false;
 }
 
-// ------------------------------------------------------------------------------
 export function checkCollisionCircleOneResult(wo: any, collision_list: any[], ignore_list: any[]): any {
     // wo - (worldobject)the object possibly doing the colliding
     // collision_list - (list[worldobject] a list of all possible objects that
@@ -322,7 +311,6 @@ export function checkCollisionCircleOneResult(wo: any, collision_list: any[], ig
     return null;
 }
 
-// ------------------------------------------------------------------------------
 export function checkCollisionCircleCoordsAllResults(world_coords: number[], collision_range: number, collision_list: any[], ignore_list: any[]): any[] {
     // modified collision checkt that uses a world_coords instead of an object
     // collision_range replaces wo.collision_radius
@@ -341,7 +329,6 @@ export function checkCollisionCircleCoordsAllResults(world_coords: number[], col
     return collided;
 }
 
-// ------------------------------------------------------------------------------
 export function get_distance(coords1: number[], coords2: number[]): number {
     // get the distance between two sets of coordinates
     const x = coords1[0] - coords2[0];
@@ -351,7 +338,6 @@ export function get_distance(coords1: number[], coords2: number[]): number {
     return distance;
 }
 
-// ------------------------------------------------------------------------------
 export function ray_circle_entry_t(
     ox: number,
     oy: number,
@@ -406,7 +392,6 @@ export function ray_circle_entry_t(
     return t;
 }
 
-// ------------------------------------------------------------------------------
 export function segment_intersects_circle(p1: number[], p2: number[], center: number[], radius: number): boolean {
     // True if line segment p1-p2 intersects or touches a circle.
     //
@@ -442,7 +427,6 @@ export function segment_intersects_circle(p1: number[], p2: number[], center: nu
     return (closest_x * closest_x + closest_y * closest_y) <= radius_sq;
 }
 
-// ------------------------------------------------------------------------------
 export function ensure_building_collision_cache(building: any): void {
     // Buildings keep a fixed wall layout, so footprint and interior bounds
     // are computed once and reused by LOS and projectile collision.
@@ -490,7 +474,6 @@ export function ensure_building_collision_cache(building: any): void {
     building._collision_cache_ready = true;
 }
 
-// ------------------------------------------------------------------------------
 export function building_footprint_radius(building: any): number {
     // Broadphase radius that covers collision_radius and every rotated wall
     // circle. Corners of rectangular buildings can sit past collision_radius.
@@ -498,7 +481,6 @@ export function building_footprint_radius(building: any): number {
     return building.footprint_radius;
 }
 
-// ------------------------------------------------------------------------------
 export function world_to_building_local(coords: number[], building: any): number[] {
     // Inverse of calculate_relative_position for this building's rotation.
     const dx = coords[0] - building.world_coords[0];
@@ -512,7 +494,6 @@ export function world_to_building_local(coords: number[], building: any): number
     ];
 }
 
-// ------------------------------------------------------------------------------
 function local_ray_hits_wall(building: any, lx: number, ly: number, dx: number, dy: number, max_t: number): boolean {
     // True if a local-frame ray hits any wall circle before max_t.
     for (const circle of building.bounding_circles) {
@@ -538,7 +519,6 @@ function local_ray_hits_wall(building: any, lx: number, ly: number, dx: number, 
     return false;
 }
 
-// ------------------------------------------------------------------------------
 export function point_inside_building(coords: number[], building: any): boolean {
     // True only when the point is inside the wall-enclosed interior.
     // collision_radius and building_list are too wide: they include ground
@@ -580,7 +560,6 @@ export function point_inside_building(coords: number[], building: any): boolean 
     return enclosed >= 3;
 }
 
-// ------------------------------------------------------------------------------
 export function segment_hits_building(p1: number[], p2: number[], building: any): boolean {
     // True if segment p1-p2 hits a building wall.
     //
@@ -612,7 +591,6 @@ export function segment_hits_building(p1: number[], p2: number[], building: any)
     );
 }
 
-// ------------------------------------------------------------------------------
 export function get_column_coords(initial_coords: number[], diameter: number, count: number, rotation_degrees: number, width: number): number[][] {
     // Returns an array of world coordinates to arrange 'count' of objects in columns.
     // The columns are rotated by 'rotation_degrees' and have 'width' number of objects wide.
@@ -654,7 +632,6 @@ export function get_column_coords(initial_coords: number[], diameter: number, co
     return coords;
 }
 
-// ------------------------------------------------------------------------------
 export function get_grid_coords(initial_coords: number[], diameter: number, count: number): number[][] {
     // returns an array of world_coords to grid spawn a 'count' of objects.
     const grid_coords: number[][] = [];
@@ -675,7 +652,6 @@ export function get_grid_coords(initial_coords: number[], diameter: number, coun
     return grid_coords;
 }
 
-// ------------------------------------------------------------------------------
 export function get_heading_vector(location: number[], destination: number[]): number[] {
     // normalized vector representing the heading (direction) to a target
 
@@ -686,7 +662,6 @@ export function get_heading_vector(location: number[], destination: number[]): n
     return heading;
 }
 
-// --------------------------------------------------------------------------------
 function _heading_from_rotation_cached(rotation: number): [number, number] {
     // cached pure result as a tuple so the cache never holds a shared mutable list
     const key = Object.is(rotation, -0) ? 0 : rotation;
@@ -714,14 +689,12 @@ function _heading_from_rotation_cached(rotation: number): [number, number] {
     return result;
 }
 
-// --------------------------------------------------------------------------------
 export function get_heading_from_rotation(rotation: number): number[] {
     // normalized heading vector for a rotation (degrees). always a fresh list.
     const h = _heading_from_rotation_cached(rotation);
     return [h[0], h[1]];
 }
 
-// ------------------------------------------------------------------------------
 export function get_normalized(vec2: number[]): number[] {
     const l = math.sqrt(vec2[0] * vec2[0] + vec2[1] * vec2[1]);
     // Python catches ZeroDivisionError and returns [0., 0.].
@@ -732,12 +705,10 @@ export function get_normalized(vec2: number[]): number[] {
     return [vec2[0] / l, vec2[1] / l];
 }
 
-// ------------------------------------------------------------------------------
 export function get_normalized_angle(degrees: number): number {
     return py_round(py_mod(degrees, 360), 2);
 }
 
-// ------------------------------------------------------------------------------
 export function get_optimal_column_count(amount: number): number {
     // Calculates an optimal column count that balances columns and rows
 
@@ -766,7 +737,6 @@ function cell_key(cx: number, cy: number): string {
     return cx + "," + cy;
 }
 
-// ------------------------------------------------------------------------------
 // grok4 came up with this after a good 5 minutes of thinking and web search.
 // seems faster..
 export function get_random_constrained_coords_v2(starting_coordinate: number[], max_size: number, minimum_separation: number, count: number, avoid_coords_in: any, avoid_coords_separation: number): number[][] {
@@ -913,7 +883,6 @@ export function get_random_constrained_coords_v2(starting_coordinate: number[], 
     throw new PyError("ValueError", "Failed to generate " + count + " coordinates after " + retries + " retries with max_size up to " + current_max_size + ".");
 }
 
-// ------------------------------------------------------------------------------
 export function get_rotation(coords: number[], target_coords: number[]): number {
     // get rotation angle from one set of coordinates to another
     const delta_x = coords[0] - target_coords[0];
@@ -928,12 +897,10 @@ export function get_rotation(coords: number[], target_coords: number[]): number 
     return get_normalized_angle(angle_deg);
 }
 
-// ------------------------------------------------------------------------------
 export function get_round_vector_2(vector: number[]): number[] {
     return [py_round(vector[0], 2), py_round(vector[1], 2)];
 }
 
-// ------------------------------------------------------------------------------
 export function get_transfer_results(source_amount: number, destination_amount: number, destination_maximum: number): [number, number] {
     // get resulting numbers from transfering an amount of something somewhere else
 
@@ -951,19 +918,16 @@ export function get_transfer_results(source_amount: number, destination_amount: 
     return [source_amount, destination_amount];
 }
 
-// ------------------------------------------------------------------------------
 export function get_vector_addition(first_vec: number[], second_vec: number[]): number[] {
     // add together two vector 2s
     const result = [first_vec[0] + second_vec[0], first_vec[1] + second_vec[1]];
     return result;
 }
 
-// ------------------------------------------------------------------------------
 export function get_vector_length(vec2: number[]): number {
     return math.sqrt(vec2[0] * vec2[0] + vec2[1] * vec2[1]);
 }
 
-// ------------------------------------------------------------------------------
 export function get_vector_rotation(vector: number[], angle_degrees: number): number[] {
     // note this is adjusted to match how in game coordinates work
     // in the original code x and y were flipped
@@ -977,7 +941,6 @@ export function get_vector_rotation(vector: number[], angle_degrees: number): nu
     return [x, y];
 }
 
-// ------------------------------------------------------------------------------
 export function moveAlongVector(speed: number, location: number[], heading: number[], time_passed: number): number[] {
     // returns a location vector that has been moved along a heading vector
     const travel_distance = speed * time_passed;
@@ -985,7 +948,6 @@ export function moveAlongVector(speed: number, location: number[], heading: numb
     return get_round_vector_2([location[0] + change[0], location[1] + change[1]]);
 }
 
-// ------------------------------------------------------------------------------
 export function moveTowardsTarget(speed: number, location: number[], destination: number[], time_passed: number): number[] {
     const vec_to_dest = [destination[0] - location[0], destination[1] - location[1]];
     const distance = get_vector_length(vec_to_dest);
@@ -996,13 +958,11 @@ export function moveTowardsTarget(speed: number, location: number[], destination
     return get_round_vector_2([location[0] + change[0], location[1] + change[1]]);
 }
 
-// ------------------------------------------------------------------------------
 export function randomize_coordinates(coords: number[], amount: number): number[] {
     // randomize a set of coordinates [x,y] and return the results
     return [coords[0] + Number(random.randint(-amount, amount)), coords[1] + Number(random.randint(-amount, amount))];
 }
 
-// ------------------------------------------------------------------------------
 export function randomize_position_and_rotation(worldobj: any, amount: number = 15): void {
     // takes a world object and randomizes the rotation and position
     const w = worldobj.world_coords;
@@ -1011,7 +971,6 @@ export function randomize_position_and_rotation(worldobj: any, amount: number = 
     worldobj.reset_image = true;
 }
 
-// ------------------------------------------------------------------------------
 export function regress_to_zero(v: number | null = null, time_passed: number | null = null, dead_zone: number = 0.05): number {
     // regress a variable to zero over time.
     // clamp to zero before the dead-zone check so a large timestep cannot

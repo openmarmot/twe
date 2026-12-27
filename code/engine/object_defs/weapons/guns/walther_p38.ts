@@ -1,9 +1,3 @@
-/**
- * walther_p38 object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../../ts_compat/random.js";
 import { WorldObject } from "../../../../engine/world_object.js";
 import { AIGun } from "../../../../ai/ai_gun.js";

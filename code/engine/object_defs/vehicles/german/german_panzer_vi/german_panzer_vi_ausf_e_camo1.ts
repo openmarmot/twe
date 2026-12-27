@@ -1,10 +1,3 @@
-/**
- * 
- * german_panzer_vi_ausf_e_camo1 object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_get } from "../../../../../ts_compat/py_runtime.js";
 import * as world_builder from "../../../../../engine/world_builder.js";
 import { register_object } from "../../../../../engine/object_registry.js";

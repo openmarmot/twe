@@ -1,10 +1,3 @@
-/**
- * 
- * soviet_dodge_g505_wc object definition
- * 
- * repo : https://github.com/openmarmot/twe
- */
-
 import { py_float, py_get } from "../../../../../ts_compat/py_runtime.js";
 import { py_range } from "../../../../../ts_compat/python_semantics.js";
 import * as random from "../../../../../ts_compat/random.js";

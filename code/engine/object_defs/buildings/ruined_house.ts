@@ -1,9 +1,3 @@
-/**
- * ruined_house object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../world_object.js";
 import { AIBuilding } from "../../../ai/ai_building.js";
 import { register_object } from "../../object_registry.js";

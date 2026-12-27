@@ -24,7 +24,6 @@ export class AIWearable {
         this.armor['rear'] = [0, 0, 0];
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
     }

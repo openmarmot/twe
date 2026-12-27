@@ -30,7 +30,6 @@ export class AIBattery {
         this.health = 1;
     }
 
-    // ---------------------------------------------------------------------------
     discharge(amount_ah: number, amount_is_float: boolean = false): void {
         // discharge battery
         // note amount_ah should already be normalized for time_passed
@@ -53,7 +52,6 @@ export class AIBattery {
         }
     }
 
-    // ---------------------------------------------------------------------------
     recharge(amount_ah: number, amount_is_float: boolean = false): void {
         // recharge battery
         // note amount_ah should already be normalized for time_passed
@@ -81,7 +79,6 @@ export class AIBattery {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // updates battery
         // all logic got moved to subfunctions

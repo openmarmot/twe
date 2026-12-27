@@ -1,9 +1,3 @@
-/**
- * small_blood object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../world_object.js";
 import { AIAnimatedSprite } from "../../../ai/ai_animated_sprite.js";

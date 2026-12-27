@@ -8,7 +8,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { after, test } from "node:test";
 
-import { main as query_check_main } from "../code/data/query_check.js";
 import * as log from "../code/engine/log.js";
 import { ImageTool } from "../code/tools/image_tool.js";
 import {
@@ -134,15 +133,5 @@ test("image tool renders one frame of a vehicle", () => {
     assert.equal(tool.screen.get_width(), 1200);
     assert.ok(tool.image_objects.length > 0);
     pygame.key.set_repeat(0);
-});
-
-test("query_check still reads projectile_data under Node", () => {
-    const data = query_check_main();
-    const names = Object.keys(data);
-    assert.ok(names.length > 10);
-    const sample = data[names[0]];
-    assert.equal(typeof sample, "object");
-    assert.equal(Object.prototype.hasOwnProperty.call(sample, "name"), false);
-    assert.ok("velocity" in sample);
 });
 

@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
 import * as math_2d from "../engine/math_2d.js";
@@ -118,7 +112,6 @@ export class AIThrowable {
         this.vehicle = null;
     }
 
-    //---------------------------------------------------------------------------
     handle_explosion(): void {
         // handles all the various explosion types and effects
 
@@ -139,7 +132,6 @@ export class AIThrowable {
         this.owner.world.remove_queue.push(this.owner);
     }
 
-    //---------------------------------------------------------------------------
     explode(): void {
         let fragment_range = null;
         if (this.fragment_range > 0) {
@@ -159,7 +151,6 @@ export class AIThrowable {
         );
     }
 
-    //---------------------------------------------------------------------------
     set_flight_distance(distance: number): void {
         // land a time-fuse grenade at distance. contact weapons are unchanged.
         if (this.has_fuse === false || this.explode_on_contact) {
@@ -177,13 +168,11 @@ export class AIThrowable {
         this.max_flight_time = distance / this.max_speed;
     }
 
-    //---------------------------------------------------------------------------
     explode_flame(): void {
         const flame_radius = 20;
         this.owner.world.create_fire(this.owner.world_coords, this.flame_amount, flame_radius, 10, 5);
     }
 
-    //---------------------------------------------------------------------------
     explode_heat(): void {
         const target_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, 2);
         world_builder.spawn_flash(this.owner.world, this.owner.world_coords, math_2d.get_heading_from_rotation(this.owner.rotation_angle));
@@ -191,7 +180,6 @@ export class AIThrowable {
         world_builder.spawn_sparks(this.owner.world, this.owner.world_coords, random.randint(1, 5));
     }
 
-    //---------------------------------------------------------------------------
     redirect(target_coords: any): void {
         // redirect/rethrow after grenade has been thrown
         this.on_vehicle = false;
@@ -216,7 +204,6 @@ export class AIThrowable {
         this.ignore_list = [];
     }
 
-    //---------------------------------------------------------------------------
     throw(): void {
         // throw the object
         if (this.equipper !== null) {
@@ -237,7 +224,6 @@ export class AIThrowable {
         }
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
         // overrides base update
         const time_passed = this.owner.world.time_passed_seconds;

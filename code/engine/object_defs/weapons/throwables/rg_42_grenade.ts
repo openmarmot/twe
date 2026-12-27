@@ -1,9 +1,3 @@
-/**
- * rg_42_grenade object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../../ts_compat/random.js";
 import { WorldObject } from "../../../../engine/world_object.js";
 import { AIThrowable } from "../../../../ai/ai_throwable.js";
@@ -11,7 +5,6 @@ import { register_object } from "../../../../engine/object_registry.js";
 
 // 1 foot = 8.0608 game units, so 1 meter is 26.45 units.
 const METER: any = 26.45;
-
 
 export const create = register_object("rg_42_grenade")(function create(world: any, world_coords: any): any {
     const z: any = new WorldObject(world, ["rg_42_grenade"], AIThrowable);

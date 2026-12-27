@@ -85,15 +85,6 @@ export class Cursor {
         this._pos = this._rows.length;
         return rows;
     }
-
-    fetchone(): any {
-        if (this._pos >= this._rows.length) {
-            return null;
-        }
-        const row = this._rows[this._pos];
-        this._pos += 1;
-        return row;
-    }
 }
 
 const STATIC_TABLES: Record<string, { columns: string[], rows: any[] }> = {

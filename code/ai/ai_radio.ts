@@ -52,7 +52,6 @@ export class AIRadio {
         // "who you are sending to,who you are,the message,data"
     }
 
-    // ---------------------------------------------------------------------------
     receive_message(message: string): void {
         console.log("debug: received message: " + message);
         if (this.power_on) {
@@ -75,7 +74,6 @@ export class AIRadio {
         }
     }
 
-    // ---------------------------------------------------------------------------
     send_message(message: string): void {
         console.log("debug: sent message: " + message);
         if (this.power_on) {
@@ -84,7 +82,6 @@ export class AIRadio {
         }
     }
 
-    // ---------------------------------------------------------------------------
     turn_frequency_down(): void {
         if (this.current_frequency > this.frequency_range[0]) {
             this.current_frequency -= 1;
@@ -92,7 +89,6 @@ export class AIRadio {
         }
     }
 
-    // ---------------------------------------------------------------------------
     turn_frequency_up(): void {
         if (this.current_frequency < this.frequency_range[1]) {
             this.current_frequency += 1;
@@ -100,7 +96,6 @@ export class AIRadio {
         }
     }
 
-    // ---------------------------------------------------------------------------
     turn_power_on(): void {
         // reset receive queue
         this.receive_queue = [];
@@ -108,7 +103,6 @@ export class AIRadio {
         world_radio.add_radio(this.current_frequency, this.owner);
     }
 
-    // ---------------------------------------------------------------------------
     turn_power_off(): void {
         // reset receive queue
         this.receive_queue = [];
@@ -116,7 +110,6 @@ export class AIRadio {
         world_radio.remove_radio(this.owner);
     }
 
-    // ---------------------------------------------------------------------------
     update_electrical_system(): void {
 
         if (this.battery !== null) {
@@ -132,7 +125,6 @@ export class AIRadio {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
 
         if (this.power_on) {
@@ -140,5 +132,4 @@ export class AIRadio {
         }
     }
 
-    // ---------------------------------------------------------------------------
 }

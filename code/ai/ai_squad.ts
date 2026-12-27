@@ -76,7 +76,6 @@ export class AISquad {
         this.max_distance_vehicle = 300;
     }
 
-    //---------------------------------------------------------------------------
     field_commander(): any {
         // the living member with is_field_commander, or None
         for (const member of this.members) {
@@ -87,7 +86,6 @@ export class AISquad {
         return null;
     }
 
-    //---------------------------------------------------------------------------
     command_order_text(): any {
         // the field commander's current order, or None.
         //
@@ -113,7 +111,6 @@ export class AISquad {
         return text;
     }
 
-    //---------------------------------------------------------------------------
     add_to_squad(WORLD_OBJECT: any): void {
         //  add a world_object to the squad. DOES NOT SPAWN AT THE MOMENT
         if (WORLD_OBJECT.is_human) {

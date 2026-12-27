@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 //import built in modules
 
 //import custom packages
@@ -18,7 +12,6 @@ export class AIMapPointer {
         this.target_coords = null;
     }
 
-    //---------------------------------------------------------------------------
     update(): void {
         //  overrides base update
 
@@ -28,5 +21,4 @@ export class AIMapPointer {
         this.owner.reset_image = true;
     }
 
-    //---------------------------------------------------------------------------
 }

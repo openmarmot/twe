@@ -1,8 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- * notes :
- */
-
 import * as world_builder from "../engine/world_builder.js";
 
 export class AICoffeeGrinder {
@@ -12,7 +7,6 @@ export class AICoffeeGrinder {
         this.owner = owner;
     }
 
-    // ---------------------------------------------------------------------------
     grind(obj_to_grind: any): any {
         // takes obj_to_grind as input, returns the resulting object
         let z = null;
@@ -28,7 +22,6 @@ export class AICoffeeGrinder {
         return z;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // overrides base update
     }

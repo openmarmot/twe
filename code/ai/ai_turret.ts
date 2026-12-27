@@ -11,8 +11,6 @@ import * as log from "../engine/log.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
 import * as world_builder from "../engine/world_builder.js";
 
-// global variables
-
 function lists_equal(a: any, b: any): boolean {
     // Python list == compares values. JS === compares references.
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
@@ -119,7 +117,6 @@ export class AITurret {
         this.gun_sight = null;
     }
 
-    // ---------------------------------------------------------------------------
     calculate_accuracy(weapon: any): number {
         // calculate mechanical accuracy.
 
@@ -154,7 +151,6 @@ export class AITurret {
         return math_2d.get_rotation(this.owner.world_coords, far_coords);
     }
 
-    // ---------------------------------------------------------------------------
     event_collision(event_data: any): void {
         // handle collision events for the turret
 
@@ -259,7 +255,6 @@ export class AITurret {
         }
     }
 
-    // ---------------------------------------------------------------------------
     handle_event(event: any, event_data: any): void {
         // overrides base handle_event
         // EVENT - text describing event
@@ -280,7 +275,6 @@ export class AITurret {
         }
     }
 
-    // ---------------------------------------------------------------------------
     strike_turret_crew(projectile: any): boolean {
         // one pass of a projectile through the crew serving this turret.
         //
@@ -301,7 +295,6 @@ export class AITurret {
         return struck;
     }
 
-    // ---------------------------------------------------------------------------
     handle_spalling_damage(projectile: any, attempts: any = null, keep_all: boolean = false): number {
         // throw armor fragments at the crew serving this turret.
         //
@@ -340,7 +333,6 @@ export class AITurret {
         return spawned;
     }
 
-    // ---------------------------------------------------------------------------
     handle_rotate_left(): void {
         // handle left rotation input
         if (this.turret_jammed === false) {
@@ -348,7 +340,6 @@ export class AITurret {
         }
     }
 
-    // ---------------------------------------------------------------------------
     handle_rotate_right(): void {
         // handle right rotation input
         if (this.turret_jammed === false) {
@@ -356,7 +347,6 @@ export class AITurret {
         }
     }
 
-    // ---------------------------------------------------------------------------
     handle_fire(): boolean {
         // fire the primary weapon
         if (this.primary_weapon.ai.check_if_can_fire()) {
@@ -371,7 +361,6 @@ export class AITurret {
         return false;
     }
 
-    // ---------------------------------------------------------------------------
     handle_fire_coax(): boolean {
         // fire the coaxial weapon
         if (this.coaxial_weapon.ai.check_if_can_fire()) {
@@ -386,7 +375,6 @@ export class AITurret {
         return false;
     }
 
-    // ---------------------------------------------------------------------------
     handle_penetration(projectile: any, side: any, pen_value: any, armor_value: any, result: any): [string, boolean, boolean] {
         // handle projectile penetration of turret armor.
         //
@@ -503,7 +491,6 @@ export class AITurret {
         return [result, into_hull, internal];
     }
 
-    // ---------------------------------------------------------------------------
     handle_non_penetration(
         projectile: any, side: any, pen_value: any, armor_value: any, spaced_effect: any, result: any
     ): string {
@@ -531,7 +518,6 @@ export class AITurret {
         return result;
     }
 
-    // ---------------------------------------------------------------------------
     neutral_controls(): void {
         // return controls to neutral over time
 
@@ -545,7 +531,6 @@ export class AITurret {
         }
     }
 
-    // ---------------------------------------------------------------------------
     sync_to_vehicle(): void {
         // attach turret to current vehicle position/rotation.
         //
@@ -573,7 +558,6 @@ export class AITurret {
         this.last_vehicle_rotation = this.vehicle.rotation_angle;
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         // update the turret state
 
@@ -582,7 +566,6 @@ export class AITurret {
         this.neutral_controls();
     }
 
-    // ---------------------------------------------------------------------------
     update_physics(): void {
         // update turret physics
         const time_passed = this.owner.world.time_passed_seconds;

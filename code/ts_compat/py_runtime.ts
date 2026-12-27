@@ -53,16 +53,6 @@ export function py_bool(value: any): boolean {
     return true;
 }
 
-export function py_not(value: any): boolean {
-    return !py_bool(value);
-}
-
-// `a and b` returns a when a is falsy. Callers that need short-circuit
-// emit a ternary instead of calling this with both sides already evaluated.
-export function py_and(a: any, b: any): any {
-    return py_bool(a) ? b : a;
-}
-
 export function py_or(a: any, b: any): any {
     return py_bool(a) ? a : b;
 }
@@ -395,69 +385,6 @@ export function py_set(obj: any, key: any, value: any): void {
     obj[key] = value;
 }
 
-export function py_del(obj: any, key: any): void {
-    if (Array.isArray(obj)) {
-        const i = normalize_index(obj.length, key);
-        if (i < 0 || i >= obj.length) {
-            throw new PyError("IndexError", "list assignment index out of range");
-        }
-        obj.splice(i, 1);
-        return;
-    }
-    if (obj instanceof PyDict || obj instanceof Map) {
-        if (!obj.has(key)) {
-            throw new PyError("KeyError", String(key));
-        }
-        obj.delete(key);
-        return;
-    }
-    if (obj == null || !Object.prototype.hasOwnProperty.call(obj, key)) {
-        throw new PyError("KeyError", String(key));
-    }
-    delete obj[key];
-}
-
-export function py_slice(seq: any, start: number | null, stop: number | null, step: number | null = null): any {
-    const n = seq.length;
-    const s = step == null ? 1 : step;
-    if (s === 0) {
-        throw new PyError("ValueError", "slice step cannot be zero");
-    }
-    let a = start == null ? (s > 0 ? 0 : n - 1) : start;
-    let b = stop == null ? (s > 0 ? n : -n - 1) : stop;
-    if (a < 0) {
-        a += n;
-    }
-    if (b < 0) {
-        b += n;
-    }
-    const out: any[] = [];
-    if (s > 0) {
-        if (a < 0) {
-            a = 0;
-        }
-        if (b > n) {
-            b = n;
-        }
-        for (let i = a; i < b; i += s) {
-            out.push(seq[i]);
-        }
-    } else {
-        if (a >= n) {
-            a = n - 1;
-        }
-        for (let i = a; i > b; i += s) {
-            if (i >= 0 && i < n) {
-                out.push(seq[i]);
-            }
-        }
-    }
-    if (typeof seq === "string") {
-        return out.join("");
-    }
-    return out;
-}
-
 export function py_mapping_get(obj: any, key: any, default_value: any = null): any {
     if (obj == null) {
         throw new PyError("AttributeError", "'NoneType' object has no attribute 'get'");
@@ -469,39 +396,6 @@ export function py_mapping_get(obj: any, key: any, default_value: any = null): a
         return obj[key];
     }
     return default_value;
-}
-
-export function py_mapping_pop(obj: any, key: any, default_value: any = null, has_default: boolean = false): any {
-    if (obj instanceof PyDict || obj instanceof Map) {
-        if (obj.has(key)) {
-            const value = obj.get(key);
-            obj.delete(key);
-            return value;
-        }
-        if (has_default) {
-            return default_value;
-        }
-        throw new PyError("KeyError", String(key));
-    }
-    if (obj != null && Object.prototype.hasOwnProperty.call(obj, key)) {
-        const value = obj[key];
-        delete obj[key];
-        return value;
-    }
-    if (has_default) {
-        return default_value;
-    }
-    throw new PyError("KeyError", String(key));
-}
-
-export function py_keys(obj: any): any[] {
-    if (obj instanceof PyDict) {
-        return obj.keys();
-    }
-    if (obj instanceof Map) {
-        return Array.from(obj.keys());
-    }
-    return Object.keys(obj);
 }
 
 export function py_items(obj: any): any[] {
@@ -599,33 +493,6 @@ export function py_min_key(seq: any, keyFn: (item: any) => any): any {
     return best;
 }
 
-export function py_max_key(seq: any, keyFn: (item: any) => any): any {
-    let best: any = null;
-    let best_k: any = null;
-    let found = false;
-    for (const item of seq) {
-        const k = keyFn(item);
-        if (!found || py_cmp(k, best_k) > 0) {
-            best = item;
-            best_k = k;
-            found = true;
-        }
-    }
-    if (!found) {
-        throw new PyError("ValueError", "max() arg is an empty sequence");
-    }
-    return best;
-}
-
-export function py_any(seq: any): boolean {
-    for (const item of seq) {
-        if (py_bool(item)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 export function py_sum(seq: any, start: number = 0): number {
     let total = start;
     for (const item of py_iter(seq)) {
@@ -673,10 +540,6 @@ export function py_getattr(obj: any, name: string, default_value: any = null, ha
         throw new PyError("AttributeError", "has no attribute '" + name + "'");
     }
     return default_value;
-}
-
-export function py_is_list(value: any): boolean {
-    return Array.isArray(value);
 }
 
 export function py_catch(err: any, kinds: string[]): boolean {

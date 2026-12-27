@@ -95,13 +95,6 @@ function attach(owner: any, people: any[], nearby: any[], map_squares: any[]): v
     };
 }
 
-function trader_with(people: any[], nearby: any[] = [], map_squares: any[] = nearby): any {
-    const owner = people[0];
-    owner.grid_square = square([0, 0], [], people);
-    attach(owner, people, nearby, map_squares);
-    return new AIHumanTrader(owner);
-}
-
 test("empty building lists are not places to trade", () => {
     const owner = human("trader", [0, 0]);
     const empty_here = square([0, 0], []);

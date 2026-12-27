@@ -1,9 +1,3 @@
-/**
- * battery_feldfunk_2v object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { WorldObject } from "../../world_object.js";
 import { AIBattery } from "../../../ai/ai_battery.js";

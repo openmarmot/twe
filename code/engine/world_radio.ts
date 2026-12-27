@@ -13,7 +13,6 @@ export let channels: Record<string, any[]> = {};
 // key : frequency
 // value : [] array of radios
 
-// ---------------------------------------------------------------------------
 export function add_radio(frequency: any, radio: any): void {
     // add a radio to the correct frequency channel
     // this is called by ai_radio
@@ -25,7 +24,6 @@ export function add_radio(frequency: any, radio: any): void {
     }
 }
 
-// ---------------------------------------------------------------------------
 export function remove_radio(radio: any): void {
     // remove a radio from all channels
     // this is called by ai_radio
@@ -38,14 +36,12 @@ export function remove_radio(radio: any): void {
     }
 }
 
-// ---------------------------------------------------------------------------
 export function reset_world_radio(): void {
     // reset to defaults
     // used when doing world.init so there are no old radio references
     channels = {};
 }
 
-// ---------------------------------------------------------------------------
 export function send_message(frequency: any, message: any): void {
     // frequency : should match a ai_faction_tactical frequency
     // message : just a string (?)

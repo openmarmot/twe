@@ -5,13 +5,7 @@
  * notes : the ai_human code for decisions when in vehicles
  */
 
-import { copy, deepcopy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
-import * as math_2d from "../engine/math_2d.js";
-import * as log from "../engine/log.js";
-import * as penetration_calculator from "../engine/penetration_calculator.js";
-import { VehicleOrder } from "../engine/vehicle_order.js";
-import { TacticalOrder } from "../engine/tactical_order.js";
 import { AIHumanVehicleGunner } from "../ai/ai_human_vehicle_gunner.js";
 import { AIHumanVehicleDriver } from "../ai/ai_human_vehicle_driver.js";
 import { AIHumanVehicleCommander } from "../ai/ai_human_vehicle_commander.js";
@@ -44,7 +38,6 @@ export class AIHumanVehicle {
         this.role_gunner = new AIHumanVehicleGunner(this.owner);
         this.role_commander = new AIHumanVehicleCommander(this.owner);
     }
-    // ---------------------------------------------------------------------------
     think_vehicle_hit() {
         // vehicle occupant reacts to the vehicle being hit
         let hits: any;
@@ -146,7 +139,6 @@ export class AIHumanVehicle {
         }
     }
     // maybe add some morale damage?
-    // ---------------------------------------------------------------------------
     think_vehicle_role_passenger() {
         // think.. as a passenger
         let vehicle: any;
@@ -167,7 +159,6 @@ export class AIHumanVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     think_vehicle_role_radio_operator() {
         let vehicle_role: any;
         let vehicle: any;
@@ -191,7 +182,6 @@ export class AIHumanVehicle {
         }
         this.owner.ai.radio_operator_ai.update();
     }
-    // ---------------------------------------------------------------------------
     update_task_vehicle_crew() {
         // update task_vehicle_crew
         let vcrew: any;
@@ -329,7 +319,6 @@ export class AIHumanVehicle {
             }
         }
     }
-    // ---------------------------------------------------------------------------
     update_task_vehicle_crew_player() {
         let vehicle: any;
         let role: any;

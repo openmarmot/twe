@@ -1,9 +1,3 @@
-/**
- * optic_tzf_5b object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import { WorldObject } from "../../world_object.js";
 import { AIOptic } from "../../../ai/ai_optic.js";
 import { register_object } from "../../object_registry.js";

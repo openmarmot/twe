@@ -1,9 +1,3 @@
-/**
- * repo : https://github.com/openmarmot/twe
- *
- * notes :
- */
-
 import { copy } from "../ts_compat/copy.js";
 import { py_round } from "../ts_compat/python_semantics.js";
 import * as math_2d from "./math_2d.js";
@@ -268,17 +262,14 @@ export class WorldObject {
         this.grid_square = null;
     }
 
-    // ---------------------------------------------------------------------------
     add_inventory(ITEM: any): void {
         this.ai.handle_event("add_inventory", ITEM);
     }
 
-    // ---------------------------------------------------------------------------
     remove_inventory(ITEM: any): void {
         this.ai.handle_event("remove_inventory", ITEM);
     }
 
-    // ---------------------------------------------------------------------------
     reset_render_level(): void {
         // reset render level to defaults based on object type
 
@@ -311,7 +302,6 @@ export class WorldObject {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update(): void {
         this.ai.update();
         this.update_scale();
@@ -319,7 +309,6 @@ export class WorldObject {
         this.update_grid_square();
     }
 
-    // ---------------------------------------------------------------------------
     update_grid_square(): void {
         // updates the grid square if movement is detected
         // grid square controls rendering and collision, we do not want to be there if
@@ -332,7 +321,6 @@ export class WorldObject {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_physics(): void {
 
         // gravity
@@ -346,7 +334,6 @@ export class WorldObject {
         }
     }
 
-    // ---------------------------------------------------------------------------
     update_scale(): void {
         // update scale of object relative to world
 
@@ -365,13 +352,11 @@ export class WorldObject {
         }
     }
 
-    // ---------------------------------------------------------------------------
     wo_start(): void {
         // add object to world
         this.world.add_queue.push(this);
     }
 
-    // ---------------------------------------------------------------------------
     wo_stop(): void {
         // remove object from world
         this.world.remove_queue.push(this);

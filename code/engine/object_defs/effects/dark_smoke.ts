@@ -1,9 +1,3 @@
-/**
- * dark_smoke object definition
- *
- * repo : https://github.com/openmarmot/twe
- */
-
 import * as random from "../../../ts_compat/random.js";
 import { copy } from "../../../ts_compat/copy.js";
 import { WorldObject } from "../../world_object.js";

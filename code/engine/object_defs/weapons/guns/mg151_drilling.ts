@@ -39,7 +39,6 @@ function _create(world: any, world_coords: any, gun_id: any, name: any, descript
     z.rotation_angle = Number(random.randint(0, 359));
     return z;
 
-
 }
 export const create_15 = register_object("mg151_15_drilling")(function create_15(world: any, world_coords: any): any {
     // Three MG 151/15. Early Sd.Kfz. 251/21 armament.
@@ -50,7 +49,6 @@ export const create_15 = register_object("mg151_15_drilling")(function create_15
         "MG 151/15 Drilling",
         "A triple MG 151/15 mount. The guns fire together.",
     );
-
 
 });
 export const create_20 = register_object("mg151_20_drilling")(function create_20(world: any, world_coords: any): any {

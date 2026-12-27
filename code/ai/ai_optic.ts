@@ -25,13 +25,11 @@ export class AIOptic {
         this.close_range_penalty = 0;
     }
 
-    // ---------------------------------------------------------------------------
     get_effective_power(): number {
         // Higher = better long-range precision (combines mag + quality)
         return this.magnification * this.optical_quality;
     }
 
-    // ---------------------------------------------------------------------------
     get_dispersion_multiplier(distance: number): number {
         // Optics primarily help at longer ranges. Returns a multiplier <1.0 for good optics.
         if (distance < 500) {

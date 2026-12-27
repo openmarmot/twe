@@ -8,15 +8,9 @@ import * as random from "../ts_compat/random.js";
 import { VehicleCrewAction } from "./ai_human_vehicle_crew_action.js";
 import * as math from "../ts_compat/math.js";
 import * as math_2d from "../engine/math_2d.js";
-import * as log from "../engine/log.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
 import { VehicleOrder } from "../engine/vehicle_order.js";
-import { TacticalOrder } from "../engine/tactical_order.js";
 import { FireMission } from "../engine/fire_mission.js";
-
-// import built in modules
-
-// import custom packages
 
 const HAS_OWN = Object.prototype.hasOwnProperty;
 
@@ -122,7 +116,6 @@ export class AIHumanVehicleCommander {
     think() {
         // commander role
 
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory["task_vehicle_crew"];
         const vehicle_role = crew["vehicle_role"];
         const vehicle = vehicle_role.vehicle;
@@ -171,7 +164,6 @@ export class AIHumanVehicleCommander {
     get_indirect_fire_targets(vehicle: any) {
         // get best indirect fire target. uses spotted lists that skip the
         // direct-fire building LOS filter, because indirect shells ignore collision
-        // ---------------------------------------------------------------------------
         const vehicle_coords = vehicle.world_coords;
 
         // VEHICLE PRIORITY: process vehicles first to avoid redundant human distance checks
@@ -248,7 +240,6 @@ export class AIHumanVehicleCommander {
         // get humans in best cluster
         const best_cluster_humans = valid_targets.filter((h) => bucket_key(h["obj"].world_coords) === best_cluster_key);
 
-        // sort cluster by distance
         sort_by_distance(best_cluster_humans);
 
         return [best_cluster_humans[0]["obj"]];
@@ -256,7 +247,6 @@ export class AIHumanVehicleCommander {
 
     calculate_indirect_target_coords(target: any, scatter_radius: any = 500) {
         // add random scatter to target coordinates for indirect fire
-        // ---------------------------------------------------------------------------
         let cluster_count = 1;
         for (const other_target of this.owner.ai.human_targets) {
             if (other_target.ai.blood_pressure >= 1 && other_target !== target) {
@@ -281,7 +271,6 @@ export class AIHumanVehicleCommander {
 
     calculate_mission_ttl(target: any) {
         // calculate mission expiration time based on target movement
-        // ---------------------------------------------------------------------------
         const base_ttl = random.uniform(30, 180);
 
         // reduce TTL if target is moving
@@ -311,7 +300,6 @@ export class AIHumanVehicleCommander {
 
     think_indirect_gunner_role(vehicle: any, indirect_gunner_role: any) {
         // think of commander actions related to indirect gunner role
-        // ---------------------------------------------------------------------------
         const gunner_crew = indirect_gunner_role.human.ai.memory["task_vehicle_crew"];
         if (!HAS_OWN.call(gunner_crew, "fire_missions")) {
             gunner_crew["fire_missions"] = [];
@@ -378,7 +366,6 @@ export class AIHumanVehicleCommander {
         // calculate target coordinates with scatter
         const target_coords = this.calculate_indirect_target_coords(best_target);
 
-        // calculate TTL
         const ttl = this.calculate_mission_ttl(best_target);
 
         // create new FireMission
@@ -395,7 +382,6 @@ export class AIHumanVehicleCommander {
 
     think_primary_gunner_role(vehicle: any, primary_gunner_role: any) {
         // think of commander actions related to primary_gunner_role
-        // ---------------------------------------------------------------------------
         let max_threat_score = 0;
         let biggest_threat = null;
         const our_front_armor = vehicle.ai.vehicle_armor["front"][0];
@@ -499,7 +485,6 @@ export class AIHumanVehicleCommander {
 
     can_pen_target_front(weapon: any, vehicle: any, target: any) {
         // True if loaded AP would pen target front armor at current range (ideal hit).
-        // ---------------------------------------------------------------------------
         if (weapon === null || weapon.ai.magazine === null) {
             return false;
         }
@@ -529,7 +514,6 @@ export class AIHumanVehicleCommander {
         //         Returns True if a retreat order was issued (caller should skip the rest of commander think).
         //         Returns False if no action was taken.
         //
-        // ---------------------------------------------------------------------------
         const crew = this.owner.ai.memory["task_vehicle_crew"];
         const existing = mapping_get(crew, "vehicle_order", null);
         if (existing !== null && existing.is_retreat) {
