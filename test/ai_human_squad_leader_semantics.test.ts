@@ -275,7 +275,7 @@ test("empty containers are not orders, and or falls through to recent fire", () 
     const barn = { name: "barn", world_coords: [40, 0], collision_radius: 20 };
     const cover = (flag: any, last_gun_fired: number) => {
         const h = leader({
-            orders: [{ is_retreat: false, order_defend_area: flag }],
+            orders: [{ is_retreat: false, order_defend_area: flag, world_coords: [0, 0] }],
             building: barn,
             last_gun_fired,
             world_seconds: 100,
@@ -310,7 +310,7 @@ test("empty containers are not orders, and or falls through to recent fire", () 
     assert.equal(retreat.speeches.length, 0);
 
     const walking = leader({
-        orders: [{ is_retreat: false, order_defend_area: true }],
+        orders: [{ is_retreat: false, order_defend_area: true, world_coords: [0, 0] }],
         building: barn,
         last_gun_fired: 0,
         world_seconds: 100,
@@ -320,7 +320,7 @@ test("empty containers are not orders, and or falls through to recent fire", () 
     assert.equal(walking.moves.length, 1);
 
     const riding = leader({
-        orders: [{ is_retreat: false, order_defend_area: true }],
+        orders: [{ is_retreat: false, order_defend_area: true, world_coords: [0, 0] }],
         building: barn,
         last_gun_fired: 0,
         world_seconds: 100,
@@ -856,4 +856,159 @@ test("think timing keeps a stored zero and ignores an inherited current task", (
     });
     assert.equal(armed.ai.review_orders(), false);
     assert.equal(armed.moves.length, 0);
+});
+
+test("defend cover stays inside the 300-unit defend radius", () => {
+    const far_barn = { name: "barn", world_coords: [400, 0], collision_radius: 20 };
+    const near_barn = { name: "shed", world_coords: [80, 0], collision_radius: 20 };
+    const defend_at = [0, 0];
+
+    const far_review = leader({
+        orders: [defend_order(defend_at, false)],
+        coords: [0, 0],
+        building: far_barn,
+        in_vehicle: false,
+    });
+    assert.equal(far_review.ai.review_orders(), false);
+    assert.equal(far_review.moves.length, 0);
+    assert.equal(far_review.memory.task_squad_leader.orders.length, 1);
+
+    const far_fast = leader({
+        orders: [defend_order(defend_at, false)],
+        coords: [0, 0],
+        building: far_barn,
+        last_gun_fired: 80,
+        world_seconds: 100,
+        in_vehicle: false,
+    });
+    far_fast.ai.think_fast();
+    assert.equal(far_fast.moves.length, 0);
+    assert.equal(far_fast.speeches.length, 0);
+
+    const near_review = leader({
+        orders: [defend_order(defend_at, false)],
+        coords: [0, 0],
+        building: near_barn,
+        in_vehicle: false,
+    });
+    assert.equal(near_review.ai.review_orders(), true);
+    assert.deepEqual(near_review.moves[0], [near_barn.world_coords, null]);
+
+    const near_fast = leader({
+        orders: [defend_order(defend_at, false)],
+        coords: [0, 0],
+        building: near_barn,
+        last_gun_fired: 0,
+        world_seconds: 100,
+        in_vehicle: false,
+    });
+    near_fast.ai.think_fast();
+    assert.equal(near_fast.moves.length, 1);
+    assert.deepEqual(near_fast.moves[0], [near_barn.world_coords, null]);
+    assert.equal(near_fast.speeches[0], "Take cover in that shed");
+
+    // a building exactly 300 from the defend point is still inside the radius
+    const edge_barn = { name: "edge", world_coords: [300, 0], collision_radius: 20 };
+    const edge = leader({
+        orders: [defend_order(defend_at, false)],
+        coords: [0, 0],
+        building: edge_barn,
+        in_vehicle: false,
+    });
+    assert.equal(edge.ai.review_orders(), true);
+    assert.deepEqual(edge.moves[0], [edge_barn.world_coords, null]);
+});
+
+test("recent gunfire does not divert an active move order to a building", () => {
+    const barn = { name: "barn", world_coords: [40, 0], collision_radius: 20 };
+    const move = {
+        order_defend_area: false,
+        order_move_to_location: true,
+        is_retreat: false,
+        world_coords: [800, 0],
+    };
+    const marching = leader({
+        orders: [move],
+        coords: [0, 0],
+        building: barn,
+        last_gun_fired: 80,
+        world_seconds: 100,
+        in_vehicle: false,
+    });
+    marching.ai.think_fast();
+    assert.equal(marching.moves.length, 0);
+    assert.equal(marching.speeches.length, 0);
+
+    // with no move or retreat order, recent fire can still send the leader to cover
+    const idle = leader({
+        orders: [],
+        coords: [0, 0],
+        building: barn,
+        last_gun_fired: 80,
+        world_seconds: 100,
+        in_vehicle: false,
+    });
+    idle.ai.think_fast();
+    assert.equal(idle.moves.length, 1);
+    assert.deepEqual(idle.moves[0], [barn.world_coords, null]);
+});
+
+test("uncontested defend completes after the hold timer and resets when contested", () => {
+    const order = defend_order([0, 0], false, false);
+    const holding = leader({
+        orders: [order],
+        coords: [0, 0],
+        building: null,
+        world_seconds: 10,
+    });
+    assert.equal(holding.ai.review_orders(), false);
+    assert.equal(order.uncontested_hold_start, 10);
+    assert.equal(holding.memory.task_squad_leader.orders.length, 1);
+
+    holding.owner.world.world_seconds = 84;
+    assert.equal(holding.ai.review_orders(), false);
+    assert.equal(holding.memory.task_squad_leader.orders.length, 1);
+
+    holding.owner.world.world_seconds = 85;
+    assert.equal(holding.ai.review_orders(), false);
+    assert.equal(holding.memory.task_squad_leader.orders.length, 0);
+
+    const contested = defend_order([0, 0], false, false);
+    const fight = leader({
+        orders: [contested],
+        coords: [0, 0],
+        building: null,
+        world_seconds: 10,
+    });
+    assert.equal(fight.ai.review_orders(), false);
+    assert.equal(contested.uncontested_hold_start, 10);
+
+    contested.world_area.is_contested = true;
+    fight.owner.world.world_seconds = 40;
+    assert.equal(fight.ai.review_orders(), false);
+    assert.equal(contested.was_contested, true);
+    assert.equal(contested.uncontested_hold_start, null);
+    assert.equal(fight.memory.task_squad_leader.orders.length, 1);
+
+    contested.world_area.is_contested = false;
+    fight.owner.world.world_seconds = 41;
+    assert.equal(fight.ai.review_orders(), false);
+    assert.equal(fight.memory.task_squad_leader.orders.length, 0);
+});
+
+test("unknown order type at the front of the queue is dropped", () => {
+    const follow = defend_order([900, 0], false);
+    const wedged = leader({
+        orders: [
+            { order_defend_area: false, order_move_to_location: false, order_move_towed_object: true },
+            follow,
+        ],
+        in_vehicle: false,
+    });
+    assert.equal(wedged.ai.review_orders(), false);
+    assert.deepEqual(wedged.memory.task_squad_leader.orders, [follow]);
+    assert.equal(wedged.moves.length, 0);
+
+    assert.equal(wedged.ai.review_orders(), true);
+    assert.deepEqual(wedged.moves[0], [follow.world_coords, null]);
 });
