@@ -238,7 +238,7 @@ export class AIHuman {
         }
         this.last_journal_message = message;
         this.last_journal_time = this.owner.world.world_seconds;
-        this.journal.push(`${this.last_journal_time}: ${message}`);
+        this.journal.push(`${this.last_journal_time.toFixed(2)}: ${message}`);
     }
     // ---------------------------------------------------------------------------
     building_check() {

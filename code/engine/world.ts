@@ -10,7 +10,7 @@
 
 // import built in modules
 import * as random from "../ts_compat/random.js";
-import { py_float_str, py_is_float_field, py_mark_float, py_round, py_str, py_str_round } from "../ts_compat/py_runtime.js";
+import { py_float_str, py_is_float_field, py_round, py_str, py_str_round } from "../ts_compat/py_runtime.js";
 
 // import custom packages
 import { World_Menu } from "./world_menu.js";
@@ -1383,17 +1383,9 @@ export class World {
         this.fps = fps;
 
         if (this.is_paused === false) {
-            // world_seconds starts as the int 0. Adding a float dt promotes
-            // it, and round() keeps that type, so 1.00 prints as "1.0".
-            const previous = this.world_seconds;
-            const dt = this.time_passed_seconds;
-            const sum_is_float = py_is_float_field(this, "world_seconds")
-                || !Number.isInteger(Number(previous))
-                || !Number.isInteger(Number(dt));
-            this.world_seconds = py_round(previous + dt, 2);
-            if (sum_is_float) {
-                py_mark_float(this, "world_seconds");
-            }
+            // Keep full precision so game time tracks elapsed dt at any
+            // frame rate. Display paths round when they show the clock.
+            this.world_seconds += this.time_passed_seconds;
 
             // cycle the text queue
             this.time_since_last_text_clear += this.time_passed_seconds;
