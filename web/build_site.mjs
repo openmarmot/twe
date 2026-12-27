@@ -167,9 +167,10 @@ copy_tree(
     path.join(site, "code", "engine", "object_defs"),
     (_from, name) => name.endsWith(".ts")
 );
+// Marker the browser tools look up when they walk parents for code/.
 copy_file(
-    path.join(root, "code", "data", "data.sqlite"),
-    path.join(site, "code", "data", "data.sqlite")
+    path.join(root, "code", "data", "game_data.ts"),
+    path.join(site, "code", "data", "game_data.ts")
 );
 
 const assets = [];

@@ -56,7 +56,10 @@ test("build_site writes a self-contained static site", () => {
     }
 
     const files = JSON.parse(read_text("site/__files.json"));
-    assert.ok(files.indexOf("code/data/data.sqlite") !== -1);
+    assert.equal(files.indexOf("code/data/data.sqlite"), -1);
+    assert.equal(fs.existsSync(path.join(root, "site", "code", "data", "data.sqlite")), false);
+    assert.ok(files.indexOf("code/data/game_data.ts") !== -1);
+    assert.equal(fs.existsSync(path.join(root, "site", "code", "data", "game_data.ts")), true);
     assert.ok(files.some((name: string) => name.indexOf("object_defs/") !== -1 && name.endsWith(".ts")));
 
     const objects = JSON.parse(read_text("site/__objects.json"));
@@ -102,10 +105,12 @@ test("browser pages and shims use relative URLs and no /__sql", () => {
     assert.match(index, /\.\/play\.html/);
 });
 
-test("tools_db browser queries read game_data in memory", () => {
+test("tools_db queries read game_data in memory", () => {
     const source = read_text("code/ts_compat/tools_db.ts");
     assert.equal(source.indexOf("XMLHttpRequest"), -1);
     assert.equal(source.indexOf("/__sql"), -1);
+    assert.equal(/from\s+["']node:sqlite["']/.test(source), false);
+    assert.equal(source.indexOf("DatabaseSync"), -1);
     assert.match(source, /game_data/);
     assert.match(source, /query_static_tables/);
 

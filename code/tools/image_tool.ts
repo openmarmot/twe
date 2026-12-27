@@ -101,10 +101,10 @@ function* os_walk(folder: string): Generator<[string, string[], string[]]> {
 function code_directory(): string {
     let dir = path.dirname(fileURLToPath(import.meta.url));
     for (let i = 0; i < 8; i++) {
-        if (fs.existsSync(path.join(dir, "data", "data.sqlite")) && fs.existsSync(path.join(dir, "engine"))) {
+        if (fs.existsSync(path.join(dir, "data", "game_data.ts")) && fs.existsSync(path.join(dir, "engine"))) {
             return dir;
         }
-        if (fs.existsSync(path.join(dir, "code", "data", "data.sqlite")) && fs.existsSync(path.join(dir, "code", "engine"))) {
+        if (fs.existsSync(path.join(dir, "code", "data", "game_data.ts")) && fs.existsSync(path.join(dir, "code", "engine"))) {
             return path.join(dir, "code");
         }
         const parent = path.dirname(dir);
@@ -1884,7 +1884,7 @@ export class ImageObject {
 // ------------------------------------------------------------------------------
 
 export function setup_code_path(): string[] {
-    // put code/ on sys.path and chdir there so sqlite paths in engine work
+    // put code/ on sys.path and chdir there so engine asset paths resolve
     const code_dir = code_directory();
     const tools_dir = tools_directory();
     if (typeof process !== "undefined" && typeof process.chdir === "function") {

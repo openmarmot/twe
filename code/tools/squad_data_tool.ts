@@ -2,8 +2,8 @@
  * repo : https://github.com/openmarmot/twe
  *
  * notes :
- * Review tool for the squad_data table in data/data.sqlite.
- * Reads rows only. It does not spawn objects and it does not write the database.
+ * Review tool for the squad_data table in data/game_data.ts.
+ * Reads rows only. It does not spawn objects and it does not write the tables.
  *
  * members is a comma list of world_builder identities. Those are not foreign
  * keys. The tool reads engine/object_defs so a soldier or vehicle can be shown
@@ -17,7 +17,6 @@
  *
  * Usage (from the repo root, code/, or code/tools/):
  *     node ts_build/code/tools/squad_data_tool.js
- *     node ts_build/code/tools/squad_data_tool.js /path/to/data.sqlite
  */
 
 // import built in modules
@@ -214,10 +213,10 @@ function dict_equal(left: any, right: any): boolean {
 function code_directory(): string {
     let dir = path.dirname(fileURLToPath(import.meta.url));
     for (let i = 0; i < 8; i++) {
-        if (fs.existsSync(path.join(dir, "data", "data.sqlite")) && fs.existsSync(path.join(dir, "engine"))) {
+        if (fs.existsSync(path.join(dir, "data", "game_data.ts")) && fs.existsSync(path.join(dir, "engine"))) {
             return dir;
         }
-        if (fs.existsSync(path.join(dir, "code", "data", "data.sqlite")) && fs.existsSync(path.join(dir, "code", "engine"))) {
+        if (fs.existsSync(path.join(dir, "code", "data", "game_data.ts")) && fs.existsSync(path.join(dir, "code", "engine"))) {
             return path.join(dir, "code");
         }
         const parent = path.dirname(dir);
@@ -234,8 +233,8 @@ function code_directory(): string {
 
 // ------------------------------------------------------------------------------
 export function database_path(): string {
-    // default data.sqlite next to this script's code directory
-    return path.join(code_directory(), "data", "data.sqlite");
+    // default game_data.ts next to this script's code directory
+    return path.join(code_directory(), "data", "game_data.ts");
 }
 
 // ------------------------------------------------------------------------------
@@ -808,15 +807,16 @@ export function chance_value(row: any, column: string): number {
 }
 
 // ------------------------------------------------------------------------------
-export function load_squads(db_path: string): any[] {
+export function load_squads(db_path?: string): any[] {
     // read squad_data and resolve members, camo skins, and scenario use
-    if (fs.existsSync(db_path) === false) {
-        console.log("database not found: " + db_path);
+    const data_path = db_path === undefined ? database_path() : db_path;
+    if (fs.existsSync(data_path) === false) {
+        console.log("game data not found: " + data_path);
         process.exit(1);
     }
 
     const index = load_object_index(object_defs_directory());
-    const connection = sqlite3.connect(db_path);
+    const connection = sqlite3.connect(data_path);
     connection.execute("PRAGMA query_only = ON");
     connection.row_factory = sqlite3.Row;
     const cursor = connection.cursor();
@@ -827,7 +827,7 @@ export function load_squads(db_path: string): any[] {
         tables.push(table_rows[i][0]);
     }
     if (!py_in(tables, "squad_data")) {
-        console.log("squad_data table not found in " + db_path);
+        console.log("squad_data table not found in " + data_path);
         connection.close();
         process.exit(1);
     }
@@ -2269,7 +2269,7 @@ export class SquadReview {
 
 // ------------------------------------------------------------------------------
 export function print_usage(): void {
-    console.log("Usage: node ts_build/code/tools/squad_data_tool.js [data.sqlite]");
+    console.log("Usage: node ts_build/code/tools/squad_data_tool.js");
     console.log("  http://127.0.0.1:8080/play.html?tool=squad_data_tool");
     console.log("Opens a list and table of squad_data, with members resolved to soldiers and vehicles.");
     console.log("  --check          draw a few views to png files and exit");
@@ -2373,7 +2373,6 @@ export function main(argv?: string[]): void {
     const args = argv === undefined ? process.argv.slice(2) : argv;
     let check = false;
     let shots = null;
-    let db_path = database_path();
     let index = 0;
     while (index < args.length) {
         const arg = args[index];
@@ -2390,12 +2389,13 @@ export function main(argv?: string[]): void {
             print_usage();
             return;
         } else {
-            db_path = arg;
+            print_usage();
+            return;
         }
         index += 1;
     }
 
-    const rows = load_squads(db_path);
+    const rows = load_squads();
     let visible = shots !== null;
     if (check && shots === null) {
         visible = false;

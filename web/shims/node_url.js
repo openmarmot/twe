@@ -1,5 +1,5 @@
 // Browser stand-in for node:url. The tools turn import.meta.url into a
-// path and walk parents looking for code/data/data.sqlite. The site may
+// path and walk parents looking for code/data/game_data.ts. The site may
 // be hosted at a subpath, so the document directory is stripped and the
 // returned path is site-root relative (/ts_build/code/tools/....js).
 
