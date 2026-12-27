@@ -13,7 +13,11 @@ import {
     hit_arrow_tail_label_position,
     label_display_text,
     layout_diagnostics,
+    layout_turrets_tab,
     resolve_diameter_labels,
+    row_fully_visible,
+    turret_armor_callouts,
+    turret_hit_columns,
     visible_index_range,
     wrap_text,
 } from "./vehicle_diagnostics_ui.js";
@@ -75,6 +79,8 @@ export function render_vehicle_diagnostics(engine: any) {
     draw_header(engine, layout);
     if (diag.current_tab === "main") {
         draw_main(engine, layout);
+    } else if (diag.current_tab === "turrets") {
+        draw_turrets_tab(engine, layout);
     } else {
         draw_detail_tab(engine, layout);
     }
@@ -521,6 +527,476 @@ function fit_text(font: any, text: string, max_width: number): string {
     return trimmed + "…";
 }
 
+function pill_fill_for_tone(tone: string): number[] {
+    if (tone === "green") {
+        return [24, 52, 36];
+    }
+    if (tone === "amber") {
+        return [72, 56, 24];
+    }
+    if (tone === "red") {
+        return [72, 32, 28];
+    }
+    return THEME.card_alt;
+}
+
+function draw_section_title(engine: any, box: any, title: string) {
+    engine.small_font.render_to(engine.screen, [box.x + 8, box.y + 6], title, THEME.label);
+}
+
+function draw_turrets_tab(engine: any, layout: any) {
+    const screen = engine.screen;
+    const diag = engine.vehicle_diagnostics;
+    const cards = diag.collect_turret_view();
+    const tlayout = layout_turrets_tab(layout.width, layout.height, cards.length);
+    const viewport = tlayout.viewport;
+    diag.content_viewport_height = viewport.h;
+    diag.content_height = tlayout.content_height;
+    diag.content_scroll = clamp_scroll(
+        diag.content_scroll,
+        diag.content_height,
+        diag.content_viewport_height
+    );
+
+    if (cards.length === 0) {
+        draw_card(screen, viewport);
+        engine.small_font.render_to(
+            screen,
+            [viewport.x + 12, viewport.y + 12],
+            "No turrets",
+            THEME.muted
+        );
+        return;
+    }
+
+    clip_box(screen, viewport);
+    for (let i = 0; i < cards.length; i++) {
+        const card_layout = tlayout.cards[i];
+        if (card_layout == null) {
+            continue;
+        }
+        const drawn = offset_turret_card(card_layout, -diag.content_scroll);
+        if (drawn.y + drawn.h < viewport.y || drawn.y > viewport.y + viewport.h) {
+            continue;
+        }
+        draw_turret_card(engine, drawn, cards[i], viewport);
+    }
+    screen.set_clip(null);
+
+    if (tlayout.scrollable) {
+        const hint = "↑/↓ or Wheel";
+        engine.small_font.render_to(
+            screen,
+            [viewport.x + viewport.w - engine.small_font.get_rect(hint).width, layout.header.h + 4],
+            hint,
+            THEME.muted
+        );
+    }
+}
+
+function offset_box(box: any, dy: number): any {
+    return { x: box.x, y: box.y + dy, w: box.w, h: box.h };
+}
+
+function offset_turret_card(card: any, dy: number): any {
+    return {
+        index: card.index,
+        x: card.x,
+        y: card.y + dy,
+        w: card.w,
+        h: card.h,
+        header: offset_box(card.header, dy),
+        diagram: offset_box(card.diagram, dy),
+        info: offset_box(card.info, dy),
+        armor: offset_box(card.armor, dy),
+        weapons: offset_box(card.weapons, dy),
+        crew: offset_box(card.crew, dy),
+        hits: offset_box(card.hits, dy),
+        sprite_center: [card.sprite_center[0], card.sprite_center[1] + dy],
+    };
+}
+
+function draw_turret_card(engine: any, card: any, view: any, viewport: any) {
+    const screen = engine.screen;
+    draw_card(screen, card);
+    clip_box(screen, {
+        x: Math.max(card.x + 1, viewport.x),
+        y: Math.max(card.y + 1, viewport.y),
+        w: Math.max(0, Math.min(card.x + card.w - 1, viewport.x + viewport.w) - Math.max(card.x + 1, viewport.x)),
+        h: Math.max(0, Math.min(card.y + card.h - 1, viewport.y + viewport.h) - Math.max(card.y + 1, viewport.y)),
+    });
+
+    const name = fit_text(engine.medium_font, view.name, Math.max(80, card.header.w - 220));
+    engine.medium_font.render_to(screen, [card.header.x, card.header.y + 2], name, THEME.text);
+    let pill_x = card.header.x + engine.medium_font.get_rect(name).width + 10;
+    pill_x += draw_pill(
+        screen,
+        engine.small_font,
+        view.status || "OPERATIONAL",
+        pill_x,
+        card.header.y + 4,
+        pill_fill_for_tone(view.status_tone || "green"),
+        tone_color(view.status_tone || "green")
+    ) + 6;
+    if (view.primary) {
+        pill_x += draw_pill(screen, engine.small_font, "PRIMARY", pill_x, card.header.y + 4, THEME.card_alt, THEME.label) + 6;
+    }
+    const traverse = fit_text(
+        engine.small_font,
+        view.traverse_summary || "",
+        Math.max(40, card.header.x + card.header.w - pill_x)
+    );
+    engine.small_font.render_to(screen, [pill_x, card.header.y + 6], traverse, THEME.label);
+
+    draw_turret_diagram(engine, card, view);
+    draw_turret_armor_section(engine, card.armor, view);
+    draw_turret_weapons_section(engine, card.weapons, view);
+    draw_turret_crew_section(engine, card.crew, view);
+    draw_turret_hits_section(engine, card.hits, view);
+    screen.set_clip(null);
+}
+
+function draw_turret_diagram(engine: any, card: any, view: any) {
+    const screen = engine.screen;
+    const diag = engine.vehicle_diagnostics;
+    const box = card.diagram;
+    pygame.draw.rect(screen, THEME.card_alt, [box.x, box.y, box.w, box.h], 0, 4);
+    pygame.draw.rect(screen, THEME.border, [box.x, box.y, box.w, box.h], 1, 4);
+    draw_blueprint_grid(screen, box);
+    engine.small_font.render_to(screen, [box.x + 8, box.y + 6], "TURRET", THEME.muted);
+
+    clip_box(screen, box);
+    let drew_sprite = false;
+    for (const sprite of diag.image_objects) {
+        if (Number(sprite.turret_index) !== Number(view.index)) {
+            continue;
+        }
+        if (sprite.reset_image) {
+            engine.reset_pygame_image(sprite);
+        }
+        engine.blit_world_object(sprite);
+        drew_sprite = true;
+    }
+    if (!drew_sprite) {
+        engine.small_font.render_to(
+            screen,
+            [box.x + 8, box.y + Math.round(box.h / 2) - 6],
+            view.has_sprite ? "Sprite loading" : "No sprite",
+            THEME.muted
+        );
+    }
+    const callouts = turret_armor_callouts(box, view.armor, {
+        measure: (text: string) => engine.small_font.get_rect(text).width,
+        pad_x: 6,
+    });
+    for (const callout of callouts) {
+        pygame.draw.rect(screen, THEME.pill_bg, [callout.x, callout.y, callout.w, callout.h], 0, 4);
+        pygame.draw.rect(screen, THEME.border, [callout.x, callout.y, callout.w, callout.h], 1, 4);
+        engine.small_font.render_to(screen, [callout.x + 6, callout.y + 1], callout.text, THEME.text);
+    }
+    screen.set_clip(null);
+}
+
+function draw_turret_armor_section(engine: any, box: any, view: any) {
+    const screen = engine.screen;
+    pygame.draw.rect(screen, THEME.card_alt, [box.x, box.y, box.w, box.h], 0, 4);
+    draw_section_title(engine, box, "ARMOR");
+    clip_box(screen, inset_clip(box));
+    let y = box.y + 22;
+    const two_col = box.w >= 220 && view.armor.length > 3;
+    let label_w = 0;
+    for (const row of view.armor) {
+        label_w = Math.max(label_w, engine.small_font.get_rect(row.side).width);
+    }
+    label_w += 12;
+    if (two_col) {
+        const col_w = Math.floor((box.w - 16) / 2);
+        for (let i = 0; i < view.armor.length; i++) {
+            const row = view.armor[i];
+            const col = i % 2;
+            const row_i = Math.floor(i / 2);
+            const x = box.x + 8 + col * col_w;
+            const sy = y + row_i * 14;
+            if (sy + 14 > box.y + box.h - 4) {
+                break;
+            }
+            engine.small_font.render_to(screen, [x, sy], row.side, THEME.label);
+            engine.small_font.render_to(
+                screen,
+                [x + label_w, sy],
+                fit_text(engine.small_font, row.text, col_w - label_w - 8),
+                THEME.text
+            );
+        }
+    } else {
+        for (const row of view.armor) {
+            if (y + 14 > box.y + box.h - 4) {
+                break;
+            }
+            engine.small_font.render_to(screen, [box.x + 8, y], row.side, THEME.label);
+            engine.small_font.render_to(
+                screen,
+                [box.x + 8 + label_w, y],
+                fit_text(engine.small_font, row.text, box.w - label_w - 20),
+                THEME.text
+            );
+            y += 14;
+        }
+    }
+    screen.set_clip(null);
+}
+
+function draw_turret_weapons_section(engine: any, box: any, view: any) {
+    const screen = engine.screen;
+    pygame.draw.rect(screen, THEME.card_alt, [box.x, box.y, box.w, box.h], 0, 4);
+    draw_section_title(engine, box, "WEAPONS & AMMO");
+    clip_box(screen, inset_clip(box));
+    let y = box.y + 22;
+    if (!view.weapons || view.weapons.length === 0) {
+        engine.small_font.render_to(screen, [box.x + 8, y], "No weapons", THEME.muted);
+        screen.set_clip(null);
+        return;
+    }
+    for (const weapon of view.weapons) {
+        if (y + 14 > box.y + box.h - 4) {
+            break;
+        }
+        const name = fit_text(engine.small_font, weapon.name, Math.max(60, box.w - 90));
+        engine.small_font.render_to(screen, [box.x + 8, y], name, THEME.text);
+        const ready = weapon.ready || "Ready";
+        const ready_tone = weapon.damaged ? "red" : (weapon.jammed || ready === "Empty" ? "amber" : "green");
+        const ready_w = engine.small_font.get_rect(ready).width + 16;
+        draw_pill(
+            screen,
+            engine.small_font,
+            ready,
+            box.x + box.w - 8 - ready_w,
+            y - 2,
+            pill_fill_for_tone(ready_tone),
+            tone_color(ready_tone)
+        );
+        y += 16;
+        const loaded = "Loaded  " + (weapon.loaded_round || "—");
+        const ammo = "Ammo  " + weapon.ammo;
+        const reload = "Reload  " + String(weapon.reload_speed || 0) + " s";
+        if (y + 14 <= box.y + box.h - 4) {
+            engine.small_font.render_to(
+                screen,
+                [box.x + 8, y],
+                fit_text(engine.small_font, loaded, box.w - 16),
+                THEME.label
+            );
+            y += 14;
+        }
+        if (y + 14 <= box.y + box.h - 4) {
+            engine.small_font.render_to(screen, [box.x + 8, y], ammo, THEME.label);
+            engine.small_font.render_to(
+                screen,
+                [box.x + Math.min(120, Math.round(box.w * 0.42)), y],
+                reload,
+                THEME.label
+            );
+            y += 14;
+        }
+        const types = weapon.ammo_types || {};
+        const keys = Object.keys(types);
+        if (keys.length > 0) {
+            const summary = keys.map((key) => key + " " + String(types[key])).join("   ");
+            const ammo_lines = wrap_text(
+                summary,
+                box.w - 16,
+                (text: string) => engine.small_font.get_rect(text).width
+            );
+            for (const line of ammo_lines) {
+                if (y + 14 > box.y + box.h - 4) {
+                    break;
+                }
+                engine.small_font.render_to(screen, [box.x + 8, y], line, THEME.muted);
+                y += 14;
+            }
+        }
+        y += 4;
+    }
+    screen.set_clip(null);
+}
+
+function draw_turret_crew_section(engine: any, box: any, view: any) {
+    const screen = engine.screen;
+    pygame.draw.rect(screen, THEME.card_alt, [box.x, box.y, box.w, box.h], 0, 4);
+    draw_section_title(engine, box, "CREW");
+    clip_box(screen, inset_clip(box));
+    let y = box.y + 22;
+    const crew = Array.isArray(view.crew) ? view.crew : [];
+    if (crew.length === 0) {
+        engine.small_font.render_to(screen, [box.x + 8, y], "No assigned crew", THEME.muted);
+        screen.set_clip(null);
+        return;
+    }
+    for (const row of crew) {
+        if (y + 14 > box.y + box.h - 4) {
+            break;
+        }
+        let tone = THEME.text;
+        if (!row.occupied) {
+            tone = THEME.muted;
+        } else if (row.wounded) {
+            tone = THEME.amber;
+        }
+        const role_w = Math.max(78, Math.round(box.w * 0.34));
+        const action_w = Math.max(72, Math.round(box.w * 0.26));
+        const name_w = Math.max(48, box.w - 24 - role_w - action_w);
+        const role = fit_text(engine.small_font, row.role, role_w);
+        const action = fit_text(engine.small_font, row.action, action_w);
+        const name = fit_text(engine.small_font, row.name, name_w);
+        engine.small_font.render_to(screen, [box.x + 8, y], role, THEME.label);
+        engine.small_font.render_to(screen, [box.x + 8 + role_w, y], name, tone);
+        engine.small_font.render_to(
+            screen,
+            [box.x + box.w - 8 - engine.small_font.get_rect(action).width, y],
+            action,
+            THEME.muted
+        );
+        y += 14;
+    }
+    screen.set_clip(null);
+}
+
+function draw_turret_hits_section(engine: any, box: any, view: any) {
+    const screen = engine.screen;
+    pygame.draw.rect(screen, THEME.card_alt, [box.x, box.y, box.w, box.h], 0, 4);
+    pygame.draw.rect(screen, THEME.border, [box.x, box.y, box.w, box.h], 1, 4);
+    engine.small_font.render_to(screen, [box.x + 8, box.y + 6], "RECENT HITS", THEME.label);
+    const summary = view.hit_summary || { total: 0, penetrations: 0, non_pen: 0 };
+    let pill_x = box.x + 100;
+    pill_x += draw_pill(screen, engine.small_font, "Total: " + summary.total, pill_x, box.y + 4, THEME.card, THEME.text) + 6;
+    if (pill_x + 90 < box.x + box.w) {
+        pill_x += draw_pill(
+            screen,
+            engine.small_font,
+            "Pen: " + summary.penetrations,
+            pill_x,
+            box.y + 4,
+            [72, 32, 28],
+            THEME.red
+        ) + 6;
+    }
+    if (pill_x + 90 < box.x + box.w) {
+        draw_pill(
+            screen,
+            engine.small_font,
+            "Non-pen: " + summary.non_pen,
+            pill_x,
+            box.y + 4,
+            [24, 52, 36],
+            THEME.green
+        );
+    }
+
+    const cols = turret_hit_columns(box);
+    const header_y = box.y + 24;
+    engine.small_font.render_to(screen, [cols.status_x, header_y], "STATUS", THEME.muted);
+    engine.small_font.render_to(screen, [cols.dist_x, header_y], "DIST", THEME.muted);
+    engine.small_font.render_to(
+        screen,
+        [cols.proj_x, header_y],
+        fit_text(engine.small_font, "PROJECTILE", cols.proj_w - 4),
+        THEME.muted
+    );
+    engine.small_font.render_to(
+        screen,
+        [cols.pen_x, header_y],
+        "PEN/ARM",
+        THEME.muted
+    );
+    engine.small_font.render_to(
+        screen,
+        [cols.zone_x, header_y],
+        fit_text(engine.small_font, "ZONE", cols.zone_w - 4),
+        THEME.muted
+    );
+
+    const body = {
+        x: box.x + 2,
+        y: box.y + 40,
+        w: box.w - 4,
+        h: Math.max(0, box.h - 44),
+    };
+    clip_box(screen, body);
+    const rows = Array.isArray(view.hit_rows) ? view.hit_rows : [];
+    if (rows.length === 0) {
+        engine.small_font.render_to(screen, [body.x + 8, body.y + 4], "No hits recorded", THEME.muted);
+        screen.set_clip(null);
+        return;
+    }
+    const line_h = font_height(engine.small_font) + 2;
+    let y = body.y;
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const row_h = Math.max(20, line_h + 6);
+        if (y + row_h < body.y) {
+            y += row_h;
+            continue;
+        }
+        if (!row_fully_visible(y, row_h, body, 4)) {
+            break;
+        }
+        if (i % 2 === 1) {
+            pygame.draw.rect(screen, THEME.row_alt, [body.x, y, body.w, row_h]);
+        }
+        const badge = row.penetrated ? "PEN" : "NON";
+        draw_pill(
+            screen,
+            engine.small_font,
+            badge,
+            cols.status_x,
+            y + 1,
+            row.penetrated ? [72, 32, 28] : THEME.card,
+            row.penetrated ? THEME.red : THEME.muted
+        );
+        if (row.count > 1) {
+            draw_pill(
+                screen,
+                engine.small_font,
+                "×" + row.count,
+                cols.status_x + 40,
+                y + 1,
+                THEME.card,
+                THEME.text
+            );
+        }
+        engine.small_font.render_to(screen, [cols.dist_x, y + 3], row.distance_label, THEME.text);
+        engine.small_font.render_to(
+            screen,
+            [cols.proj_x, y + 3],
+            fit_text(engine.small_font, row.projectile, cols.proj_w - 6),
+            THEME.text
+        );
+        engine.small_font.render_to(
+            screen,
+            [cols.pen_x, y + 3],
+            fit_text(engine.small_font, row.pen_armor, cols.pen_w - 4),
+            THEME.text
+        );
+        engine.small_font.render_to(
+            screen,
+            [cols.zone_x, y + 3],
+            fit_text(engine.small_font, row.zone, cols.zone_w - 6),
+            THEME.label
+        );
+        y += row_h;
+    }
+    screen.set_clip(null);
+}
+
+function inset_clip(box: any) {
+    return {
+        x: box.x + 1,
+        y: box.y + 1,
+        w: Math.max(0, box.w - 2),
+        h: Math.max(0, box.h - 2),
+    };
+}
+
 function draw_detail_tab(engine: any, layout: any) {
     const diag = engine.vehicle_diagnostics;
     const box = layout.content;
@@ -535,8 +1011,7 @@ function draw_detail_tab(engine: any, layout: any) {
 
     const lines = collect_detail_lines(engine);
     const line_h = 18;
-    const sprite_pad = diag.current_tab === "turrets" && diag.image_objects.length > 0 ? 132 : 0;
-    diag.content_height = lines.length * line_h + 8 + sprite_pad;
+    diag.content_height = lines.length * line_h + 8;
     diag.content_scroll = clamp_scroll(
         diag.content_scroll,
         diag.content_height,
@@ -544,27 +1019,9 @@ function draw_detail_tab(engine: any, layout: any) {
     );
 
     clip_box(engine.screen, inner);
-    let sprite_band = 0;
-    if (diag.current_tab === "turrets" && diag.image_objects.length > 0) {
-        sprite_band = 132;
-        for (const sprite of diag.image_objects) {
-            if (sprite.reset_image) {
-                engine.reset_pygame_image(sprite);
-            }
-            engine.blit_world_object(sprite);
-        }
-    }
-    if (sprite_band > 0) {
-        clip_box(engine.screen, {
-            x: inner.x,
-            y: inner.y + sprite_band,
-            w: inner.w,
-            h: Math.max(0, inner.h - sprite_band),
-        });
-    }
-    let y = inner.y + 4 + sprite_band - diag.content_scroll;
+    let y = inner.y + 4 - diag.content_scroll;
     for (const line of lines) {
-        if (y + line_h >= inner.y + sprite_band && y <= inner.y + inner.h) {
+        if (y + line_h >= inner.y && y <= inner.y + inner.h) {
             engine.small_font.render_to(
                 engine.screen,
                 [inner.x + 8 + (line.indent || 0), y],
@@ -589,9 +1046,6 @@ function draw_detail_tab(engine: any, layout: any) {
 
 function collect_detail_lines(engine: any): { text: string, tone?: string, indent?: number }[] {
     const diag = engine.vehicle_diagnostics;
-    if (diag.current_tab === "turrets") {
-        return turret_lines(diag);
-    }
     if (diag.current_tab === "crew") {
         return crew_lines(diag);
     }
@@ -599,49 +1053,6 @@ function collect_detail_lines(engine: any): { text: string, tone?: string, inden
         return engine_lines(diag);
     }
     return wheel_lines(diag);
-}
-
-function turret_lines(diag: any) {
-    const lines: { text: string, tone?: string, indent?: number }[] = [];
-    const cards = diag.collect_turret_view();
-    if (cards.length === 0) {
-        lines.push({ text: "No turrets", tone: "muted" });
-        return lines;
-    }
-    for (const card of cards) {
-        lines.push({ text: card.name, tone: "text" });
-        if (card.jammed) {
-            lines.push({ text: "Turret ring jammed", tone: "red", indent: 16 });
-        }
-        for (const row of card.armor) {
-            lines.push({
-                text: row.side + "  " + row.text,
-                tone: "label",
-                indent: 16,
-            });
-        }
-        for (const weapon of card.weapons) {
-            lines.push({ text: weapon.name, tone: "text", indent: 16 });
-            if (weapon.damaged) {
-                lines.push({ text: "Weapon damaged", tone: "red", indent: 32 });
-            }
-            if (weapon.jammed) {
-                lines.push({ text: "Action jammed", tone: "amber", indent: 32 });
-            }
-            lines.push({ text: "Ammo  " + weapon.ammo, tone: "label", indent: 32 });
-            lines.push({ text: "Rounds fired  " + String(weapon.rounds_fired), tone: "label", indent: 32 });
-            lines.push({ text: "Accuracy  " + String(weapon.accuracy), tone: "label", indent: 32 });
-            for (const key of Object.keys(weapon.ammo_types || {})) {
-                lines.push({
-                    text: key + ": " + String(weapon.ammo_types[key]),
-                    tone: "label",
-                    indent: 48,
-                });
-            }
-        }
-        lines.push({ text: "" });
-    }
-    return lines;
 }
 
 function crew_lines(diag: any) {

@@ -446,6 +446,53 @@ export class Surface {
         return rect;
     }
 
+    get_opaque_bounds(alpha_min: number = 8): number[] {
+        const fallback = [0, 0, Math.max(1, this.width), Math.max(1, this.height)];
+        if (!this._ctx || typeof this._ctx.getImageData !== "function") {
+            return fallback;
+        }
+        try {
+            const image = this._ctx.getImageData(0, 0, this.width, this.height);
+            const data = image && image.data ? image.data : null;
+            if (data == null) {
+                return fallback;
+            }
+            const w = this.width;
+            const h = this.height;
+            const min_alpha = Math.max(1, Number(alpha_min) || 8);
+            let min_x = w;
+            let min_y = h;
+            let max_x = -1;
+            let max_y = -1;
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const alpha = data[(y * w + x) * 4 + 3];
+                    if (alpha < min_alpha) {
+                        continue;
+                    }
+                    if (x < min_x) {
+                        min_x = x;
+                    }
+                    if (y < min_y) {
+                        min_y = y;
+                    }
+                    if (x > max_x) {
+                        max_x = x;
+                    }
+                    if (y > max_y) {
+                        max_y = y;
+                    }
+                }
+            }
+            if (max_x < min_x || max_y < min_y) {
+                return fallback;
+            }
+            return [min_x, min_y, max_x - min_x + 1, max_y - min_y + 1];
+        } catch (_err) {
+            return fallback;
+        }
+    }
+
     set_clip(rect: Rect | null): void {
         this._clip = rect;
     }
