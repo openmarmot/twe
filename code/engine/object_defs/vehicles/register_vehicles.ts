@@ -44,6 +44,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "german_bergepanther",
     "german_flak_18",
     "german_flakpanzer_38t",
+    "german_flakzwilling_43",
     "german_grille_ausf_h",
     "german_jagdpanther",
     "german_jagdtiger",
@@ -78,10 +79,12 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "soviet_bm_13n_zis_151",
     "soviet_gaz_67",
     "soviet_gaz_aaa",
+    "soviet_il_2",
     "soviet_isu_152",
     "soviet_komintern",
     "soviet_kv_85",
     "soviet_ml_20",
+    "soviet_pe_2",
     "soviet_su_122",
     "soviet_su_152",
     "soviet_t44",
@@ -253,6 +256,9 @@ import "./0_not_finished/german_flak_18/flak18_turret.js";
 import "./0_not_finished/german_flak_18/german_flak_18.js";
 import "./0_not_finished/german_flakpanzer_38t/flakpanzer_38t_turret.js";
 import "./0_not_finished/german_flakpanzer_38t/german_flakpanzer_38t.js";
+import "./0_not_finished/german_flakzwilling_43/flakzwilling_43_turret.js";
+import "./0_not_finished/german_flakzwilling_43/flakzwilling_43_wheel.js";
+import "./0_not_finished/german_flakzwilling_43/german_flakzwilling_43.js";
 import "./0_not_finished/german_grille_ausf_h/german_grille_ausf_h.js";
 import "./0_not_finished/german_grille_ausf_h/grille_ausf_h_turret.js";
 import "./0_not_finished/german_jagdpanther/german_jagdpanther.js";
@@ -311,6 +317,9 @@ import "./0_not_finished/soviet_bm_13n_zis_151/bm_13n_zis_151_turret.js";
 import "./0_not_finished/soviet_bm_13n_zis_151/soviet_bm_13n_zis_151.js";
 import "./0_not_finished/soviet_gaz_67/soviet_gaz_67.js";
 import "./0_not_finished/soviet_gaz_aaa/soviet_gaz_aaa.js";
+import "./0_not_finished/soviet_il_2/il2_nose_guns.js";
+import "./0_not_finished/soviet_il_2/il2_rear_gun.js";
+import "./0_not_finished/soviet_il_2/soviet_il_2.js";
 import "./0_not_finished/soviet_isu_152/isu_152_turret.js";
 import "./0_not_finished/soviet_isu_152/soviet_isu_152.js";
 import "./0_not_finished/soviet_komintern/komintern_wheel.js";
@@ -320,6 +329,11 @@ import "./0_not_finished/soviet_kv_85/soviet_kv_85.js";
 import "./0_not_finished/soviet_ml_20/soviet_ml_20.js";
 import "./0_not_finished/soviet_ml_20/soviet_ml_20_turret.js";
 import "./0_not_finished/soviet_ml_20/soviet_ml_20_wheel.js";
+import "./0_not_finished/soviet_pe_2/pe2_dorsal_gun.js";
+import "./0_not_finished/soviet_pe_2/pe2_nose_guns.js";
+import "./0_not_finished/soviet_pe_2/pe2_ventral_gun.js";
+import "./0_not_finished/soviet_pe_2/pe2_waist_gun.js";
+import "./0_not_finished/soviet_pe_2/soviet_pe_2.js";
 import "./0_not_finished/soviet_su_122/soviet_su_122.js";
 import "./0_not_finished/soviet_su_122/su_122_turret.js";
 import "./0_not_finished/soviet_su_152/soviet_su_152.js";
