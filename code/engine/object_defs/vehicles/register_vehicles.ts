@@ -9,7 +9,10 @@
  */
 
 export const NOT_FINISHED_VEHICLES: string[] = [
+    "american_m18_hellcat",
+    "american_m24_chaffee",
     "american_m26_pershing",
+    "american_m36_gmc",
     "american_m4a3_76w_hvss",
     "american_m4a3e2_jumbo",
     "german_flakpanzer_38t",
@@ -36,9 +39,19 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "soviet_t44",
 ];
 
+import "./0_not_finished/american_m18_hellcat/american_m18_hellcat.js";
+import "./0_not_finished/american_m18_hellcat/m18_hellcat_aa_mg.js";
+import "./0_not_finished/american_m18_hellcat/m18_hellcat_turret.js";
+import "./0_not_finished/american_m24_chaffee/american_m24_chaffee.js";
+import "./0_not_finished/american_m24_chaffee/m24_chaffee_aa_mg.js";
+import "./0_not_finished/american_m24_chaffee/m24_chaffee_hull_mg.js";
+import "./0_not_finished/american_m24_chaffee/m24_chaffee_turret.js";
 import "./0_not_finished/american_m26_pershing/american_m26_pershing.js";
 import "./0_not_finished/american_m26_pershing/m26_pershing_hull_mg.js";
 import "./0_not_finished/american_m26_pershing/m26_pershing_turret.js";
+import "./0_not_finished/american_m36_gmc/american_m36_gmc.js";
+import "./0_not_finished/american_m36_gmc/m36_gmc_aa_mg.js";
+import "./0_not_finished/american_m36_gmc/m36_gmc_turret.js";
 import "./0_not_finished/american_m4a3_76w_hvss/american_m4a3_76w_hvss.js";
 import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_hull_mg.js";
 import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_turret.js";
