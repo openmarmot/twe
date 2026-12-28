@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 
 import * as log from "../code/engine/log.js";
 import { OBJECT_REGISTRY } from "../code/engine/object_registry.js";
@@ -55,6 +56,73 @@ function png_info(file: string): { w: number, h: number, color: number } {
         h: buf.readUInt32BE(20),
         color: buf[25],
     };
+}
+
+function png_opaque_bbox(file: string): { w: number, h: number } {
+    const buf = fs.readFileSync(file);
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    let offset = 8;
+    const idat: Buffer[] = [];
+    while (offset < buf.length) {
+        const length = buf.readUInt32BE(offset);
+        const type = buf.subarray(offset + 4, offset + 8).toString("ascii");
+        const data = buf.subarray(offset + 8, offset + 8 + length);
+        if (type === "IDAT") {
+            idat.push(data);
+        } else if (type === "IEND") {
+            break;
+        }
+        offset += 12 + length;
+    }
+    const raw = zlib.inflateSync(Buffer.concat(idat));
+    const stride = width * 4;
+    let src = 0;
+    let prev = Buffer.alloc(stride);
+    let min_x = width;
+    let min_y = height;
+    let max_x = -1;
+    let max_y = -1;
+    for (let y = 0; y < height; y++) {
+        const filter = raw[src];
+        src += 1;
+        const row = Buffer.from(raw.subarray(src, src + stride));
+        src += stride;
+        for (let x = 0; x < stride; x++) {
+            const left = x >= 4 ? row[x - 4] : 0;
+            const up = prev[x];
+            const up_left = x >= 4 ? prev[x - 4] : 0;
+            if (filter === 1) {
+                row[x] = (row[x] + left) & 255;
+            } else if (filter === 2) {
+                row[x] = (row[x] + up) & 255;
+            } else if (filter === 3) {
+                row[x] = (row[x] + Math.floor((left + up) / 2)) & 255;
+            } else if (filter === 4) {
+                const p = left + up - up_left;
+                const pa = Math.abs(p - left);
+                const pb = Math.abs(p - up);
+                const pc = Math.abs(p - up_left);
+                let pred = up_left;
+                if (pa <= pb && pa <= pc) {
+                    pred = left;
+                } else if (pb <= pc) {
+                    pred = up;
+                }
+                row[x] = (row[x] + pred) & 255;
+            }
+        }
+        for (let x = 0; x < width; x++) {
+            if (row[x * 4 + 3] !== 0) {
+                if (x < min_x) min_x = x;
+                if (x > max_x) max_x = x;
+                if (y < min_y) min_y = y;
+                if (y > max_y) max_y = y;
+            }
+        }
+        prev = row;
+    }
+    return { w: max_x - min_x + 1, h: max_y - min_y + 1 };
 }
 
 function projectile_by_name(name: string): any {
@@ -219,6 +287,12 @@ test("SU-122, T-44, and GAZ-67 placeholder sprites are unique square RGBA images
         assert.equal(names.has(key), false, key);
         names.add(key);
     }
+    const gaz = png_opaque_bbox(path.join(
+        ROOT,
+        "code/engine/object_defs/vehicles/0_not_finished/soviet_gaz_67/images/gaz_67_chassis.png",
+    ));
+    assert.equal(gaz.w, 44);
+    assert.equal(gaz.h, 88);
 
     const all_pngs: string[] = [];
     walk_pngs(path.join(ROOT, "code/engine/object_defs"), all_pngs);
