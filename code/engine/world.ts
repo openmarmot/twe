@@ -895,12 +895,14 @@ export class World {
             this.toggle_map();
         }
 
-        if (key === "[") {
-            this.zoom_out();
-        }
+        if (this.world_menu.active_menu !== "debug") {
+            if (key === "[") {
+                this.zoom_out();
+            }
 
-        if (key === "]") {
-            this.zoom_in();
+            if (key === "]") {
+                this.zoom_in();
+            }
         }
     }
 

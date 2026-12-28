@@ -34,6 +34,7 @@ import * as math_2d from "./math_2d.js";
 import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
 import { render_vehicle_diagnostics } from "./vehicle_diagnostics_render.js";
+import { render_debug_menu } from "./debug_menu_render.js";
 import {
     armor_table_rows,
     diagram_sprite_area,
@@ -580,11 +581,24 @@ export class Graphics_2D_Pygame {
             }
 
             if (event.type === pygame.MOUSEBUTTONDOWN) {
+                const debug_menu_open = (
+                    this.mode === 1
+                    && this.world.world_menu.active_menu === "debug"
+                );
                 // left click
                 if (event.button === 1) {
-                    this.select_closest_object_with_mouse(
-                        this.get_mouse_screen_coords()
-                    );
+                    if (debug_menu_open) {
+                        this.world.world_menu.debug_overlay.set_screen_size(
+                            this.screen_size[0], this.screen_size[1]
+                        );
+                        this.world.world_menu.handle_debug_click(
+                            this.get_mouse_screen_coords()
+                        );
+                    } else {
+                        this.select_closest_object_with_mouse(
+                            this.get_mouse_screen_coords()
+                        );
+                    }
                 }
                 // middle button click
                 if (event.button === 2) {
@@ -599,15 +613,31 @@ export class Graphics_2D_Pygame {
                 // the inspected vehicle, so a wheel notch there would
                 // resize that overlay. Wheel notches scroll the hit log
                 // or the current diagnostics tab instead.
+                // The debug menu overlay also consumes the wheel so a
+                // spawn list can scroll without zooming the world.
                 if (event.button === 4 && this.mode === 1) {
-                    this.world.zoom_in();
+                    if (debug_menu_open) {
+                        this.world.world_menu.debug_overlay.set_screen_size(
+                            this.screen_size[0], this.screen_size[1]
+                        );
+                        this.world.world_menu.handle_debug_wheel(1);
+                    } else {
+                        this.world.zoom_in();
+                    }
                 }
                 if (event.button === 4 && this.mode === 3) {
                     this.vehicle_diagnostics.handle_wheel(1);
                 }
                 // scroll down
                 if (event.button === 5 && this.mode === 1) {
-                    this.world.zoom_out();
+                    if (debug_menu_open) {
+                        this.world.world_menu.debug_overlay.set_screen_size(
+                            this.screen_size[0], this.screen_size[1]
+                        );
+                        this.world.world_menu.handle_debug_wheel(-1);
+                    } else {
+                        this.world.zoom_out();
+                    }
                 }
                 if (event.button === 5 && this.mode === 3) {
                     this.vehicle_diagnostics.handle_wheel(-1);
@@ -1277,9 +1307,11 @@ export class Graphics_2D_Pygame {
         }
 
         h += 20;
-        for (const b of this.world.world_menu.text_queue) {
-            h += 15;
-            this.small_font.render_to(this.screen, [40, h], b, this.menu_color);
+        if (this.world.world_menu.active_menu !== "debug") {
+            for (const b of this.world.world_menu.text_queue) {
+                h += 15;
+                this.small_font.render_to(this.screen, [40, h], b, this.menu_color);
+            }
         }
 
         if (this.world.debug_mode) {
@@ -1359,6 +1391,10 @@ export class Graphics_2D_Pygame {
                     );
                 }
             }
+        }
+
+        if (this.world.world_menu.active_menu === "debug") {
+            render_debug_menu(this);
         }
 
         if (this.double_buffering) {

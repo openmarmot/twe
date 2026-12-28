@@ -3,7 +3,20 @@
  *
  * world_builder.ts imports this module once. Each definition calls
  * register_object while it loads, the same way importlib did.
+ *
+ * NOT_FINISHED_VEHICLES lists identities registered from 0_not_finished/.
+ * The debug menu tags those with a WIP pill and the WIP filter.
  */
+
+export const NOT_FINISHED_VEHICLES: string[] = [
+    "german_jagdpanther",
+    "german_marder_iii_m",
+    "german_nashorn",
+    "german_panther_ausf_g",
+    "german_panzer_iii_ausf_n",
+    "german_stug_iv",
+    "german_tiger_ii",
+];
 
 import "./civilian/red_bicycle/bicycle_wheel.js";
 import "./civilian/red_bicycle/red_bicycle.js";
