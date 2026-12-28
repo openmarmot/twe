@@ -14,7 +14,7 @@ export const create = register_object("m2_browning")(function create(world: any,
     z.ai.magazine = world_builder.spawn_object(world, world_coords, "m2_browning_belt", false);
     // cyclic rate about 450-575 rpm
     z.ai.rate_of_fire = 0.11;
-    z.ai.reload_speed = 16;
+    z.ai.reload_speed = 18;
     z.ai.range = 3200;
     z.ai.type = "machine gun";
     z.ai.use_antipersonnel = true;
