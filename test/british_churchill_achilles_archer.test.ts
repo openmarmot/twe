@@ -334,6 +334,25 @@ test("Archer 17-pdr faces 180 degrees aft with an 11 degree traverse arc", () =>
     assert.equal(turret.rotation_angle, 169);
 });
 
+test("Archer gunner aligns the idle gun to hull heading plus heading_offset", () => {
+    const vehicle = spawn_vehicle("british_archer");
+    const turret = vehicle.ai.turrets[0];
+    turret.ai.turret_rotation = 11;
+    turret.ai.sync_to_vehicle();
+    assert.equal(turret.rotation_angle, 191);
+
+    const crew = {
+        vehicle_role: { turret: turret, vehicle: vehicle },
+        calculated_turret_angle: null,
+    };
+    const gunner = new AIHumanVehicleGunner({
+        ai: { memory: { task_vehicle_crew: crew } },
+    });
+    gunner.action_align_turret_forward();
+    assert.equal(crew.calculated_turret_angle, 180);
+    assert.equal(turret.ai.aim_rotation, 0);
+});
+
 test("Churchill VII, Achilles, and Archer placeholder sprites are unique square RGBA images", () => {
     const sprites: [string, number, number | null][] = [
         ["code/engine/object_defs/vehicles/0_not_finished/british_churchill_vii/images/churchill_vii_chassis.png", 220, 85],

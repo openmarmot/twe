@@ -138,13 +138,16 @@ export class AIHumanVehicleGunner {
         const turret = crew.vehicle_role.turret;
         const vehicle = crew.vehicle_role.vehicle;
 
-        const vehicle_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+        const heading_offset = Number(turret.ai.heading_offset) || 0;
+        const rest_angle = math_2d.get_normalized_angle(
+            vehicle.rotation_angle + heading_offset
+        );
         const current_turret_angle = math_2d.get_normalized_angle(turret.rotation_angle);
-        const angle_diff = Math.abs(signed_angle_delta(current_turret_angle, vehicle_angle));
+        const angle_diff = Math.abs(signed_angle_delta(current_turret_angle, rest_angle));
 
         if (angle_diff > 5) {
-            crew.calculated_turret_angle = vehicle.rotation_angle;
-            this.rotate_turret(turret, vehicle.rotation_angle);
+            crew.calculated_turret_angle = rest_angle;
+            this.rotate_turret(turret, rest_angle);
         }
     }
 
