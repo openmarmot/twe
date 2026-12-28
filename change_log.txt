@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- added M12 GMC, M43 HMC, and M3 75 mm GMC with placeholder sprites in 0_not_finished; the 155 mm M1918M1, 8-inch M1, 75 mm M1897A4, Continental R-975-C1, and White 160AX are in, and the vehicles stay out of squads until the art is finished
 - added 3.7 cm PaK 36, 15 cm sIG 33, and 8.8 cm Flak 18 with placeholder sprites in 0_not_finished; the PaK 36 gun and 37 mm rounds are in, the sIG 33 reuses the Grille 15 cm gun, the Flak 18 reuses the KwK 36 L/56 rounds, and the guns stay out of squads until the art is finished
 - added GAZ-AAA, ZiS-6 BZ-35, and BM-13N Katyusha on ZiS-151 with placeholder sprites in 0_not_finished; the BM-13N launcher, M-13 132 mm rocket, and ZiS-121 engine are in, and the vehicles stay out of squads until the art is finished
 - added Sexton, Humber Scout Car, and CMP FAT with placeholder sprites in 0_not_finished; the 25-pdr and Humber inline-6 are in, and the vehicles stay out of squads until the art is finished
