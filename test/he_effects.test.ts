@@ -50,6 +50,7 @@ const HE_EXPECTED: Record<string, {
     "Sprgr_34_88_L71": { he_filler_grams: 950, explosion_radius: 171, shrapnel_count: 56, fragment_range: 610 },
     "OF-412": { he_filler_grams: 1460, explosion_radius: 197, shrapnel_count: 64, fragment_range: 680 },
     "OF-471": { he_filler_grams: 3600, explosion_radius: 267, shrapnel_count: 80, fragment_range: 850 },
+    "OF_462_122": { he_filler_grams: 3600, explosion_radius: 267, shrapnel_count: 80, fragment_range: 850 },
     "Sprgr_128_L55": { he_filler_grams: 3600, explosion_radius: 267, shrapnel_count: 80, fragment_range: 850 },
 };
 
@@ -129,7 +130,7 @@ function assert_shrapnel_burst(
 
 test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
     const he_names = Object.keys(HE_EXPECTED);
-    assert.equal(he_names.length, 22);
+    assert.equal(he_names.length, 23);
 
     let he_count = 0;
     for (let i = 0; i < projectile_data.length; i++) {
@@ -156,7 +157,7 @@ test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
             assert.equal(Number(row.fragment_range), 0, row.name + " non-HE fragment_range");
         }
     }
-    assert.equal(he_count, 22);
+    assert.equal(he_count, 23);
 });
 
 test("HE shells progress from 15 mm pop to 122 mm blast, and M-Geschoss trades splinters for filler", () => {
