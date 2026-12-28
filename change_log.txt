@@ -3,6 +3,10 @@ TWE Project : Change Log
 -------------------------------
 December 28 2026
 - added Type 95 Ha-Go, Type 97 Chi-Ha, and Type 97 Shinhoto Chi-Ha with placeholder sprites in 0_not_finished; the 37 mm Type 94, 57 mm Type 97, 47 mm Type 1, Type 97 tank MG, and Mitsubishi diesels are in, and the vehicles stay out of squads until the art is finished
+- added Churchill Mk VII, 17-pdr SP Achilles, and Archer with placeholder sprites in 0_not_finished; the Bedford Twin-Six and GMC 6-71 are in, the Archer 17-pdr faces aft, and the vehicles stay out of squads until the art is finished
+- added M5A1 Stuart, M8 Greyhound, and Willys MB with placeholder sprites in 0_not_finished; the 37 mm M6, M51B1/M63 37 mm rounds, Hercules JXD, and Willys L134 are in, and the vehicles stay out of squads until the art is finished
+- added Sturmtiger, Sturmpanzer IV Brummbär, and Grille Ausf. H with placeholder sprites in 0_not_finished; the 38 cm RW 61, 15 cm StuH 43, 15 cm sIG 33, and Praga EPA are in, and the vehicles stay out of squads until the art is finished
+- added M4A1(76)W, M4A2, and M10 GMC with placeholder sprites in 0_not_finished; the GM 6046 diesel and 3-inch M7 are in, and the vehicles stay out of squads until the art is finished
 - added Sherman VC Firefly, Cromwell Mk IV, and Comet I with placeholder sprites in 0_not_finished; the 17-pdr, 77 mm HV, OQF 75 mm Mk V, Besa, M2 Browning, Chrysler A57, and Rolls-Royce Meteor are in, and the vehicles stay out of squads until the art is finished
 - added Flakpanzer 38(t), Ostwind, and Kugelblitz with placeholder sprites in 0_not_finished; the 2 cm Flak 38, 3.7 cm Flak 43, and twin 3 cm MK 103 are in, and the vehicles stay out of squads until the art is finished
 - added M18 Hellcat, M36 GMC, and M24 Chaffee with placeholder sprites in 0_not_finished; the 75 mm M6, M2 Browning, Continental R-975-C4, Cadillac twin 44T24, and 76/90 mm HVAP are in, and the vehicles stay out of squads until the art is finished
