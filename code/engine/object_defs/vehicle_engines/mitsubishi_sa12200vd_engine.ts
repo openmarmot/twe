@@ -1,0 +1,19 @@
+import * as random from "../../../ts_compat/random.js";
+import { WorldObject } from "../../world_object.js";
+import { AIEngine } from "../../../ai/ai_engine.js";
+import { register_object } from "../../object_registry.js";
+
+export const create = register_object("mitsubishi_sa12200vd_engine")(function create(world: any, world_coords: any): any {
+    void world_coords;
+    // Mitsubishi SA12200VD. Air-cooled V-12 diesel, 170 hp.
+    // Type 97 Chi-Ha and Shinhoto Chi-Ha. sprite reused from the Deutz diesel.
+    const z: any = new WorldObject(world, ["deutz_diesel_65hp_engine"], AIEngine);
+    z.name = "Mitsubishi SA12200VD Engine";
+    z.ai.fuel_type = ["diesel"];
+    z.ai.fuel_consumption_rate = 0.0033;
+    // (170 hp * 745.7) / 0.7375, same scale as the other engines
+    z.ai.max_engine_force = 171901.502;
+    z.rotation_angle = Number(random.randint(0, 359));
+    z.weight = 550;
+    return z;
+});
