@@ -15,6 +15,9 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "american_m36_gmc",
     "american_m4a3_76w_hvss",
     "american_m4a3e2_jumbo",
+    "british_comet",
+    "british_cromwell_iv",
+    "british_sherman_vc_firefly",
     "german_flakpanzer_38t",
     "german_jagdpanther",
     "german_jagdtiger",
@@ -59,6 +62,18 @@ import "./0_not_finished/american_m4a3_76w_hvss/sherman_wheel.js";
 import "./0_not_finished/american_m4a3e2_jumbo/american_m4a3e2_jumbo.js";
 import "./0_not_finished/american_m4a3e2_jumbo/m4a3e2_jumbo_hull_mg.js";
 import "./0_not_finished/american_m4a3e2_jumbo/m4a3e2_jumbo_turret.js";
+import "./0_not_finished/british_comet/british_comet.js";
+import "./0_not_finished/british_comet/comet_hull_mg.js";
+import "./0_not_finished/british_comet/comet_turret.js";
+import "./0_not_finished/british_comet/comet_wheel.js";
+import "./0_not_finished/british_cromwell_iv/british_cromwell_iv.js";
+import "./0_not_finished/british_cromwell_iv/cromwell_iv_hull_mg.js";
+import "./0_not_finished/british_cromwell_iv/cromwell_iv_turret.js";
+import "./0_not_finished/british_cromwell_iv/cromwell_wheel.js";
+import "./0_not_finished/british_sherman_vc_firefly/british_sherman_vc_firefly.js";
+import "./0_not_finished/british_sherman_vc_firefly/firefly_vc_aa_mg.js";
+import "./0_not_finished/british_sherman_vc_firefly/firefly_vc_turret.js";
+import "./0_not_finished/british_sherman_vc_firefly/firefly_wheel.js";
 
 import "./civilian/red_bicycle/bicycle_wheel.js";
 import "./civilian/red_bicycle/red_bicycle.js";
