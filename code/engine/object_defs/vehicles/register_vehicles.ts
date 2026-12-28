@@ -40,6 +40,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "british_universal_carrier",
     "british_valentine_iii",
     "german_bergepanther",
+    "german_flak_18",
     "german_flakpanzer_38t",
     "german_grille_ausf_h",
     "german_jagdpanther",
@@ -50,6 +51,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "german_nashorn",
     "german_opel_blitz_ambulance",
     "german_ostwind",
+    "german_pak_36",
     "german_panther_ausf_a",
     "german_panther_ausf_g",
     "german_panzer_ii_luchs",
@@ -57,6 +59,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "german_panzer_iv_70_a",
     "german_sd_kfz_250",
     "german_sd_kfz_250_9",
+    "german_sig_33",
     "german_stug_iv",
     "german_sturmpanzer_iv",
     "german_sturmtiger",
@@ -237,6 +240,8 @@ import "./german/german_mg151_ground/german_mg151_ground.js";
 import "./german/german_mg151_ground/mg151_ground_turret.js";
 import "./0_not_finished/german_bergepanther/bergepanther_hull_mg.js";
 import "./0_not_finished/german_bergepanther/german_bergepanther.js";
+import "./0_not_finished/german_flak_18/flak18_turret.js";
+import "./0_not_finished/german_flak_18/german_flak_18.js";
 import "./0_not_finished/german_flakpanzer_38t/flakpanzer_38t_turret.js";
 import "./0_not_finished/german_flakpanzer_38t/german_flakpanzer_38t.js";
 import "./0_not_finished/german_grille_ausf_h/german_grille_ausf_h.js";
@@ -261,6 +266,8 @@ import "./0_not_finished/german_opel_blitz_ambulance/german_opel_blitz_ambulance
 import "./0_not_finished/german_ostwind/german_ostwind.js";
 import "./0_not_finished/german_ostwind/ostwind_hull_mg.js";
 import "./0_not_finished/german_ostwind/ostwind_turret.js";
+import "./0_not_finished/german_pak_36/german_pak_36.js";
+import "./0_not_finished/german_pak_36/pak36_turret.js";
 import "./0_not_finished/german_panther_ausf_a/german_panther_ausf_a.js";
 import "./0_not_finished/german_panther_ausf_a/panther_a_hull_mg.js";
 import "./0_not_finished/german_panther_ausf_a/panther_a_turret.js";
@@ -278,6 +285,8 @@ import "./0_not_finished/german_sd_kfz_250/german_sd_kfz_250.js";
 import "./0_not_finished/german_sd_kfz_250/sd_kfz_250_mg34_turret.js";
 import "./0_not_finished/german_sd_kfz_250_9/german_sd_kfz_250_9.js";
 import "./0_not_finished/german_sd_kfz_250_9/sd_kfz_250_9_turret.js";
+import "./0_not_finished/german_sig_33/german_sig_33.js";
+import "./0_not_finished/german_sig_33/sig33_turret.js";
 import "./0_not_finished/german_stug_iv/german_stug_iv.js";
 import "./0_not_finished/german_stug_iv/stug_iv_turret.js";
 import "./0_not_finished/german_sturmpanzer_iv/german_sturmpanzer_iv.js";
