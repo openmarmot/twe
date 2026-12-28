@@ -18,10 +18,13 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "british_comet",
     "british_cromwell_iv",
     "british_sherman_vc_firefly",
+    "german_flakpanzer_38t",
     "german_jagdpanther",
     "german_jagdtiger",
+    "german_kugelblitz",
     "german_marder_iii_m",
     "german_nashorn",
+    "german_ostwind",
     "german_panther_ausf_a",
     "german_panther_ausf_g",
     "german_panzer_ii_luchs",
@@ -94,16 +97,24 @@ import "./german/german_kubelwagen/german_kubelwagen_camo.js";
 import "./german/german_kubelwagen/volkswagen_wheel.js";
 import "./german/german_mg151_ground/german_mg151_ground.js";
 import "./german/german_mg151_ground/mg151_ground_turret.js";
+import "./0_not_finished/german_flakpanzer_38t/flakpanzer_38t_turret.js";
+import "./0_not_finished/german_flakpanzer_38t/german_flakpanzer_38t.js";
 import "./0_not_finished/german_jagdpanther/german_jagdpanther.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_hull_mg.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_turret.js";
 import "./0_not_finished/german_jagdtiger/german_jagdtiger.js";
 import "./0_not_finished/german_jagdtiger/jagdtiger_hull_mg.js";
 import "./0_not_finished/german_jagdtiger/jagdtiger_turret.js";
+import "./0_not_finished/german_kugelblitz/german_kugelblitz.js";
+import "./0_not_finished/german_kugelblitz/kugelblitz_hull_mg.js";
+import "./0_not_finished/german_kugelblitz/kugelblitz_turret.js";
 import "./0_not_finished/german_marder_iii_m/german_marder_iii_m.js";
 import "./0_not_finished/german_marder_iii_m/marder_iii_m_turret.js";
 import "./0_not_finished/german_nashorn/german_nashorn.js";
 import "./0_not_finished/german_nashorn/nashorn_turret.js";
+import "./0_not_finished/german_ostwind/german_ostwind.js";
+import "./0_not_finished/german_ostwind/ostwind_hull_mg.js";
+import "./0_not_finished/german_ostwind/ostwind_turret.js";
 import "./0_not_finished/german_panther_ausf_a/german_panther_ausf_a.js";
 import "./0_not_finished/german_panther_ausf_a/panther_a_hull_mg.js";
 import "./0_not_finished/german_panther_ausf_a/panther_a_turret.js";

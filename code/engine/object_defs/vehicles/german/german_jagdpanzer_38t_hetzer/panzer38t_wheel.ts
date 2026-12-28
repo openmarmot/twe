@@ -7,7 +7,7 @@ export const create = register_object("panzer38t_wheel")(function create(world: 
 
     z = new WorldObject(world, ["volkswagen_wheel"], AIWheel);
     z.name = "Panzer 38t Wheel";
-    z.ai.compatible_vehicles = ["german_jagdpanzer_38t_hetzer"];
+    z.ai.compatible_vehicles = ["german_jagdpanzer_38t_hetzer", "german_flakpanzer_38t", "german_marder_iii_m"];
     z.ai.armor = [10, 0, 0];
     return z;
 });
