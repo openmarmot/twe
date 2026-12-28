@@ -33,13 +33,16 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "british_sherman_vc_firefly",
     "british_universal_carrier",
     "british_valentine_iii",
+    "german_bergepanther",
     "german_flakpanzer_38t",
     "german_grille_ausf_h",
     "german_jagdpanther",
     "german_jagdtiger",
     "german_kugelblitz",
     "german_marder_iii_m",
+    "german_maus",
     "german_nashorn",
+    "german_opel_blitz_ambulance",
     "german_ostwind",
     "german_panther_ausf_a",
     "german_panther_ausf_g",
@@ -206,6 +209,8 @@ import "./german/german_kubelwagen/german_kubelwagen_camo.js";
 import "./german/german_kubelwagen/volkswagen_wheel.js";
 import "./german/german_mg151_ground/german_mg151_ground.js";
 import "./german/german_mg151_ground/mg151_ground_turret.js";
+import "./0_not_finished/german_bergepanther/bergepanther_hull_mg.js";
+import "./0_not_finished/german_bergepanther/german_bergepanther.js";
 import "./0_not_finished/german_flakpanzer_38t/flakpanzer_38t_turret.js";
 import "./0_not_finished/german_flakpanzer_38t/german_flakpanzer_38t.js";
 import "./0_not_finished/german_grille_ausf_h/german_grille_ausf_h.js";
@@ -221,8 +226,12 @@ import "./0_not_finished/german_kugelblitz/kugelblitz_hull_mg.js";
 import "./0_not_finished/german_kugelblitz/kugelblitz_turret.js";
 import "./0_not_finished/german_marder_iii_m/german_marder_iii_m.js";
 import "./0_not_finished/german_marder_iii_m/marder_iii_m_turret.js";
+import "./0_not_finished/german_maus/german_maus.js";
+import "./0_not_finished/german_maus/maus_hull_mg.js";
+import "./0_not_finished/german_maus/maus_turret.js";
 import "./0_not_finished/german_nashorn/german_nashorn.js";
 import "./0_not_finished/german_nashorn/nashorn_turret.js";
+import "./0_not_finished/german_opel_blitz_ambulance/german_opel_blitz_ambulance.js";
 import "./0_not_finished/german_ostwind/german_ostwind.js";
 import "./0_not_finished/german_ostwind/ostwind_hull_mg.js";
 import "./0_not_finished/german_ostwind/ostwind_turret.js";
