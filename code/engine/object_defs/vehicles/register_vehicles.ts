@@ -67,7 +67,9 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "japanese_type_95_ha_go",
     "japanese_type_97_chi_ha",
     "japanese_type_97_shinhoto_chi_ha",
+    "soviet_bm_13n_zis_151",
     "soviet_gaz_67",
+    "soviet_gaz_aaa",
     "soviet_isu_152",
     "soviet_komintern",
     "soviet_kv_85",
@@ -76,6 +78,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "soviet_t44",
     "soviet_voroshilovets",
     "soviet_ya_12",
+    "soviet_zis_6_bz35",
 ];
 
 import "./0_not_finished/american_m10_gmc/american_m10_gmc.js";
@@ -276,7 +279,10 @@ import "./0_not_finished/german_sturmtiger/sturmtiger_turret.js";
 import "./0_not_finished/german_tiger_ii/german_tiger_ii.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_hull_mg.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_turret.js";
+import "./0_not_finished/soviet_bm_13n_zis_151/bm_13n_zis_151_turret.js";
+import "./0_not_finished/soviet_bm_13n_zis_151/soviet_bm_13n_zis_151.js";
 import "./0_not_finished/soviet_gaz_67/soviet_gaz_67.js";
+import "./0_not_finished/soviet_gaz_aaa/soviet_gaz_aaa.js";
 import "./0_not_finished/soviet_isu_152/isu_152_turret.js";
 import "./0_not_finished/soviet_isu_152/soviet_isu_152.js";
 import "./0_not_finished/soviet_komintern/komintern_wheel.js";
@@ -293,6 +299,7 @@ import "./0_not_finished/soviet_voroshilovets/soviet_voroshilovets.js";
 import "./0_not_finished/soviet_voroshilovets/voroshilovets_wheel.js";
 import "./0_not_finished/soviet_ya_12/soviet_ya_12.js";
 import "./0_not_finished/soviet_ya_12/ya_12_wheel.js";
+import "./0_not_finished/soviet_zis_6_bz35/soviet_zis_6_bz35.js";
 import "./german/german_military_bicycle/german_military_bicycle.js";
 import "./german/german_pak40/german_pak40.js";
 import "./german/german_pak40/pak40_turret.js";
