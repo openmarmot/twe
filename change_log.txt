@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- added 37 mm Gun M3, 40 mm Bofors M1, and 152 mm ML-20 with placeholder sprites in 0_not_finished; the M3 uses the existing 37 mm M51B1/M63 rounds, the ML-20 uses OF-540/BR-540, the Bofors 40 mm Mk II HE-T and M81A1 AP-T are in, and the guns stay out of squads until the art is finished
 - added GAZ-AAA, ZiS-6 BZ-35, and BM-13N Katyusha on ZiS-151 with placeholder sprites in 0_not_finished; the BM-13N launcher, M-13 132 mm rocket, and ZiS-121 engine are in, and the vehicles stay out of squads until the art is finished
 - added Sexton, Humber Scout Car, and CMP FAT with placeholder sprites in 0_not_finished; the 25-pdr and Humber inline-6 are in, and the vehicles stay out of squads until the art is finished
 - added Komintern, Voroshilovets, and Ya-12 artillery tractors with placeholder sprites in 0_not_finished; the KIN 131 hp, V-2V, and GMC 4-71 engines are in, and the vehicles stay out of squads until the art is finished
