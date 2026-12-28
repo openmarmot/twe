@@ -24,7 +24,9 @@ export const create = register_object("ha_go_rear_mg")(function create(world: an
     py_set(z.ai.turret_armor, "front", [12, 10, 0]);
     py_set(z.ai.turret_armor, "rear", [12, 7, 0]);
     z.ai.position_offset = [10, 4];
-    z.ai.rotation_range = [150, 210];
+    // ball mount faces 180 degrees aft, with 30 degrees of traverse either way
+    z.ai.heading_offset = 180;
+    z.ai.rotation_range = [(-(30)), 30];
     z.ai.rotation_speed = 40; // ball mount, hand
     z.ai.primary_weapon = world_builder.spawn_object(world, world_coords, "type97_77mm_mg", false);
     z.ai.primary_weapon.ai.equipper = z;

@@ -11,6 +11,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
+import { AIHumanVehicleGunner } from "../code/ai/ai_human_vehicle_gunner.js";
 import * as log from "../code/engine/log.js";
 import { OBJECT_REGISTRY } from "../code/engine/object_registry.js";
 import { World } from "../code/engine/world.js";
@@ -26,7 +27,20 @@ after(() => {
 
 function spawn_vehicle(kind: string): any {
     const world = new World();
-    return world_builder.spawn_object(world, [0, 0], kind, false);
+    const vehicle = world_builder.spawn_object(world, [0, 0], kind, false);
+    vehicle.world_coords = [0, 0];
+    vehicle.rotation_angle = 0;
+    for (const turret of vehicle.ai.turrets) {
+        turret.ai.sync_to_vehicle();
+    }
+    return vehicle;
+}
+
+function make_gunner(): any {
+    return new AIHumanVehicleGunner({
+        ai: { memory: { task_vehicle_crew: {} } },
+        world: { world_seconds: 0 },
+    });
 }
 
 function rack_counts(vehicle: any): Record<string, number> {
@@ -392,6 +406,43 @@ test("Japanese placeholder sprites are unique square RGBA images", () => {
         ROOT,
         "code/engine/object_defs/vehicles/0_not_finished/japanese_type_97_shinhoto_chi_ha/notes.txt",
     )), true);
+});
+
+test("Japanese turret-rear MGs face aft and cover the rear arc", () => {
+    const cases: [string, string][] = [
+        ["japanese_type_95_ha_go", "ha_go_rear_mg"],
+        ["japanese_type_97_chi_ha", "chi_ha_rear_mg"],
+        ["japanese_type_97_shinhoto_chi_ha", "shinhoto_chi_ha_rear_mg"],
+    ];
+    const gunner = make_gunner();
+    for (let i = 0; i < cases.length; i++) {
+        const vehicle = spawn_vehicle(cases[i][0]);
+        const turret = vehicle.ai.turrets[2];
+        assert.equal(turret.world_builder_identity, cases[i][1], cases[i][0]);
+        assert.equal(turret.ai.heading_offset, 180, cases[i][0]);
+        assert.deepEqual(turret.ai.rotation_range, [-30, 30], cases[i][0]);
+        const rear = vehicle.rotation_angle + 180;
+        assert.equal(
+            gunner.check_vehicle_turret_rotation_real_angle(rear, turret),
+            true,
+            cases[i][0] + " rear",
+        );
+        assert.equal(
+            gunner.check_vehicle_turret_rotation_real_angle(rear - 25, turret),
+            true,
+            cases[i][0] + " rear-25",
+        );
+        assert.equal(
+            gunner.check_vehicle_turret_rotation_real_angle(rear + 25, turret),
+            true,
+            cases[i][0] + " rear+25",
+        );
+        assert.equal(
+            gunner.check_vehicle_turret_rotation_real_angle(vehicle.rotation_angle, turret),
+            false,
+            cases[i][0] + " front",
+        );
+    }
 });
 
 test("Japanese tanks stay out of squads", () => {
