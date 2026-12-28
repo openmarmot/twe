@@ -9,7 +9,6 @@ import {
     THEME,
     HIT_ARROW_GREEN,
     HIT_ARROW_ORANGE,
-    clamp_scroll,
     hit_arrow_tail_label_position,
     label_display_text,
     layout_diagnostics,
@@ -21,6 +20,15 @@ import {
     visible_index_range,
     wrap_text,
 } from "./vehicle_diagnostics_ui.js";
+import {
+    clamp_scroll,
+    draw_card,
+    draw_pill,
+    draw_section_title,
+    fit_text,
+    pill_fill_for_tone,
+    tone_color,
+} from "./tactical_ui.js";
 
 const TABS = [
     ["1", "main", "Main"],
@@ -29,35 +37,6 @@ const TABS = [
     ["4", "engine", "Engine"],
     ["5", "wheels", "Wheels"],
 ];
-
-function tone_color(tone: string): number[] {
-    if (tone === "green") {
-        return THEME.green;
-    }
-    if (tone === "amber") {
-        return THEME.amber;
-    }
-    if (tone === "red") {
-        return THEME.red;
-    }
-    return THEME.text;
-}
-
-function draw_card(screen: any, box: any) {
-    pygame.draw.rect(screen, THEME.card, [box.x, box.y, box.w, box.h], 0, 6);
-    pygame.draw.rect(screen, THEME.border, [box.x, box.y, box.w, box.h], 1, 6);
-}
-
-function draw_pill(screen: any, font: any, text: string, x: number, y: number, fill: any, ink: any) {
-    const pad_x = 8;
-    const pad_y = 3;
-    const size = font.get_rect(text);
-    const w = Math.ceil(size.width) + pad_x * 2;
-    const h = Math.ceil(size.height) + pad_y * 2;
-    pygame.draw.rect(screen, fill, [x, y, w, h], 0, 8);
-    font.render_to(screen, [x + pad_x, y + pad_y], text, ink);
-    return w;
-}
 
 function clip_box(screen: any, box: any) {
     screen.set_clip(new pygame.Rect(box.x, box.y, box.w, box.h));
@@ -514,34 +493,6 @@ function draw_hit_log(engine: any, layout: any, view: any) {
         }
     }
     screen.set_clip(null);
-}
-
-function fit_text(font: any, text: string, max_width: number): string {
-    if (font.get_rect(text).width <= max_width) {
-        return text;
-    }
-    let trimmed = text;
-    while (trimmed.length > 1 && font.get_rect(trimmed + "…").width > max_width) {
-        trimmed = trimmed.slice(0, -1);
-    }
-    return trimmed + "…";
-}
-
-function pill_fill_for_tone(tone: string): number[] {
-    if (tone === "green") {
-        return [24, 52, 36];
-    }
-    if (tone === "amber") {
-        return [72, 56, 24];
-    }
-    if (tone === "red") {
-        return [72, 32, 28];
-    }
-    return THEME.card_alt;
-}
-
-function draw_section_title(engine: any, box: any, title: string) {
-    engine.small_font.render_to(engine.screen, [box.x + 8, box.y + 6], title, THEME.label);
 }
 
 function draw_turrets_tab(engine: any, layout: any) {

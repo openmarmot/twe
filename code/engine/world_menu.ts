@@ -12,14 +12,13 @@
 import * as random from "../ts_compat/random.js";
 import { copy } from "../ts_compat/copy.js";
 
-import * as world_builder from "./world_builder.js";
 import * as math_2d from "./math_2d.js";
 import * as world_radio from "./world_radio.js";
 import * as log from "./log.js";
-import * as self_debug_world from "./self_debug_world.js";
 import { VehicleCrewAction } from "../ai/ai_human_vehicle_crew_action.js";
 import { dict_has, py_bool, py_floordiv, py_int, py_round_int } from "../ts_compat/python_semantics.js";
 import { py_float_str, py_is_float_field, py_mapping_get, py_print, py_str, py_str_num, py_str_round } from "../ts_compat/py_runtime.js";
+import { DebugMenu } from "./debug_menu.js";
 
 void world_radio;
 
@@ -54,6 +53,7 @@ export class World_Menu {
     reload_menu_options: any[];
     text_queue: any[];
     death_respawn_choices: any[];
+    debug_overlay: DebugMenu;
 
     constructor(World: any) {
         // called/created by world.__init__
@@ -84,6 +84,7 @@ export class World_Menu {
         this.reload_menu_options = [];
 
         this.text_queue = [];
+        this.debug_overlay = new DebugMenu(World);
     }
 
     handle_input(key: any): void {
@@ -101,6 +102,7 @@ export class World_Menu {
                 if (this.active_menu !== "death") {
                     this.deactivate_menu();
                     this.active_menu = "debug";
+                    this.debug_overlay.open();
                 }
             }
         } else if (key === "esc") {
@@ -385,6 +387,8 @@ export class World_Menu {
         this.reload_menu_vehicle = null;
         this.reload_menu_turret = null;
         this.reload_menu_options = [];
+        this.debug_overlay.toast = "";
+        this.debug_overlay.toast_seconds = 0;
     }
 
     death_menu(key: any): void {
@@ -489,417 +493,37 @@ export class World_Menu {
     }
 
     debug_menu(key: any): void {
-        const spawn_at = (dx: number, dy: number, kind: string): any => {
-            return world_builder.spawn_object(
-                this.world,
-                [
-                    this.world.player.world_coords[0] + dx,
-                    this.world.player.world_coords[1] + dy,
-                ],
-                kind,
-                true,
-            );
-        };
-
-        if (this.menu_state === "none") {
-            // eventually 'spawn' should get its own submenu
-            this.text_queue = [];
-            this.text_queue.push("--Debug Menu (~ to exit) --");
-            this.text_queue.push("1 - vehicle debug menu  ");
-            this.text_queue.push("2 - toggle debug mode");
-            this.text_queue.push("3 - spawn menu");
-            this.text_queue.push("4 - send test radio messages");
-            this.text_queue.push("5 - start self debug");
-            this.text_queue.push("6 - toggle_hit_markers");
-            this.text_queue.push("7 - kill all humans except for the player");
-            this.text_queue.push("8 - print squad info");
-            this.text_queue.push(
-                "9 - toggle after action report (AAR) mode (auto screenshots)"
-            );
-
-            if (key === "1") {
-                if (this.world.player.ai.in_vehicle()) {
-                    this.menu_state = "vehicle_debug";
-                    key = null;
-                }
-            } else if (key === "2") {
-                this.world.debug_mode = !this.world.debug_mode;
-                return;
-            } else if (key === "3") {
-                this.menu_state = "spawn";
-                key = null;
-            } else if (key === "4") {
-                const ais = Object.keys(this.world.tactical_ai);
-                for (let i = 0; i < ais.length; i++) {
-                    this.world.tactical_ai[ais[i]].send_radio_comms_check();
-                }
-                log.add_data(
-                    "info", "comms check sent on all tactical_ai channels", true
-                );
-
-            } else if (key === "5") {
-                self_debug_world.start(this.world);
-            } else if (key === "6") {
-                this.world.toggle_hit_markers();
-                return;
-            } else if (key === "7") {
-                this.world.kill_all_nonplayer_humans();
-                return;
-            } else if (key === "8") {
-                const tacticals = Object.keys(this.world.tactical_ai);
-                for (let t = 0; t < tacticals.length; t++) {
-                    const tactical = this.world.tactical_ai[tacticals[t]];
-                    py_print("============" + tactical.faction + "============");
-                    for (let s = 0; s < tactical.squads.length; s++) {
-                        const squad = tactical.squads[s];
-                        py_print("----Squad: " + squad.name + "----");
-                        py_print("radio contact: " + py_str(squad.radio_contact));
-                        py_print(
-                            "radio recieve queue length: " + py_str(squad.radio_receive_queue.length)
-                        );
-                        py_print("radio send queue length: " + py_str(squad.radio_send_queue.length));
-                        py_print("members: " + py_str(squad.members.length));
-
-                        py_print("---------------------");
-                    }
-                }
-            } else if (key === "9") {
-                this.world.aar_mode_enabled = !this.world.aar_mode_enabled;
-                log.add_data(
-                    "info",
-                    "After Action Report mode : " + py_str(this.world.aar_mode_enabled),
-                    true,
-                );
-            }
+        this.text_queue = [];
+        this.menu_state = "overlay";
+        if (key === "tilde" || key === "esc" || key === null) {
+            return;
         }
-
-        if (this.menu_state === "vehicle_debug") {
-            if (this.world.player.ai.in_vehicle() === false) {
-                this.menu_state = "none";
-                return;
-            }
-
-            const vehicle = this.world.player.ai.memory["task_vehicle_crew"][
-                "vehicle_role"
-            ].vehicle;
-
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Vehicle Debug Menu --");
-            this.text_queue.push("1 - empty fuel tanks");
-
-            if (key === "1") {
-                for (let i = 0; i < vehicle.ai.fuel_tanks.length; i++) {
-                    const tank = vehicle.ai.fuel_tanks[i];
-                    if (py_bool(tank.ai.inventory)) {
-                        tank.ai.inventory = [];
-                    }
-                }
-            }
-        }
-
-        if (this.menu_state === "spawn") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu --");
-            this.text_queue.push("1 - Vehicles ");
-            this.text_queue.push("2 - Weapons ");
-            this.text_queue.push("3 - Squads (disabled) ");
-            this.text_queue.push("4 - Misc");
-            this.text_queue.push("5 - Buildings");
-            this.text_queue.push("6 - Fields");
-            this.text_queue.push("7 - Ground");
-
-            if (key === "1") {
-                this.menu_state = "spawn_vehicles";
-                key = null;
-            } else if (key === "2") {
-                this.menu_state = "spawn_weapons";
-                key = null;
-            } else if (key === "3") {
-                // pass
-            } else if (key === "4") {
-                this.menu_state = "spawn_misc";
-                key = null;
-            } else if (key === "5") {
-                this.menu_state = "spawn_buildings";
-                key = null;
-            } else if (key === "6") {
-                this.menu_state = "spawn_fields";
-                key = null;
-            } else if (key === "7") {
-                this.menu_state = "spawn_ground";
-                key = null;
-            }
-        }
-        if (this.menu_state === "spawn_ground") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Ground --");
-            this.text_queue.push("1 - forest_floor");
-            this.text_queue.push("2 - forest_duff");
-            this.text_queue.push("3 - meadow_patch");
-            this.text_queue.push("4 - grass_tuft");
-            this.text_queue.push("5 - low_scrub");
-            if (key === "1") {
-                spawn_at(80, 0, "forest_floor");
-            } else if (key === "2") {
-                spawn_at(80, 0, "forest_duff");
-            } else if (key === "3") {
-                spawn_at(80, 0, "meadow_patch");
-            } else if (key === "4") {
-                spawn_at(40, 0, "grass_tuft");
-            } else if (key === "5") {
-                spawn_at(40, 0, "low_scrub");
-            }
-        }
-        if (this.menu_state === "spawn_fields") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Fields --");
-            this.text_queue.push("1 - field_plowed");
-            this.text_queue.push("2 - field_stubble");
-            this.text_queue.push("3 - field_pasture");
-            this.text_queue.push("4 - wooden_fence");
-            this.text_queue.push("5 - haystack");
-            if (key === "1") {
-                spawn_at(80, 0, "field_plowed");
-            } else if (key === "2") {
-                spawn_at(80, 0, "field_stubble");
-            } else if (key === "3") {
-                spawn_at(80, 0, "field_pasture");
-            } else if (key === "4") {
-                spawn_at(50, 0, "wooden_fence");
-            } else if (key === "5") {
-                spawn_at(40, 0, "haystack");
-            }
-        }
-        if (this.menu_state === "spawn_buildings") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Buildings --");
-            this.text_queue.push("1 - wooden_cottage");
-            this.text_queue.push("2 - village_house");
-            this.text_queue.push("3 - barn");
-            this.text_queue.push("4 - townhouse_l");
-            this.text_queue.push("5 - village_church");
-            this.text_queue.push("6 - ruined_house");
-            this.text_queue.push("7 - hangar");
-            this.text_queue.push("8 - factory_hall");
-            this.text_queue.push("9 - machine_shop");
-            this.text_queue.push("0 - freight_depot");
-            this.text_queue.push("a - grain_mill");
-            this.text_queue.push("b - ruined_factory");
-            if (key === "1") {
-                spawn_at(80, 0, "wooden_cottage");
-            } else if (key === "2") {
-                spawn_at(90, 0, "village_house");
-            } else if (key === "3") {
-                spawn_at(110, 0, "barn");
-            } else if (key === "4") {
-                spawn_at(110, 0, "townhouse_l");
-            } else if (key === "5") {
-                spawn_at(130, 0, "village_church");
-            } else if (key === "6") {
-                spawn_at(90, 0, "ruined_house");
-            } else if (key === "7") {
-                spawn_at(160, 0, "hangar");
-            } else if (key === "8") {
-                spawn_at(200, 0, "factory_hall");
-            } else if (key === "9") {
-                spawn_at(160, 0, "machine_shop");
-            } else if (key === "0") {
-                spawn_at(180, 0, "freight_depot");
-            } else if (key === "a") {
-                spawn_at(170, 0, "grain_mill");
-            } else if (key === "b") {
-                spawn_at(180, 0, "ruined_factory");
-            }
-        }
-        if (this.menu_state === "spawn_vehicles") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Vehicles --");
-            this.text_queue.push("0 - german_stug_iii_ausf_g");
-            this.text_queue.push("1 - german_8cm_mortar");
-            this.text_queue.push("2 - german_smg42");
-            this.text_queue.push("3 - soviet_ba_64");
-            this.text_queue.push("4 - german_panzer_iv_ausf_j");
-            this.text_queue.push("5 - german_sd_kfz_234/1");
-            this.text_queue.push("6 - T20 armored tractor");
-            this.text_queue.push("7 - german_rso_pak");
-            this.text_queue.push("8 - t34-76 model 1943");
-            this.text_queue.push("9 - t34-85");
-            this.text_queue.push("i - IS-2");
-            this.text_queue.push("j - german_jagdpanzer_iv");
-            this.text_queue.push("k - german_jagdpanzer_iv_late");
-            this.text_queue.push("l - german_sd_kfz_251/21");
-            this.text_queue.push("m - german_sd_kfz_251/21 15mm");
-            this.text_queue.push("n - SU-76");
-            this.text_queue.push("o - german_mg151_ground");
-            this.text_queue.push("p - german_ig_18");
-            if (key === "0") {
-                spawn_at(50, 0, "german_stug_iii_ausf_g");
-            } else if (key === "1") {
-                spawn_at(50, 0, "german_8cm_mortar");
-            } else if (key === "2") {
-                spawn_at(0, 0, "german_smg42");
-            } else if (key === "3") {
-                spawn_at(50, 0, "soviet_ba_64");
-            } else if (key === "4") {
-                spawn_at(50, 0, "german_panzer_iv_ausf_j");
-            } else if (key === "5") {
-                spawn_at(50, 0, "german_sd_kfz_234/1");
-            } else if (key === "6") {
-                spawn_at(50, 0, "soviet_t20");
-            } else if (key === "7") {
-                spawn_at(50, 0, "german_rso_pak");
-            } else if (key === "8") {
-                spawn_at(50, 0, "soviet_t34_76_model_1943");
-            } else if (key === "9") {
-                spawn_at(50, 0, "soviet_t34_85");
-            } else if (key === "i") {
-                spawn_at(50, 0, "soviet_is_2");
-            } else if (key === "j") {
-                spawn_at(50, 0, "german_jagdpanzer_iv");
-            } else if (key === "k") {
-                spawn_at(50, 0, "german_jagdpanzer_iv_late");
-            } else if (key === "l") {
-                spawn_at(50, 0, "german_sd_kfz_251/21");
-            } else if (key === "m") {
-                spawn_at(50, 0, "german_sd_kfz_251/21_15");
-            } else if (key === "n") {
-                spawn_at(50, 0, "soviet_su_76");
-            } else if (key === "o") {
-                spawn_at(50, 0, "german_mg151_ground");
-            } else if (key === "p") {
-                spawn_at(50, 0, "german_ig_18");
-            }
-        }
-        if (this.menu_state === "spawn_weapons") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Weapons --");
-            this.text_queue.push("1 - kampfpistole ");
-            this.text_queue.push("2 - Panzerschreck");
-            this.text_queue.push("3 - Panzerfaust 60 ");
-            this.text_queue.push("4 - molotov");
-            this.text_queue.push("5 - MG42");
-            this.text_queue.push("6 - ptrs-41");
-            this.text_queue.push("7 - rpg43");
-            if (key === "1") {
-                spawn_at(50, 0, "kampfpistole");
-                spawn_at(50, 0, "kampfpistole_magazine");
-                spawn_at(50, 0, "kampfpistole_magazine");
-            } else if (key === "2") {
-                spawn_at(50, 0, "panzerschreck");
-                spawn_at(50, 0, "panzerschreck_magazine");
-                spawn_at(50, 0, "panzerschreck_magazine");
-                spawn_at(50, 0, "panzerschreck_magazine");
-            } else if (key === "3") {
-                spawn_at(50, 0, "panzerfaust_60");
-            } else if (key === "4") {
-                spawn_at(50, 0, "molotov_cocktail");
-            } else if (key === "5") {
-                spawn_at(50, 0, "mg42");
-                spawn_at(50, 0, "mg34_belt");
-                spawn_at(50, 0, "mg34_belt");
-                spawn_at(50, 0, "mg34_belt");
-            } else if (key === "6") {
-                spawn_at(50, 0, "ptrs_41");
-            } else if (key === "7") {
-                spawn_at(50, 0, "rpg43");
-            }
-        }
-
-        if (this.menu_state === "spawn_squads") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Squads --");
-            this.text_queue.push("1 - German 1944 Rifle  ");
-            this.text_queue.push("2 - German 1944 VG Storm Group ");
-            this.text_queue.push("3 - Soviet 1944 Rifle");
-            this.text_queue.push("4 - Soviet 1944 Submachine Gun");
-            if (key === "1") {
-                py_print("this needs a rewrite");
-            } else if (key === "2") {
-                py_print("this needs a rewrite");
-            } else if (key === "3") {
-                py_print("this needs a rewrite");
-            } else if (key === "4") {
-                py_print("this needs a rewrite");
-            }
-        }
-        if (this.menu_state === "spawn_misc") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Misc --");
-            this.text_queue.push("1 - dani");
-            this.text_queue.push("2 - Feldfunk radio and charger ");
-            this.text_queue.push("3 - trees");
-            this.text_queue.push("4 - Pickle Jar");
-            this.text_queue.push("5 - vodka ");
-            this.text_queue.push("6 - hangar");
-            this.text_queue.push("7 - concrete runway");
-            this.text_queue.push("8 - german_fuel_can");
-            this.text_queue.push("9 - grid 50 foot");
-
-            if (key === "1") {
-                spawn_at(40, 0, "dani");
-            } else if (key === "2") {
-                spawn_at(40, 0, "radio_feldfu_b");
-                spawn_at(60, 0, "feldfunk_battery_charger");
-            } else if (key === "3") {
-                this.menu_state = "spawn_trees";
-                key = null;
-            } else if (key === "4") {
-                spawn_at(40, 0, "pickle_jar");
-            } else if (key === "5") {
-                spawn_at(40, 0, "vodka");
-            } else if (key === "6") {
-                spawn_at(40, 0, "hangar");
-            } else if (key === "7") {
-                const count = 30;
-                const rotation = 270;
-                const coords = math_2d.get_column_coords(
-                    this.world.player.world_coords, 80, count, rotation, 2
-                );
-                for (let n = 0; n < count; n++) {
-                    const temp = world_builder.spawn_object(
-                        this.world, coords.pop(), "concrete_square", true
-                    );
-                    temp.rotation_angle = random.choice([0, 90, 180, 270]);
-                }
-            } else if (key === "8") {
-                const temp = spawn_at(40, 0, "german_fuel_can");
-                temp.rotation_angle = 0;
-            } else if (key === "9") {
-                const temp = spawn_at(0, 0, "grid_50_foot");
-                temp.rotation_angle = 0;
-            }
-        }
-        if (this.menu_state === "spawn_trees") {
-            this.text_queue = [];
-            this.text_queue.push("--Debug -> Spawn Menu -> Trees --");
-            this.text_queue.push("1 - pinus_sylvestris");
-            this.text_queue.push("2 - betula_pendula");
-            this.text_queue.push("3 - picea_abies");
-            this.text_queue.push("4 - quercus_robur");
-            this.text_queue.push("5 - populus_tremula");
-            this.text_queue.push("6 - quercus_robur_dead");
-            this.text_queue.push("7 - pinus_sylvestris_dead");
-            this.text_queue.push("8 - abies_alba");
-
-            if (key === "1") {
-                spawn_at(40, 0, "pinus_sylvestris");
-            } else if (key === "2") {
-                spawn_at(40, 0, "betula_pendula");
-            } else if (key === "3") {
-                spawn_at(40, 0, "picea_abies");
-            } else if (key === "4") {
-                spawn_at(40, 0, "quercus_robur");
-            } else if (key === "5") {
-                spawn_at(40, 0, "populus_tremula");
-            } else if (key === "6") {
-                spawn_at(40, 0, "quercus_robur_dead");
-            } else if (key === "7") {
-                spawn_at(40, 0, "pinus_sylvestris_dead");
-            } else if (key === "8") {
-                spawn_at(40, 0, "abies_alba");
-            }
-        }
+        this.debug_overlay.handle_keydown(key);
     }
+
+    handle_debug_click(mouse_coords: any): boolean {
+        if (this.active_menu !== "debug") {
+            return false;
+        }
+        this.time_since_input = 0;
+        const x = Array.isArray(mouse_coords) ? mouse_coords[0] : 0;
+        const y = Array.isArray(mouse_coords) ? mouse_coords[1] : 0;
+        const result = this.debug_overlay.handle_click(x, y);
+        if (result && result.close) {
+            this.deactivate_menu();
+        }
+        return true;
+    }
+
+    handle_debug_wheel(direction: number): boolean {
+        if (this.active_menu !== "debug") {
+            return false;
+        }
+        this.time_since_input = 0;
+        this.debug_overlay.handle_wheel(direction);
+        return true;
+    }
+
 
     eat_drink_menu(key: any): void {
 
@@ -2374,6 +1998,9 @@ export class World_Menu {
 
         // make the menu auto close after a period of time
         this.time_since_input += this.world.time_passed_seconds;
+        if (this.active_menu === "debug") {
+            this.debug_overlay.tick(this.world.time_passed_seconds);
+        }
         if (
             this.time_since_input > this.max_menu_idle_time
             && this.active_menu !== "start"
