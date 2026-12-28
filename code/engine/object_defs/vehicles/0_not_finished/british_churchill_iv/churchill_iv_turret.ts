@@ -21,7 +21,7 @@ export const create = register_object("churchill_iv_turret")(function create(wor
     py_set(z.ai.turret_armor, "right", [89, 0, 0]);
     py_set(z.ai.turret_armor, "front", [89, 0, 0]);
     py_set(z.ai.turret_armor, "rear", [89, 0, 0]);
-    z.ai.position_offset = [(-(10)), 0];
+    z.ai.position_offset = [(-(8)), 0];
     z.ai.rotation_range = [(-(360)), 360];
     // hydraulic traverse about 24 deg/s
     z.ai.rotation_speed = 24;

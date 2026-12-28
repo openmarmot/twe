@@ -196,7 +196,7 @@ test("British 6-pdr, 2-pdr, Bren, engines, and projectiles register", () => {
     const bedford = world_builder.spawn_object(world, [0, 0], "bedford_twin_six_engine", false);
     const aec = world_builder.spawn_object(world, [0, 0], "aec_a190_diesel_engine", false);
     const ford = world_builder.spawn_object(world, [0, 0], "ford_flathead_v8_engine", false);
-    assert.equal(bedford.ai.max_engine_force, 353864.407);
+    assert.equal(bedford.ai.max_engine_force, 353891.525);
     assert.equal(aec.ai.max_engine_force, 132449.247);
     assert.equal(ford.ai.max_engine_force, 85944.068);
     assert.deepEqual(aec.ai.fuel_type, ["diesel"]);

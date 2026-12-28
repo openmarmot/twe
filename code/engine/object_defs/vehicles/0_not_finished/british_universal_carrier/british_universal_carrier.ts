@@ -81,8 +81,7 @@ export const create = register_object("british_universal_carrier")(function crea
     z.drag_coefficient = 0.9;
     z.frontal_area = 4;
     z.ai.fuel_tanks.push(world_builder.spawn_object(world, world_coords, "vehicle_fuel_tank", false));
-    // 91 L, stored as imperial gallons like the other petrol tanks
-    py_get(z.ai.fuel_tanks, 0).volume = 20;
+    py_get(z.ai.fuel_tanks, 0).volume = 91;
     world_builder.fill_container(world, py_get(z.ai.fuel_tanks, 0), "gas_80_octane");
     z.ai.engines.push(world_builder.spawn_object(world, world_coords, "ford_flathead_v8_engine", false));
     py_get(z.ai.engines, 0).ai.exhaust_position_offset = [40, 10];

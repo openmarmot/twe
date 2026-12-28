@@ -66,14 +66,13 @@ export const create = register_object("british_churchill_iv")(function create(wo
     role.is_gunner = true;
     role.turret = mg_turret;
     role.is_radio_operator = true;
+    role.radio = z.ai.radio;
     z.ai.vehicle_crew.push(role);
     role = new VehicleRole("commander", z);
     role.is_commander = true;
     z.ai.vehicle_crew.push(role);
     role = new VehicleRole("assistant_gunner", z);
     role.is_assistant_gunner = true;
-    role.is_radio_operator = true;
-    role.radio = z.ai.radio;
     z.ai.vehicle_crew.push(role);
     // 25 km/h on the road, 13 km/h cross-country. 1 km/h = 7.291 game units/s.
     z.ai.drivetrain = "tracked";
@@ -81,7 +80,7 @@ export const create = register_object("british_churchill_iv")(function create(wo
     z.ai.max_offroad_speed = 94.8;
     // rotation speeds under 40 seem to cause the ai to lose control
     z.ai.rotation_speed = 40.0;
-    z.collision_radius = 110;
+    z.collision_radius = 100;
     // hull about 7.49 m long and 3.25 m wide. radius 43 is the half-width.
     z.bounding_circles.push([[(-(66.0)), 0.0], 43]);
     z.bounding_circles.push([[(-(22.0)), 0.0], 43]);
@@ -91,8 +90,7 @@ export const create = register_object("british_churchill_iv")(function create(wo
     z.drag_coefficient = 0.9;
     z.frontal_area = 5;
     z.ai.fuel_tanks.push(world_builder.spawn_object(world, world_coords, "vehicle_fuel_tank", false));
-    // 682 L, stored as imperial gallons like the other petrol tanks
-    py_get(z.ai.fuel_tanks, 0).volume = 150;
+    py_get(z.ai.fuel_tanks, 0).volume = 682;
     world_builder.fill_container(world, py_get(z.ai.fuel_tanks, 0), "gas_80_octane");
     z.ai.engines.push(world_builder.spawn_object(world, world_coords, "bedford_twin_six_engine", false));
     py_get(z.ai.engines, 0).ai.exhaust_position_offset = [90, 10];

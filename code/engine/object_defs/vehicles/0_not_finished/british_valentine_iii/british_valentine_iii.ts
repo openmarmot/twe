@@ -82,8 +82,7 @@ export const create = register_object("british_valentine_iii")(function create(w
     z.drag_coefficient = 0.9;
     z.frontal_area = 5;
     z.ai.fuel_tanks.push(world_builder.spawn_object(world, world_coords, "vehicle_fuel_tank", false));
-    // 164 L, stored as imperial gallons like the other British tanks
-    py_get(z.ai.fuel_tanks, 0).volume = 36;
+    py_get(z.ai.fuel_tanks, 0).volume = 164;
     world_builder.fill_container(world, py_get(z.ai.fuel_tanks, 0), "diesel");
     z.ai.engines.push(world_builder.spawn_object(world, world_coords, "aec_a190_diesel_engine", false));
     py_get(z.ai.engines, 0).ai.exhaust_position_offset = [70, 10];
