@@ -37,6 +37,7 @@ export class AITurret {
     aim_rotation: number | null;
     rotation_range: number[];
     rotation_speed: number;
+    heading_offset: number;
     vehicle: any;
     last_vehicle_position: number[];
     last_vehicle_rotation: number;
@@ -82,6 +83,11 @@ export class AITurret {
         // this is relative to the vehicle
         // really + or - a certain amount of degrees
         this.turret_rotation = 0;
+
+        // hull-relative rest heading. 0 faces forward. 180 faces aft,
+        // as on the Archer. traverse still uses turret_rotation around
+        // this rest heading.
+        this.heading_offset = 0;
 
         // gunner requested rotation change
         this.rotation_change = 0;
@@ -581,7 +587,7 @@ export class AITurret {
         }
 
         const new_angle = math_2d.get_normalized_angle(
-            this.vehicle.rotation_angle + this.turret_rotation
+            this.vehicle.rotation_angle + this.heading_offset + this.turret_rotation
         );
         this.owner.world_coords = math_2d.calculate_relative_position(
             this.vehicle.world_coords,
