@@ -9,6 +9,9 @@
  */
 
 export const NOT_FINISHED_VEHICLES: string[] = [
+    "american_m26_pershing",
+    "american_m4a3_76w_hvss",
+    "american_m4a3e2_jumbo",
     "german_jagdpanther",
     "german_jagdtiger",
     "german_marder_iii_m",
@@ -29,6 +32,17 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "soviet_su_152",
     "soviet_t44",
 ];
+
+import "./0_not_finished/american_m26_pershing/american_m26_pershing.js";
+import "./0_not_finished/american_m26_pershing/m26_pershing_hull_mg.js";
+import "./0_not_finished/american_m26_pershing/m26_pershing_turret.js";
+import "./0_not_finished/american_m4a3_76w_hvss/american_m4a3_76w_hvss.js";
+import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_hull_mg.js";
+import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_turret.js";
+import "./0_not_finished/american_m4a3_76w_hvss/sherman_wheel.js";
+import "./0_not_finished/american_m4a3e2_jumbo/american_m4a3e2_jumbo.js";
+import "./0_not_finished/american_m4a3e2_jumbo/m4a3e2_jumbo_hull_mg.js";
+import "./0_not_finished/american_m4a3e2_jumbo/m4a3e2_jumbo_turret.js";
 
 import "./civilian/red_bicycle/bicycle_wheel.js";
 import "./civilian/red_bicycle/red_bicycle.js";

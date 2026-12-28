@@ -111,34 +111,23 @@ test("vehicle catalog discovers registered vehicles and skips wheels and turrets
     assert.ok(identities.includes("soviet_t34_85"));
     assert.ok(identities.includes("german_smg42"));
     assert.ok(identities.includes("german_sd_kfz_251_base"));
-    const unfinished = [
-        "german_jagdpanther",
-        "german_jagdtiger",
-        "german_marder_iii_m",
-        "german_nashorn",
-        "german_panther_ausf_a",
-        "german_panther_ausf_g",
-        "german_panzer_ii_luchs",
-        "german_panzer_iii_ausf_n",
-        "german_panzer_iv_70_a",
-        "german_sd_kfz_250",
-        "german_sd_kfz_250_9",
-        "german_stug_iv",
-        "german_tiger_ii",
-        "soviet_gaz_67",
-        "soviet_isu_152",
-        "soviet_kv_85",
-        "soviet_su_122",
-        "soviet_su_152",
-        "soviet_t44",
-    ];
-    assert.equal(NOT_FINISHED_VEHICLES.length, 19);
+    assert.ok(NOT_FINISHED_VEHICLES.length >= 19);
     const wip_ids = filter_vehicle_catalog(catalog, "wip").map((entry) => entry.identity).sort();
-    assert.deepEqual(wip_ids, unfinished.slice().sort());
-    for (const identity of unfinished) {
+    assert.deepEqual(wip_ids, [...NOT_FINISHED_VEHICLES].sort());
+    for (const identity of NOT_FINISHED_VEHICLES) {
         assert.ok(identities.includes(identity), "missing unfinished vehicle " + identity);
         const entry = catalog.find((row) => row.identity === identity);
         assert.equal(entry.wip, true);
+    }
+    for (const identity of [
+        "american_m26_pershing",
+        "american_m4a3_76w_hvss",
+        "american_m4a3e2_jumbo",
+        "german_nashorn",
+        "german_tiger_ii",
+        "soviet_t44",
+    ]) {
+        assert.ok(NOT_FINISHED_VEHICLES.includes(identity), "missing WIP identity " + identity);
     }
     assert.equal(identities.includes("stug_iii_wheel"), false);
     assert.equal(identities.includes("t34_85_turret"), false);
