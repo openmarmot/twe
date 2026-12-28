@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- added Maus, Bergepanther, and Opel Blitz ambulance with placeholder sprites in 0_not_finished; the MB 517 diesel is in, and the vehicles stay out of squads until the art is finished
 - added L6/40, Semovente 90/53, and Type 1 Ho-Ni I with placeholder sprites in 0_not_finished; the 20 mm Breda 35, Breda 38, 90/53, 75 mm Type 90, and Fiat-SPA engines are in, and the vehicles stay out of squads until the art is finished
 - added Toldi IIa, Turán II, and Zrínyi II with placeholder sprites in 0_not_finished; the 40 mm 37/42M, 75 mm 41M, 105 mm 40/43M, Gebauer 34/40AM, Büssing-NAG L8V, and Manfred Weiss Z-V8H-4 are in, and the vehicles stay out of squads until the art is finished
 - added Type 95 Ha-Go, Type 97 Chi-Ha, and Type 97 Shinhoto Chi-Ha with placeholder sprites in 0_not_finished; the 37 mm Type 94, 57 mm Type 97, 47 mm Type 1, Type 97 tank MG, and Mitsubishi diesels are in, and the vehicles stay out of squads until the art is finished
