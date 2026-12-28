@@ -37,9 +37,12 @@ const HE_EXPECTED: Record<string, {
     "37x252_Frag": { he_filler_grams: 37, explosion_radius: 58, shrapnel_count: 18, fragment_range: 260 },
     "M63_37": { he_filler_grams: 39, explosion_radius: 59, shrapnel_count: 18, fragment_range: 258 },
     "Sprgr18_37_Flak43": { he_filler_grams: 46, explosion_radius: 62, shrapnel_count: 18, fragment_range: 250 },
+    "Type94_37_HE": { he_filler_grams: 58, explosion_radius: 68, shrapnel_count: 18, fragment_range: 255 },
+    "Type1_47_HE": { he_filler_grams: 88, explosion_radius: 76, shrapnel_count: 21, fragment_range: 285 },
     "O-240": { he_filler_grams: 118, explosion_radius: 85, shrapnel_count: 24, fragment_range: 310 },
     "MGeschoss_30_MK103": { he_filler_grams: 120, explosion_radius: 85, shrapnel_count: 24, fragment_range: 310 },
     "Sprgr_38_50_L60": { he_filler_grams: 166, explosion_radius: 96, shrapnel_count: 26, fragment_range: 340 },
+    "Type90_57_HE": { he_filler_grams: 250, explosion_radius: 108, shrapnel_count: 32, fragment_range: 390 },
     "HE_40_2pdr": { he_filler_grams: 85, explosion_radius: 76, shrapnel_count: 21, fragment_range: 280 },
     "HE_57_6pdr": { he_filler_grams: 270, explosion_radius: 113, shrapnel_count: 34, fragment_range: 404 },
     "M42A1_76": { he_filler_grams: 390, explosion_radius: 127, shrapnel_count: 40, fragment_range: 460 },
@@ -146,7 +149,7 @@ function assert_shrapnel_burst(
 
 test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
     const he_names = Object.keys(HE_EXPECTED);
-    assert.equal(he_names.length, 39);
+    assert.equal(he_names.length, 42);
 
     let he_count = 0;
     for (let i = 0; i < projectile_data.length; i++) {
@@ -173,7 +176,7 @@ test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
             assert.equal(Number(row.fragment_range), 0, row.name + " non-HE fragment_range");
         }
     }
-    assert.equal(he_count, 39);
+    assert.equal(he_count, 42);
 });
 
 test("HE shells progress from 15 mm pop to 380 mm blast, and M-Geschoss trades splinters for filler", () => {
