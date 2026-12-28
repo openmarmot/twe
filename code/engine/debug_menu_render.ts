@@ -13,7 +13,7 @@ import {
     pill_fill_for_tone,
     tone_color,
 } from "./tactical_ui.js";
-import { box_fully_visible, nation_label, scrolled_box } from "./debug_menu_ui.js";
+import { box_intersects_viewport, nation_label, scrolled_box } from "./debug_menu_ui.js";
 
 function clip_box(screen: any, box: any) {
     screen.set_clip(new pygame.Rect(box.x, box.y, box.w, box.h));
@@ -121,7 +121,7 @@ function draw_body(engine: any, menu: any, layout: any, view: any, status: any) 
     clip_box(screen, view.viewport);
     for (const header of view.headers) {
         const drawn = scrolled_box(header, menu.scroll);
-        if (!box_fully_visible(drawn, view.viewport, 0)) {
+        if (!box_intersects_viewport(drawn, view.viewport)) {
             continue;
         }
         engine.small_font.render_to(screen, [drawn.x, drawn.y + 4], drawn.title, THEME.label);
@@ -136,7 +136,7 @@ function draw_body(engine: any, menu: any, layout: any, view: any, status: any) 
     }
     for (const card of view.cards) {
         const drawn = scrolled_box(card, menu.scroll);
-        if (!box_fully_visible(drawn, view.viewport, 0)) {
+        if (!box_intersects_viewport(drawn, view.viewport)) {
             continue;
         }
         draw_item_card(engine, menu, drawn, status);

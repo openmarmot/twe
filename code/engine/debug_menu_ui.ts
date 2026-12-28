@@ -531,6 +531,35 @@ export function box_fully_visible(box: any, viewport: any, pad: number = 0): boo
     );
 }
 
+export function box_intersects_viewport(box: any, viewport: any): boolean {
+    if (box == null || viewport == null) {
+        return false;
+    }
+    return !(
+        box.y + box.h <= viewport.y
+        || box.y >= viewport.y + viewport.h
+        || box.x + box.w <= viewport.x
+        || box.x >= viewport.x + viewport.w
+    );
+}
+
+export function clip_box_to_viewport(box: any, viewport: any): any {
+    if (!box_intersects_viewport(box, viewport)) {
+        return null;
+    }
+    const x = Math.max(box.x, viewport.x);
+    const y = Math.max(box.y, viewport.y);
+    const right = Math.min(box.x + box.w, viewport.x + viewport.w);
+    const bottom = Math.min(box.y + box.h, viewport.y + viewport.h);
+    return {
+        ...box,
+        x: x,
+        y: y,
+        w: Math.max(0, right - x),
+        h: Math.max(0, bottom - y),
+    };
+}
+
 export function clamp_debug_scroll(scroll: any, content_height: any, viewport_height: any): number {
     return clamp_scroll(scroll, content_height, viewport_height);
 }

@@ -20,8 +20,9 @@ import {
     DEBUG_TABS,
     MISC_SPAWNS,
     WEAPON_SPAWNS,
-    box_fully_visible,
+    box_intersects_viewport,
     clamp_debug_scroll,
+    clip_box_to_viewport,
     filter_vehicle_catalog,
     hit_test_targets,
     is_base_hull,
@@ -296,17 +297,21 @@ export class DebugMenu {
         }
         for (const card of view.cards) {
             const drawn = scrolled_box(card, this.scroll);
-            if (!box_fully_visible(drawn, view.viewport, 0)) {
+            if (!box_intersects_viewport(drawn, view.viewport)) {
+                continue;
+            }
+            const hit = clip_box_to_viewport(drawn, view.viewport);
+            if (hit == null || hit.w <= 0 || hit.h <= 0) {
                 continue;
             }
             targets.push({
                 kind: this.current_tab === "actions" ? "action" : "spawn",
                 id: card.item.id,
                 item: card.item,
-                x: drawn.x,
-                y: drawn.y,
-                w: drawn.w,
-                h: drawn.h,
+                x: hit.x,
+                y: hit.y,
+                w: hit.w,
+                h: hit.h,
             });
         }
         this.hit_targets = targets;

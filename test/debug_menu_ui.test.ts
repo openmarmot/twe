@@ -20,6 +20,7 @@ import {
     TREE_SPAWNS,
     WEAPON_SPAWNS,
     box_fully_visible,
+    box_intersects_viewport,
     filter_vehicle_catalog,
     hit_test_targets,
     layout_debug_menu,
@@ -110,13 +111,32 @@ test("vehicle catalog discovers registered vehicles and skips wheels and turrets
     assert.ok(identities.includes("soviet_t34_85"));
     assert.ok(identities.includes("german_smg42"));
     assert.ok(identities.includes("german_sd_kfz_251_base"));
-    assert.ok(identities.includes("german_nashorn"));
-    const nashorn = catalog.find((entry) => entry.identity === "german_nashorn");
-    assert.equal(nashorn.wip, true);
-    assert.equal(
-        filter_vehicle_catalog(catalog, "wip").some((entry) => entry.identity === "german_nashorn"),
-        true
-    );
+    const unfinished = [
+        "german_jagdpanther",
+        "german_jagdtiger",
+        "german_marder_iii_m",
+        "german_nashorn",
+        "german_panther_ausf_a",
+        "german_panther_ausf_g",
+        "german_panzer_iii_ausf_n",
+        "german_panzer_iv_70_a",
+        "german_stug_iv",
+        "german_tiger_ii",
+        "soviet_gaz_67",
+        "soviet_isu_152",
+        "soviet_kv_85",
+        "soviet_su_122",
+        "soviet_su_152",
+        "soviet_t44",
+    ];
+    assert.equal(NOT_FINISHED_VEHICLES.length, 16);
+    const wip_ids = filter_vehicle_catalog(catalog, "wip").map((entry) => entry.identity).sort();
+    assert.deepEqual(wip_ids, unfinished.slice().sort());
+    for (const identity of unfinished) {
+        assert.ok(identities.includes(identity), "missing unfinished vehicle " + identity);
+        const entry = catalog.find((row) => row.identity === identity);
+        assert.equal(entry.wip, true);
+    }
     assert.equal(identities.includes("stug_iii_wheel"), false);
     assert.equal(identities.includes("t34_85_turret"), false);
     const stug = catalog.find((entry) => entry.identity === "german_stug_iii_ausf_g");
@@ -177,6 +197,14 @@ test("header tabs, close pill, and spawn cards hit-test to the right action", ()
     );
     assert.equal(
         box_fully_visible({ x: 0, y: 15, w: 10, h: 10 }, { x: 0, y: 0, w: 20, h: 20 }),
+        false
+    );
+    assert.equal(
+        box_intersects_viewport({ x: 0, y: 15, w: 10, h: 10 }, { x: 0, y: 0, w: 20, h: 20 }),
+        true
+    );
+    assert.equal(
+        box_intersects_viewport({ x: 0, y: 21, w: 10, h: 10 }, { x: 0, y: 0, w: 20, h: 20 }),
         false
     );
     const world = spawn_world();
