@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- added Komintern, Voroshilovets, and Ya-12 artillery tractors with placeholder sprites in 0_not_finished; the KIN 131 hp, V-2V, and GMC 4-71 engines are in, and the vehicles stay out of squads until the art is finished
 - added M4A2(76)W, M22 Locust, and M8 Scott with placeholder sprites in 0_not_finished; the 75 mm M2 howitzer, M66 HEAT, and Lycoming O-435-T are in, and the vehicles stay out of squads until the art is finished
 - added Maus, Bergepanther, and Opel Blitz ambulance with placeholder sprites in 0_not_finished; the MB 517 diesel is in, and the vehicles stay out of squads until the art is finished
 - added L6/40, Semovente 90/53, and Type 1 Ho-Ni I with placeholder sprites in 0_not_finished; the 20 mm Breda 35, Breda 38, 90/53, 75 mm Type 90, and Fiat-SPA engines are in, and the vehicles stay out of squads until the art is finished
