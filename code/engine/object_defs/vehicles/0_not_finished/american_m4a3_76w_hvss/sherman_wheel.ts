@@ -11,6 +11,9 @@ export const create = register_object("sherman_wheel")(function create(world: an
         "american_m4a3_76w_hvss",
         "american_m4a3e2_jumbo",
         "american_m26_pershing",
+        "american_m18_hellcat",
+        "american_m36_gmc",
+        "american_m24_chaffee",
     ];
     z.ai.armor = [10, 0, 0];
     return z;
