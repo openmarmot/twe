@@ -28,9 +28,6 @@ export const create = register_object("soviet_pe_2")(function create(world: any,
 
     z = new WorldObject(world, ["soviet_pe2_airframe"], AIVehicle);
     z.name = "Petlyakov Pe-2";
-    driver = new VehicleRole("driver", z);
-    driver.is_driver = true;
-    z.ai.vehicle_crew.push(driver);
     nose = world_builder.spawn_object(world, world_coords, "pe2_nose_guns", true);
     z.ai.turrets.push(nose);
     nose.ai.vehicle = z;
@@ -43,6 +40,12 @@ export const create = register_object("soviet_pe_2")(function create(world: any,
     waist = world_builder.spawn_object(world, world_coords, "pe2_waist_gun", true);
     z.ai.turrets.push(waist);
     waist.ai.vehicle = z;
+    // Pilot flies and fires the fixed nose guns.
+    driver = new VehicleRole("driver", z);
+    driver.is_driver = true;
+    driver.is_gunner = true;
+    driver.turret = nose;
+    z.ai.vehicle_crew.push(driver);
     role = new VehicleRole("navigator", z);
     role.is_gunner = true;
     role.turret = dorsal;
@@ -51,6 +54,10 @@ export const create = register_object("soviet_pe_2")(function create(world: any,
     role.is_gunner = true;
     role.is_radio_operator = true;
     role.turret = ventral;
+    z.ai.vehicle_crew.push(role);
+    role = new VehicleRole("waist_gunner", z);
+    role.is_gunner = true;
+    role.turret = waist;
     z.ai.vehicle_crew.push(role);
     // 540 km/h max. Ju 88 uses 4736 at about 470 km/h.
     z.ai.max_speed = 5441;

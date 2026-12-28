@@ -3,6 +3,7 @@ TWE Project : Change Log
 -------------------------------
 December 28 2026
 - added Flakzwilling 43, Il-2M3, and Pe-2 with placeholder sprites in 0_not_finished; the twin 3.7 cm Flak 43, VYa-23, Berezin UB, ShKAS, AM-38F, and M-105PF are in, and the vehicles stay out of squads until the art is finished
+- added GAZ-AAA, ZiS-6 BZ-35, and BM-13N Katyusha on ZiS-151 with placeholder sprites in 0_not_finished; the BM-13N launcher, M-13 132 mm rocket, and ZiS-121 engine are in, and the vehicles stay out of squads until the art is finished
 - added Sexton, Humber Scout Car, and CMP FAT with placeholder sprites in 0_not_finished; the 25-pdr and Humber inline-6 are in, and the vehicles stay out of squads until the art is finished
 - added Komintern, Voroshilovets, and Ya-12 artillery tractors with placeholder sprites in 0_not_finished; the KIN 131 hp, V-2V, and GMC 4-71 engines are in, and the vehicles stay out of squads until the art is finished
 - added M4A2(76)W, M22 Locust, and M8 Scott with placeholder sprites in 0_not_finished; the 75 mm M2 howitzer, M66 HEAT, and Lycoming O-435-T are in, and the vehicles stay out of squads until the art is finished

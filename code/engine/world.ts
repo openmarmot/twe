@@ -965,8 +965,11 @@ export class World {
                             vehicle.ai.handle_steer_right();
                         }
                     }
-                } else if (role.is_gunner) {
-                    if (key === "w") {
+                }
+                // A dual-role pilot is both driver and gunner. Flight keys stay
+                // on the driver path; F still fires the assigned turret.
+                if (role.is_gunner) {
+                    if (role.is_driver === false && key === "w") {
                         this.player.ai.memory["task_vehicle_crew"]["current_action"] = (
                             VehicleCrewAction.ROTATING_TURRET
                         );
@@ -977,8 +980,8 @@ export class World {
                             "calculated_turret_angle"
                         ] = angle;
                     }
-                    if (key === "s") {
-                        if (turret.ai.coaxial_weapon) {
+                    if (key === "s" && (role.is_driver === false || vehicle.is_airplane === false)) {
+                        if (turret !== null && turret.ai.coaxial_weapon) {
                             // no calculated range for player
                             turret.ai.coaxial_weapon.ai.calculated_range = (
                                 turret.ai.coaxial_weapon.ai.range
@@ -986,9 +989,9 @@ export class World {
                             turret.ai.handle_fire_coax();
                         }
                     }
-                    if (key === "a") {
+                    if (role.is_driver === false && key === "a") {
                         turret.ai.handle_rotate_left();
-                    } else if (key === "d") {
+                    } else if (role.is_driver === false && key === "d") {
                         turret.ai.handle_rotate_right();
                     } else if (key === "f") {
                         // no calculated range for player
@@ -996,6 +999,14 @@ export class World {
                             turret.ai.primary_weapon.ai.range
                         );
                         turret.ai.handle_fire();
+                        // airplane pilots keep S for the elevator, so F also
+                        // fires the coaxial battery on a dual-role seat
+                        if (role.is_driver && vehicle.is_airplane && turret.ai.coaxial_weapon) {
+                            turret.ai.coaxial_weapon.ai.calculated_range = (
+                                turret.ai.coaxial_weapon.ai.range
+                            );
+                            turret.ai.handle_fire_coax();
+                        }
                     }
                 }
             } else {

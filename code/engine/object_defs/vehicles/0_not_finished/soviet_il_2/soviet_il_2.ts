@@ -29,15 +29,19 @@ export const create = register_object("soviet_il_2")(function create(world: any,
 
     z = new WorldObject(world, ["soviet_il2_airframe"], AIVehicle);
     z.name = "Ilyushin Il-2M3";
-    driver = new VehicleRole("driver", z);
-    driver.is_driver = true;
-    z.ai.vehicle_crew.push(driver);
     nose = world_builder.spawn_object(world, world_coords, "il2_nose_guns", true);
     z.ai.turrets.push(nose);
     nose.ai.vehicle = z;
     rear = world_builder.spawn_object(world, world_coords, "il2_rear_gun", true);
     z.ai.turrets.push(rear);
     rear.ai.vehicle = z;
+    // Pilot flies and fires the fixed wing guns. AI crew code runs both
+    // driver and gunner work when a role has both flags.
+    driver = new VehicleRole("driver", z);
+    driver.is_driver = true;
+    driver.is_gunner = true;
+    driver.turret = nose;
+    z.ai.vehicle_crew.push(driver);
     role = new VehicleRole("rear_gunner", z);
     role.is_gunner = true;
     role.turret = rear;

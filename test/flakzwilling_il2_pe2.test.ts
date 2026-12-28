@@ -278,7 +278,10 @@ test("Il-2M3 builds as a flyable airplane with VYa-23, ShKAS, rear UBT, and bomb
     assert.equal(vehicle.ai.max_rate_of_climb, 3);
     assert.equal(vehicle.ai.vehicle_crew.length, 2);
     assert.equal(vehicle.ai.vehicle_crew[0].is_driver, true);
+    assert.equal(vehicle.ai.vehicle_crew[0].is_gunner, true);
+    assert.equal(vehicle.ai.vehicle_crew[0].turret.world_builder_identity, "il2_nose_guns");
     assert.equal(vehicle.ai.vehicle_crew[1].is_gunner, true);
+    assert.equal(vehicle.ai.vehicle_crew[1].turret.world_builder_identity, "il2_rear_gun");
     assert.equal(vehicle.ai.turrets.length, 2);
     assert.equal(vehicle.ai.turrets[0].world_builder_identity, "il2_nose_guns");
     assert.equal(vehicle.ai.turrets[0].ai.primary_weapon.world_builder_identity, "23mm_vya23_twin");
@@ -309,10 +312,15 @@ test("Pe-2 builds as a flyable twin-engine bomber with UB, ShKAS, and FAB-250s",
     assert.equal(vehicle.weight, 7536);
     assert.equal(vehicle.ai.max_speed, 5441);
     assert.equal(vehicle.ai.stall_speed, 100);
-    assert.equal(vehicle.ai.vehicle_crew.length, 3);
+    assert.equal(vehicle.ai.vehicle_crew.length, 4);
     assert.equal(vehicle.ai.vehicle_crew[0].is_driver, true);
+    assert.equal(vehicle.ai.vehicle_crew[0].is_gunner, true);
+    assert.equal(vehicle.ai.vehicle_crew[0].turret.world_builder_identity, "pe2_nose_guns");
     assert.equal(vehicle.ai.vehicle_crew[1].turret.world_builder_identity, "pe2_dorsal_gun");
     assert.equal(vehicle.ai.vehicle_crew[2].is_radio_operator, true);
+    assert.equal(vehicle.ai.vehicle_crew[2].turret.world_builder_identity, "pe2_ventral_gun");
+    assert.equal(vehicle.ai.vehicle_crew[3].is_gunner, true);
+    assert.equal(vehicle.ai.vehicle_crew[3].turret.world_builder_identity, "pe2_waist_gun");
     assert.equal(vehicle.ai.turrets.length, 4);
     assert.equal(vehicle.ai.turrets[0].ai.primary_weapon.world_builder_identity, "127mm_berezin_ub");
     assert.equal(vehicle.ai.turrets[0].ai.coaxial_weapon.world_builder_identity, "762mm_shkas");
@@ -329,6 +337,23 @@ test("Pe-2 builds as a flyable twin-engine bomber with UB, ShKAS, and FAB-250s",
     assert.deepEqual(vehicle.ai.vehicle_armor.front, [13, 0, 0]);
     assert.deepEqual(vehicle.ai.vehicle_armor.left, [9, 0, 0]);
     assert.equal(inventory_count(vehicle, "bomb_fab250"), 4);
+});
+
+test("Il-2 and Pe-2 turrets each have an assigned gunner", () => {
+    for (const kind of ["soviet_il_2", "soviet_pe_2"]) {
+        const vehicle = spawn_vehicle(kind);
+        const manned = new Set<string>();
+        for (let i = 0; i < vehicle.ai.vehicle_crew.length; i++) {
+            const role = vehicle.ai.vehicle_crew[i];
+            if (role.is_gunner && role.turret) {
+                manned.add(role.turret.world_builder_identity);
+            }
+        }
+        for (let i = 0; i < vehicle.ai.turrets.length; i++) {
+            const identity = vehicle.ai.turrets[i].world_builder_identity;
+            assert.equal(manned.has(identity), true, kind + " unmanned " + identity);
+        }
+    }
 });
 
 test("Flakzwilling, Il-2, and Pe-2 placeholder sprites match width scale and stay unique", () => {
