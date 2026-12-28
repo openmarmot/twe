@@ -23,10 +23,13 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "american_willys_mb",
     "british_achilles",
     "british_archer",
+    "british_churchill_iv",
     "british_churchill_vii",
     "british_comet",
     "british_cromwell_iv",
     "british_sherman_vc_firefly",
+    "british_universal_carrier",
+    "british_valentine_iii",
     "german_flakpanzer_38t",
     "german_grille_ausf_h",
     "german_jagdpanther",
@@ -103,6 +106,10 @@ import "./0_not_finished/british_achilles/british_achilles.js";
 import "./0_not_finished/british_archer/archer_turret.js";
 import "./0_not_finished/british_archer/archer_wheel.js";
 import "./0_not_finished/british_archer/british_archer.js";
+import "./0_not_finished/british_churchill_iv/british_churchill_iv.js";
+import "./0_not_finished/british_churchill_iv/churchill_iv_hull_mg.js";
+import "./0_not_finished/british_churchill_iv/churchill_iv_turret.js";
+import "./0_not_finished/british_churchill_iv/churchill_iv_wheel.js";
 import "./0_not_finished/british_churchill_vii/british_churchill_vii.js";
 import "./0_not_finished/british_churchill_vii/churchill_vii_hull_mg.js";
 import "./0_not_finished/british_churchill_vii/churchill_vii_turret.js";
@@ -119,6 +126,12 @@ import "./0_not_finished/british_sherman_vc_firefly/british_sherman_vc_firefly.j
 import "./0_not_finished/british_sherman_vc_firefly/firefly_vc_aa_mg.js";
 import "./0_not_finished/british_sherman_vc_firefly/firefly_vc_turret.js";
 import "./0_not_finished/british_sherman_vc_firefly/firefly_wheel.js";
+import "./0_not_finished/british_universal_carrier/british_universal_carrier.js";
+import "./0_not_finished/british_universal_carrier/universal_carrier_bren.js";
+import "./0_not_finished/british_universal_carrier/universal_carrier_wheel.js";
+import "./0_not_finished/british_valentine_iii/british_valentine_iii.js";
+import "./0_not_finished/british_valentine_iii/valentine_iii_turret.js";
+import "./0_not_finished/british_valentine_iii/valentine_iii_wheel.js";
 import "./0_not_finished/japanese_type_95_ha_go/ha_go_hull_mg.js";
 import "./0_not_finished/japanese_type_95_ha_go/ha_go_rear_mg.js";
 import "./0_not_finished/japanese_type_95_ha_go/ha_go_turret.js";
