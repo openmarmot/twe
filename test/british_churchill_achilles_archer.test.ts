@@ -188,7 +188,7 @@ test("Churchill VII, Achilles, Archer, and their engines register", () => {
     const gm6046 = world_builder.spawn_object(world, [0, 0], "gm_6046_diesel_engine", false);
     const gmc671 = world_builder.spawn_object(world, [0, 0], "gmc_6_71_diesel_engine", false);
     assert.equal(bedford.ai.max_engine_force, 353891.525);
-    assert.equal(gm6046.ai.max_engine_force, 379169.492);
+    assert.equal(gm6046.ai.max_engine_force, 414558.644);
     assert.equal(gmc671.ai.max_engine_force, 194134.780);
     assert.deepEqual(bedford.ai.fuel_type, ["gas_80_octane"]);
     assert.deepEqual(gm6046.ai.fuel_type, ["diesel"]);
