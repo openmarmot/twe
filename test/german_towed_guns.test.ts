@@ -186,8 +186,8 @@ test("PaK 36, sIG 33, and Flak 18 guns, magazines, and projectiles", () => {
     assert.equal(ap.grain_weight, 10571);
     assert.equal(ap.velocity, 2477);
     assert.equal(ap["0"], 49);
-    assert.equal(ap["500"], 40);
-    assert.equal(ap["1000"], 30);
+    assert.equal(ap["1000"], 40);
+    assert.equal(ap["2000"], 30);
     assert.equal(ap.he_filler_grams, 0);
     assert.equal(ap.contact_effect, "internal_burst");
     assert.equal(ap.use, "at");
@@ -197,7 +197,7 @@ test("PaK 36, sIG 33, and Flak 18 guns, magazines, and projectiles", () => {
     assert.equal(apcr.grain_weight, 5679);
     assert.equal(apcr.velocity, 3363);
     assert.equal(apcr["0"], 90);
-    assert.equal(apcr["500"], 48);
+    assert.equal(apcr["1000"], 48);
     assert.equal(apcr.projectile_material, "tungsten");
     assert.equal(apcr.he_filler_grams, 0);
 

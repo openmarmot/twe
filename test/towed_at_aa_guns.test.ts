@@ -206,8 +206,8 @@ test("37 mm M3, 40 mm Bofors, and ML-20 guns, magazines, and projectiles registe
     assert.equal(ap40.grain_weight, 13735);
     assert.equal(ap40.velocity, 2871);
     assert.equal(ap40["0"], 69);
-    assert.equal(ap40["500"], 49);
-    assert.equal(ap40["1000"], 42);
+    assert.equal(ap40["1000"], 49);
+    assert.equal(ap40["2000"], 42);
     assert.equal(ap40.he_filler_grams, 0);
 
     const he152 = projectile_by_name("OF_540_152");

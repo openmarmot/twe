@@ -204,8 +204,8 @@ test("3.7 cm Flak 43 and 3 cm MK 103 guns, magazines, and projectiles", () => {
     assert.equal(ap37.grain_weight, 10648);
     assert.equal(ap37.velocity, 2559);
     assert.equal(ap37["0"], 49);
-    assert.equal(ap37["500"], 39);
-    assert.equal(ap37["1000"], 29);
+    assert.equal(ap37["1000"], 39);
+    assert.equal(ap37["2000"], 29);
     assert.equal(ap37.contact_effect, "internal_burst");
     assert.equal(ap37.use, "at");
 
@@ -220,8 +220,8 @@ test("3.7 cm Flak 43 and 3 cm MK 103 guns, magazines, and projectiles", () => {
     assert.equal(ap30.grain_weight, 5478);
     assert.equal(ap30.velocity, 3117);
     assert.equal(ap30["0"], 80);
-    assert.equal(ap30["500"], 55);
-    assert.equal(ap30["1000"], 35);
+    assert.equal(ap30["1000"], 55);
+    assert.equal(ap30["2000"], 35);
     assert.equal(ap30.projectile_material, "tungsten");
     assert.equal(ap30.he_filler_grams, 0);
 

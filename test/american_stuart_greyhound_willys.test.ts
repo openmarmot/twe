@@ -200,8 +200,8 @@ test("Stuart, Greyhound, and Willys guns, engines, magazines, and projectiles re
     const ap = projectile_by_name("M51B1_37");
     const he = projectile_by_name("M63_37");
     assert.equal(ap["0"], 75);
-    assert.equal(ap["500"], 65);
-    assert.equal(ap["1000"], 53);
+    assert.equal(ap["1000"], 65);
+    assert.equal(ap["2000"], 53);
     assert.equal(ap.diameter, 37);
     assert.equal(ap.he_filler_grams, 0);
     assert.equal(ap.velocity, 2900);

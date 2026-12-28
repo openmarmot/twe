@@ -207,8 +207,8 @@ test("25-pdr, Bren, Humber engine, and projectiles register", () => {
     assert.equal(ap.grain_weight, 140434);
     assert.equal(ap.velocity, 1952);
     assert.equal(ap["0"], 91);
-    assert.equal(ap["500"], 80);
-    assert.equal(ap["1000"], 68);
+    assert.equal(ap["1000"], 80);
+    assert.equal(ap["2000"], 68);
     assert.equal(ap.he_filler_grams, 0);
     assert.equal(ap.contact_effect, "none");
     assert.equal(british.diameter, 7.7);
