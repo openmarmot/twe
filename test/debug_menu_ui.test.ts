@@ -243,16 +243,11 @@ test("vehicle list scrolls with keys and stays inside the content range", () => 
     const after_down = overlay.scroll;
     overlay.handle_wheel(-1);
     assert.ok(overlay.scroll > after_down);
-    overlay.handle_keydown("pagedown");
-    overlay.handle_keydown("pagedown");
-    overlay.handle_keydown("pagedown");
-    overlay.handle_keydown("pagedown");
-    overlay.handle_keydown("pagedown");
-    overlay.handle_keydown("pagedown");
-    assert.equal(
-        overlay.scroll,
-        Math.max(0, overlay.content_height - overlay.viewport_height)
-    );
+    const max_scroll = Math.max(0, overlay.content_height - overlay.viewport_height);
+    for (let i = 0; i < 20 && overlay.scroll < max_scroll; i++) {
+        overlay.handle_keydown("pagedown");
+    }
+    assert.equal(overlay.scroll, max_scroll);
     overlay.handle_keydown("pageup");
     overlay.handle_keydown("up");
     assert.ok(overlay.scroll < overlay.content_height - overlay.viewport_height);

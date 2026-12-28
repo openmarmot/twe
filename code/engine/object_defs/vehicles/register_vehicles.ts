@@ -9,6 +9,8 @@
  */
 
 export const NOT_FINISHED_VEHICLES: string[] = [
+    "american_37mm_m3",
+    "american_bofors_40mm",
     "american_m10_gmc",
     "american_m12_gmc",
     "american_m18_hellcat",
@@ -81,6 +83,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "soviet_isu_152",
     "soviet_komintern",
     "soviet_kv_85",
+    "soviet_ml_20",
     "soviet_pe_2",
     "soviet_su_122",
     "soviet_su_152",
@@ -90,6 +93,12 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "soviet_zis_6_bz35",
 ];
 
+import "./0_not_finished/american_37mm_m3/american_37mm_m3.js";
+import "./0_not_finished/american_37mm_m3/american_37mm_m3_turret.js";
+import "./0_not_finished/american_37mm_m3/american_37mm_m3_wheel.js";
+import "./0_not_finished/american_bofors_40mm/american_bofors_40mm.js";
+import "./0_not_finished/american_bofors_40mm/american_bofors_40mm_turret.js";
+import "./0_not_finished/american_bofors_40mm/american_bofors_40mm_wheel.js";
 import "./0_not_finished/american_m10_gmc/american_m10_gmc.js";
 import "./0_not_finished/american_m10_gmc/m10_gmc_aa_mg.js";
 import "./0_not_finished/american_m10_gmc/m10_gmc_turret.js";
@@ -317,6 +326,9 @@ import "./0_not_finished/soviet_komintern/komintern_wheel.js";
 import "./0_not_finished/soviet_komintern/soviet_komintern.js";
 import "./0_not_finished/soviet_kv_85/kv_85_turret.js";
 import "./0_not_finished/soviet_kv_85/soviet_kv_85.js";
+import "./0_not_finished/soviet_ml_20/soviet_ml_20.js";
+import "./0_not_finished/soviet_ml_20/soviet_ml_20_turret.js";
+import "./0_not_finished/soviet_ml_20/soviet_ml_20_wheel.js";
 import "./0_not_finished/soviet_pe_2/pe2_dorsal_gun.js";
 import "./0_not_finished/soviet_pe_2/pe2_nose_guns.js";
 import "./0_not_finished/soviet_pe_2/pe2_ventral_gun.js";
