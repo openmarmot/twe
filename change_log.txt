@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- added L6/40, Semovente 90/53, and Type 1 Ho-Ni I with placeholder sprites in 0_not_finished; the 20 mm Breda 35, Breda 38, 90/53, 75 mm Type 90, and Fiat-SPA engines are in, and the vehicles stay out of squads until the art is finished
 - added Type 95 Ha-Go, Type 97 Chi-Ha, and Type 97 Shinhoto Chi-Ha with placeholder sprites in 0_not_finished; the 37 mm Type 94, 57 mm Type 97, 47 mm Type 1, Type 97 tank MG, and Mitsubishi diesels are in, and the vehicles stay out of squads until the art is finished
 - added Churchill Mk IV, Valentine Mk III, and Universal Carrier with placeholder sprites in 0_not_finished; the 6-pdr, 2-pdr, Bren, AEC A190, and Ford Flathead V8 are in, and the vehicles stay out of squads until the art is finished
 - added Churchill Mk VII, 17-pdr SP Achilles, and Archer with placeholder sprites in 0_not_finished; the Bedford Twin-Six and GMC 6-71 are in, the Archer 17-pdr faces aft, and the vehicles stay out of squads until the art is finished
