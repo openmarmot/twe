@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- added Sherman VC Firefly, Cromwell Mk IV, and Comet I with placeholder sprites in 0_not_finished; the 17-pdr, 77 mm HV, OQF 75 mm Mk V, Besa, M2 Browning, Chrysler A57, and Rolls-Royce Meteor are in, and the vehicles stay out of squads until the art is finished
 - added Sd.Kfz. 250/1, Sd.Kfz. 250/9, and Panzer II Ausf. L Luchs with placeholder sprites, kept out of squads until the art is finished
 - added M4A3(76)W HVSS, M4A3E2 Jumbo, and M26 Pershing with placeholder sprites in 0_not_finished; the 75 mm M3, 76 mm M1A2, 90 mm M3, M1919A4, and Ford GAA are in, and the vehicles stay out of squads until the art is finished
 - debug menu is a dark tactical card overlay with mouse tabs, a full vehicle catalog, nation and WIP filters, and spawn toasts that keep the menu open
