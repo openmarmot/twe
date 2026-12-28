@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- added M4A3(76)W HVSS, M4A3E2 Jumbo, and M26 Pershing with placeholder sprites in 0_not_finished; the 75 mm M3, 76 mm M1A2, 90 mm M3, M1919A4, and Ford GAA are in, and the vehicles stay out of squads until the art is finished
 - added SU-122, T-44, and GAZ-67 with placeholder sprites in 0_not_finished; the 122 mm M-30S, OF-462 HE, and BP-460A HEAT are in, and the vehicles stay out of squads until the art is finished
 - added Jagdtiger, Panther Ausf. A, and Panzer IV/70(A) with placeholder sprites and the 12.8 cm PaK 44 L/55, kept out of squads until the art is finished
 - added Panther Ausf. G, Tiger II, and Jagdpanther with placeholder sprites and the 7.5 cm KwK 42 L/70, kept out of squads until the art is finished

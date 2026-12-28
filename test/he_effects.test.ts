@@ -37,17 +37,20 @@ const HE_EXPECTED: Record<string, {
     "37x252_Frag": { he_filler_grams: 37, explosion_radius: 58, shrapnel_count: 18, fragment_range: 260 },
     "O-240": { he_filler_grams: 118, explosion_radius: 85, shrapnel_count: 24, fragment_range: 310 },
     "Sprgr_38_50_L60": { he_filler_grams: 166, explosion_radius: 96, shrapnel_count: 26, fragment_range: 340 },
+    "M42A1_76": { he_filler_grams: 390, explosion_radius: 127, shrapnel_count: 40, fragment_range: 460 },
     "O-832D": { he_filler_grams: 400, explosion_radius: 128, shrapnel_count: 42, fragment_range: 475 },
     "Igr_18": { he_filler_grams: 500, explosion_radius: 138, shrapnel_count: 40, fragment_range: 530 },
     "Wurfgranate_34": { he_filler_grams: 530, explosion_radius: 141, shrapnel_count: 44, fragment_range: 500 },
     "Sprgr_34_75_L24": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 42, fragment_range: 450 },
     "Sprgr_34_75_L43": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 42, fragment_range: 450 },
     "Sprgr_34_75_L48": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 42, fragment_range: 450 },
+    "M48_75": { he_filler_grams: 666, explosion_radius: 151, shrapnel_count: 43, fragment_range: 455 },
     "Sprgr_42_75_L70": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 42, fragment_range: 450 },
     "O365k": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 48, fragment_range: 530 },
     "OF-350M": { he_filler_grams: 710, explosion_radius: 155, shrapnel_count: 46, fragment_range: 425 },
     "Sprgr_34_88_L56": { he_filler_grams: 820, explosion_radius: 163, shrapnel_count: 52, fragment_range: 580 },
     "Sprgr_34_88_L71": { he_filler_grams: 950, explosion_radius: 171, shrapnel_count: 56, fragment_range: 610 },
+    "M71_90": { he_filler_grams: 975, explosion_radius: 173, shrapnel_count: 57, fragment_range: 620 },
     "OF-412": { he_filler_grams: 1460, explosion_radius: 197, shrapnel_count: 64, fragment_range: 680 },
     "OF-471": { he_filler_grams: 3600, explosion_radius: 267, shrapnel_count: 80, fragment_range: 850 },
     "OF_462_122": { he_filler_grams: 3600, explosion_radius: 267, shrapnel_count: 80, fragment_range: 850 },
@@ -131,7 +134,7 @@ function assert_shrapnel_burst(
 
 test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
     const he_names = Object.keys(HE_EXPECTED);
-    assert.equal(he_names.length, 24);
+    assert.equal(he_names.length, 27);
 
     let he_count = 0;
     for (let i = 0; i < projectile_data.length; i++) {
@@ -158,7 +161,7 @@ test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
             assert.equal(Number(row.fragment_range), 0, row.name + " non-HE fragment_range");
         }
     }
-    assert.equal(he_count, 24);
+    assert.equal(he_count, 27);
 });
 
 test("HE shells progress from 15 mm pop to 152 mm blast, and M-Geschoss trades splinters for filler", () => {
