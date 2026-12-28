@@ -30,6 +30,8 @@ import "./german/german_mg151_ground/mg151_ground_turret.js";
 import "./0_not_finished/german_jagdpanther/german_jagdpanther.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_hull_mg.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_turret.js";
+import "./0_not_finished/german_nashorn/german_nashorn.js";
+import "./0_not_finished/german_nashorn/nashorn_turret.js";
 import "./0_not_finished/german_panther_ausf_g/german_panther_ausf_g.js";
 import "./0_not_finished/german_panther_ausf_g/panther_g_hull_mg.js";
 import "./0_not_finished/german_panther_ausf_g/panther_g_turret.js";

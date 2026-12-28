@@ -3,6 +3,7 @@ TWE Project : Change Log
 -------------------------------
 December 28 2026
 - added Panther Ausf. G, Tiger II, and Jagdpanther with placeholder sprites and the 7.5 cm KwK 42 L/70, kept out of squads until the art is finished
+- added german_nashorn (Sd.Kfz. 164) with placeholder sprites in 0_not_finished; the 8.8 cm Pak 43 L/71, 40-round rack, open-top crew, and historical tracked speeds are in, and the vehicle stays out of squads until the finished art lands
 
 -------------------------------
 December 27 2026
