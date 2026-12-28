@@ -29,6 +29,7 @@ const HE_EXPECTED: Record<string, {
     shrapnel_count: number;
     fragment_range: number;
 }> = {
+    "Breda_20_HEFI": { he_filler_grams: 3, explosion_radius: 26, shrapnel_count: 6, fragment_range: 110 },
     "15x96_HE": { he_filler_grams: 4, explosion_radius: 28, shrapnel_count: 6, fragment_range: 120 },
     "20x138_HE": { he_filler_grams: 10, explosion_radius: 38, shrapnel_count: 12, fragment_range: 180 },
     "20x82_M-Geschoss": { he_filler_grams: 31, explosion_radius: 55, shrapnel_count: 8, fragment_range: 140 },
@@ -53,12 +54,14 @@ const HE_EXPECTED: Record<string, {
     "Sprgr_34_75_L43": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 42, fragment_range: 450 },
     "Sprgr_34_75_L48": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 42, fragment_range: 450 },
     "M48_75": { he_filler_grams: 666, explosion_radius: 151, shrapnel_count: 43, fragment_range: 455 },
+    "Type90_75_HE": { he_filler_grams: 685, explosion_radius: 152, shrapnel_count: 44, fragment_range: 458 },
     "Shell_Mk1T_17pdr": { he_filler_grams: 580, explosion_radius: 145, shrapnel_count: 42, fragment_range: 490 },
     "HE_77HV": { he_filler_grams: 580, explosion_radius: 145, shrapnel_count: 42, fragment_range: 490 },
     "Sprgr_42_75_L70": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 42, fragment_range: 450 },
     "O365k": { he_filler_grams: 650, explosion_radius: 150, shrapnel_count: 48, fragment_range: 530 },
     "OF-350M": { he_filler_grams: 710, explosion_radius: 155, shrapnel_count: 46, fragment_range: 425 },
     "Sprgr_34_88_L56": { he_filler_grams: 820, explosion_radius: 163, shrapnel_count: 52, fragment_range: 580 },
+    "Granata_90_HE": { he_filler_grams: 870, explosion_radius: 166, shrapnel_count: 54, fragment_range: 592 },
     "Sprgr_34_88_L71": { he_filler_grams: 950, explosion_radius: 171, shrapnel_count: 56, fragment_range: 610 },
     "M71_90": { he_filler_grams: 975, explosion_radius: 173, shrapnel_count: 57, fragment_range: 620 },
     "OF-412": { he_filler_grams: 1460, explosion_radius: 197, shrapnel_count: 64, fragment_range: 680 },
@@ -149,7 +152,7 @@ function assert_shrapnel_burst(
 
 test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
     const he_names = Object.keys(HE_EXPECTED);
-    assert.equal(he_names.length, 42);
+    assert.equal(he_names.length, 45);
 
     let he_count = 0;
     for (let i = 0; i < projectile_data.length; i++) {
@@ -176,7 +179,7 @@ test("game_data.ts HE filler, blast, splinters, and fragment range", () => {
             assert.equal(Number(row.fragment_range), 0, row.name + " non-HE fragment_range");
         }
     }
-    assert.equal(he_count, 42);
+    assert.equal(he_count, 45);
 });
 
 test("HE shells progress from 15 mm pop to 380 mm blast, and M-Geschoss trades splinters for filler", () => {

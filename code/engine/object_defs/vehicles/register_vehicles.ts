@@ -52,6 +52,9 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "hungarian_toldi_iia",
     "hungarian_turan_ii",
     "hungarian_zrinyi_ii",
+    "italian_l6_40",
+    "italian_semovente_90_53",
+    "japanese_type_1_ho_ni",
     "japanese_type_95_ha_go",
     "japanese_type_97_chi_ha",
     "japanese_type_97_shinhoto_chi_ha",
@@ -135,6 +138,25 @@ import "./0_not_finished/british_universal_carrier/universal_carrier_wheel.js";
 import "./0_not_finished/british_valentine_iii/british_valentine_iii.js";
 import "./0_not_finished/british_valentine_iii/valentine_iii_turret.js";
 import "./0_not_finished/british_valentine_iii/valentine_iii_wheel.js";
+import "./0_not_finished/hungarian_toldi_iia/hungarian_toldi_iia.js";
+import "./0_not_finished/hungarian_toldi_iia/toldi_iia_turret.js";
+import "./0_not_finished/hungarian_toldi_iia/toldi_iia_wheel.js";
+import "./0_not_finished/hungarian_turan_ii/hungarian_turan_ii.js";
+import "./0_not_finished/hungarian_turan_ii/turan_ii_hull_mg.js";
+import "./0_not_finished/hungarian_turan_ii/turan_ii_turret.js";
+import "./0_not_finished/hungarian_turan_ii/turan_ii_wheel.js";
+import "./0_not_finished/hungarian_zrinyi_ii/hungarian_zrinyi_ii.js";
+import "./0_not_finished/hungarian_zrinyi_ii/zrinyi_ii_turret.js";
+import "./0_not_finished/hungarian_zrinyi_ii/zrinyi_ii_wheel.js";
+import "./0_not_finished/italian_l6_40/italian_l6_40.js";
+import "./0_not_finished/italian_l6_40/l6_40_turret.js";
+import "./0_not_finished/italian_l6_40/l6_40_wheel.js";
+import "./0_not_finished/italian_semovente_90_53/italian_semovente_90_53.js";
+import "./0_not_finished/italian_semovente_90_53/semovente_90_53_turret.js";
+import "./0_not_finished/italian_semovente_90_53/semovente_90_53_wheel.js";
+import "./0_not_finished/japanese_type_1_ho_ni/ho_ni_turret.js";
+import "./0_not_finished/japanese_type_1_ho_ni/ho_ni_wheel.js";
+import "./0_not_finished/japanese_type_1_ho_ni/japanese_type_1_ho_ni.js";
 import "./0_not_finished/japanese_type_95_ha_go/ha_go_hull_mg.js";
 import "./0_not_finished/japanese_type_95_ha_go/ha_go_rear_mg.js";
 import "./0_not_finished/japanese_type_95_ha_go/ha_go_turret.js";
@@ -220,16 +242,6 @@ import "./0_not_finished/german_sturmtiger/sturmtiger_turret.js";
 import "./0_not_finished/german_tiger_ii/german_tiger_ii.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_hull_mg.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_turret.js";
-import "./0_not_finished/hungarian_toldi_iia/hungarian_toldi_iia.js";
-import "./0_not_finished/hungarian_toldi_iia/toldi_iia_turret.js";
-import "./0_not_finished/hungarian_toldi_iia/toldi_iia_wheel.js";
-import "./0_not_finished/hungarian_turan_ii/hungarian_turan_ii.js";
-import "./0_not_finished/hungarian_turan_ii/turan_ii_hull_mg.js";
-import "./0_not_finished/hungarian_turan_ii/turan_ii_turret.js";
-import "./0_not_finished/hungarian_turan_ii/turan_ii_wheel.js";
-import "./0_not_finished/hungarian_zrinyi_ii/hungarian_zrinyi_ii.js";
-import "./0_not_finished/hungarian_zrinyi_ii/zrinyi_ii_turret.js";
-import "./0_not_finished/hungarian_zrinyi_ii/zrinyi_ii_wheel.js";
 import "./0_not_finished/soviet_gaz_67/soviet_gaz_67.js";
 import "./0_not_finished/soviet_isu_152/isu_152_turret.js";
 import "./0_not_finished/soviet_isu_152/soviet_isu_152.js";
