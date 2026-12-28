@@ -231,7 +231,7 @@ test("Flakzwilling 43 and aircraft guns, magazines, and projectiles", () => {
     assert.equal(oz.contact_effect, "explosion");
     const b32 = projectile_by_name("B32_127_UB");
     assert.equal(b32.diameter, 12.7);
-    assert.equal(b32["500"], 15);
+    assert.equal(b32["1000"], 15);
     const ball = projectile_by_name("7.62x54_D");
     assert.equal(ball.diameter, 7.62);
 
