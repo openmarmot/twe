@@ -599,7 +599,10 @@ export class AIHumanVehicleDriver {
         if (current_action === VehicleCrewAction.WAITING_FOR_ROTATE) {
             const target = gunner_role.human.ai.memory.task_vehicle_crew.target;
             if (target !== null) {
-                const rotation_required = math_2d.get_rotation(vehicle.world_coords, target.world_coords);
+                const heading_offset = Number(gunner_role.turret.ai.heading_offset) || 0;
+                const rotation_required = math_2d.get_normalized_angle(
+                    math_2d.get_rotation(vehicle.world_coords, target.world_coords) - heading_offset
+                );
                 this.check_rotation_required(rotation_required);
                 return true;
             }
@@ -609,7 +612,10 @@ export class AIHumanVehicleDriver {
             const fire_missions = gunner_role.human.ai.memory.task_vehicle_crew.fire_missions;
             if (fire_missions != null && fire_missions.length > 0) {
                 const fire_mission = fire_missions[0];
-                const rotation_required = math_2d.get_rotation(vehicle.world_coords, fire_mission.world_coords);
+                const heading_offset = Number(gunner_role.turret.ai.heading_offset) || 0;
+                const rotation_required = math_2d.get_normalized_angle(
+                    math_2d.get_rotation(vehicle.world_coords, fire_mission.world_coords) - heading_offset
+                );
                 this.check_rotation_required(rotation_required);
                 return true;
             }

@@ -9,16 +9,26 @@
  */
 
 export const NOT_FINISHED_VEHICLES: string[] = [
+    "american_m10_gmc",
     "american_m18_hellcat",
     "american_m24_chaffee",
     "american_m26_pershing",
     "american_m36_gmc",
+    "american_m4a1_76w",
+    "american_m4a2",
     "american_m4a3_76w_hvss",
     "american_m4a3e2_jumbo",
+    "american_m5a1_stuart",
+    "american_m8_greyhound",
+    "american_willys_mb",
+    "british_achilles",
+    "british_archer",
+    "british_churchill_vii",
     "british_comet",
     "british_cromwell_iv",
     "british_sherman_vc_firefly",
     "german_flakpanzer_38t",
+    "german_grille_ausf_h",
     "german_jagdpanther",
     "german_jagdtiger",
     "german_kugelblitz",
@@ -33,6 +43,8 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "german_sd_kfz_250",
     "german_sd_kfz_250_9",
     "german_stug_iv",
+    "german_sturmpanzer_iv",
+    "german_sturmtiger",
     "german_tiger_ii",
     "hungarian_toldi_iia",
     "hungarian_turan_ii",
@@ -45,6 +57,9 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "soviet_t44",
 ];
 
+import "./0_not_finished/american_m10_gmc/american_m10_gmc.js";
+import "./0_not_finished/american_m10_gmc/m10_gmc_aa_mg.js";
+import "./0_not_finished/american_m10_gmc/m10_gmc_turret.js";
 import "./0_not_finished/american_m18_hellcat/american_m18_hellcat.js";
 import "./0_not_finished/american_m18_hellcat/m18_hellcat_aa_mg.js";
 import "./0_not_finished/american_m18_hellcat/m18_hellcat_turret.js";
@@ -58,6 +73,14 @@ import "./0_not_finished/american_m26_pershing/m26_pershing_turret.js";
 import "./0_not_finished/american_m36_gmc/american_m36_gmc.js";
 import "./0_not_finished/american_m36_gmc/m36_gmc_aa_mg.js";
 import "./0_not_finished/american_m36_gmc/m36_gmc_turret.js";
+import "./0_not_finished/american_m4a1_76w/american_m4a1_76w.js";
+import "./0_not_finished/american_m4a1_76w/m4a1_76w_aa_mg.js";
+import "./0_not_finished/american_m4a1_76w/m4a1_76w_hull_mg.js";
+import "./0_not_finished/american_m4a1_76w/m4a1_76w_turret.js";
+import "./0_not_finished/american_m4a2/american_m4a2.js";
+import "./0_not_finished/american_m4a2/m4a2_aa_mg.js";
+import "./0_not_finished/american_m4a2/m4a2_hull_mg.js";
+import "./0_not_finished/american_m4a2/m4a2_turret.js";
 import "./0_not_finished/american_m4a3_76w_hvss/american_m4a3_76w_hvss.js";
 import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_hull_mg.js";
 import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_turret.js";
@@ -65,6 +88,25 @@ import "./0_not_finished/american_m4a3_76w_hvss/sherman_wheel.js";
 import "./0_not_finished/american_m4a3e2_jumbo/american_m4a3e2_jumbo.js";
 import "./0_not_finished/american_m4a3e2_jumbo/m4a3e2_jumbo_hull_mg.js";
 import "./0_not_finished/american_m4a3e2_jumbo/m4a3e2_jumbo_turret.js";
+import "./0_not_finished/american_m5a1_stuart/american_m5a1_stuart.js";
+import "./0_not_finished/american_m5a1_stuart/m5a1_stuart_aa_mg.js";
+import "./0_not_finished/american_m5a1_stuart/m5a1_stuart_hull_mg.js";
+import "./0_not_finished/american_m5a1_stuart/m5a1_stuart_turret.js";
+import "./0_not_finished/american_m8_greyhound/american_m8_greyhound.js";
+import "./0_not_finished/american_m8_greyhound/m8_greyhound_aa_mg.js";
+import "./0_not_finished/american_m8_greyhound/m8_greyhound_turret.js";
+import "./0_not_finished/american_willys_mb/american_willys_mb.js";
+import "./0_not_finished/british_achilles/achilles_aa_mg.js";
+import "./0_not_finished/british_achilles/achilles_turret.js";
+import "./0_not_finished/british_achilles/achilles_wheel.js";
+import "./0_not_finished/british_achilles/british_achilles.js";
+import "./0_not_finished/british_archer/archer_turret.js";
+import "./0_not_finished/british_archer/archer_wheel.js";
+import "./0_not_finished/british_archer/british_archer.js";
+import "./0_not_finished/british_churchill_vii/british_churchill_vii.js";
+import "./0_not_finished/british_churchill_vii/churchill_vii_hull_mg.js";
+import "./0_not_finished/british_churchill_vii/churchill_vii_turret.js";
+import "./0_not_finished/british_churchill_vii/churchill_vii_wheel.js";
 import "./0_not_finished/british_comet/british_comet.js";
 import "./0_not_finished/british_comet/comet_hull_mg.js";
 import "./0_not_finished/british_comet/comet_turret.js";
@@ -102,6 +144,8 @@ import "./german/german_mg151_ground/german_mg151_ground.js";
 import "./german/german_mg151_ground/mg151_ground_turret.js";
 import "./0_not_finished/german_flakpanzer_38t/flakpanzer_38t_turret.js";
 import "./0_not_finished/german_flakpanzer_38t/german_flakpanzer_38t.js";
+import "./0_not_finished/german_grille_ausf_h/german_grille_ausf_h.js";
+import "./0_not_finished/german_grille_ausf_h/grille_ausf_h_turret.js";
 import "./0_not_finished/german_jagdpanther/german_jagdpanther.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_hull_mg.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_turret.js";
@@ -137,6 +181,12 @@ import "./0_not_finished/german_sd_kfz_250_9/german_sd_kfz_250_9.js";
 import "./0_not_finished/german_sd_kfz_250_9/sd_kfz_250_9_turret.js";
 import "./0_not_finished/german_stug_iv/german_stug_iv.js";
 import "./0_not_finished/german_stug_iv/stug_iv_turret.js";
+import "./0_not_finished/german_sturmpanzer_iv/german_sturmpanzer_iv.js";
+import "./0_not_finished/german_sturmpanzer_iv/sturmpanzer_iv_hull_mg.js";
+import "./0_not_finished/german_sturmpanzer_iv/sturmpanzer_iv_turret.js";
+import "./0_not_finished/german_sturmtiger/german_sturmtiger.js";
+import "./0_not_finished/german_sturmtiger/sturmtiger_hull_mg.js";
+import "./0_not_finished/german_sturmtiger/sturmtiger_turret.js";
 import "./0_not_finished/german_tiger_ii/german_tiger_ii.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_hull_mg.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_turret.js";
