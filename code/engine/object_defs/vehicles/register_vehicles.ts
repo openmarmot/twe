@@ -12,6 +12,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "american_m10_gmc",
     "american_m12_gmc",
     "american_m18_hellcat",
+    "american_m22_locust",
     "american_m24_chaffee",
     "american_m26_pershing",
     "american_m36_gmc",
@@ -19,10 +20,12 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "american_m43_hmc",
     "american_m4a1_76w",
     "american_m4a2",
+    "american_m4a2_76w",
     "american_m4a3_76w_hvss",
     "american_m4a3e2_jumbo",
     "american_m5a1_stuart",
     "american_m8_greyhound",
+    "american_m8_scott",
     "american_willys_mb",
     "british_achilles",
     "british_archer",
@@ -77,6 +80,8 @@ import "./0_not_finished/american_m10_gmc/m10_gmc_aa_mg.js";
 import "./0_not_finished/american_m10_gmc/m10_gmc_turret.js";
 import "./0_not_finished/american_m12_gmc/american_m12_gmc.js";
 import "./0_not_finished/american_m12_gmc/m12_gmc_turret.js";
+import "./0_not_finished/american_m22_locust/american_m22_locust.js";
+import "./0_not_finished/american_m22_locust/m22_locust_turret.js";
 import "./0_not_finished/american_m18_hellcat/american_m18_hellcat.js";
 import "./0_not_finished/american_m18_hellcat/m18_hellcat_aa_mg.js";
 import "./0_not_finished/american_m18_hellcat/m18_hellcat_turret.js";
@@ -103,6 +108,10 @@ import "./0_not_finished/american_m4a2/american_m4a2.js";
 import "./0_not_finished/american_m4a2/m4a2_aa_mg.js";
 import "./0_not_finished/american_m4a2/m4a2_hull_mg.js";
 import "./0_not_finished/american_m4a2/m4a2_turret.js";
+import "./0_not_finished/american_m4a2_76w/american_m4a2_76w.js";
+import "./0_not_finished/american_m4a2_76w/m4a2_76w_aa_mg.js";
+import "./0_not_finished/american_m4a2_76w/m4a2_76w_hull_mg.js";
+import "./0_not_finished/american_m4a2_76w/m4a2_76w_turret.js";
 import "./0_not_finished/american_m4a3_76w_hvss/american_m4a3_76w_hvss.js";
 import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_hull_mg.js";
 import "./0_not_finished/american_m4a3_76w_hvss/m4a3_76w_hvss_turret.js";
@@ -117,6 +126,9 @@ import "./0_not_finished/american_m5a1_stuart/m5a1_stuart_turret.js";
 import "./0_not_finished/american_m8_greyhound/american_m8_greyhound.js";
 import "./0_not_finished/american_m8_greyhound/m8_greyhound_aa_mg.js";
 import "./0_not_finished/american_m8_greyhound/m8_greyhound_turret.js";
+import "./0_not_finished/american_m8_scott/american_m8_scott.js";
+import "./0_not_finished/american_m8_scott/m8_scott_aa_mg.js";
+import "./0_not_finished/american_m8_scott/m8_scott_turret.js";
 import "./0_not_finished/american_willys_mb/american_willys_mb.js";
 import "./0_not_finished/british_achilles/achilles_aa_mg.js";
 import "./0_not_finished/british_achilles/achilles_turret.js";
