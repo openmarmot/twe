@@ -28,8 +28,11 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "british_archer",
     "british_churchill_iv",
     "british_churchill_vii",
+    "british_cmp_fat",
     "british_comet",
     "british_cromwell_iv",
+    "british_humber_scout_car",
+    "british_sexton",
     "british_sherman_vc_firefly",
     "british_universal_carrier",
     "british_valentine_iii",
@@ -141,6 +144,7 @@ import "./0_not_finished/british_churchill_vii/british_churchill_vii.js";
 import "./0_not_finished/british_churchill_vii/churchill_vii_hull_mg.js";
 import "./0_not_finished/british_churchill_vii/churchill_vii_turret.js";
 import "./0_not_finished/british_churchill_vii/churchill_vii_wheel.js";
+import "./0_not_finished/british_cmp_fat/british_cmp_fat.js";
 import "./0_not_finished/british_comet/british_comet.js";
 import "./0_not_finished/british_comet/comet_hull_mg.js";
 import "./0_not_finished/british_comet/comet_turret.js";
@@ -149,6 +153,12 @@ import "./0_not_finished/british_cromwell_iv/british_cromwell_iv.js";
 import "./0_not_finished/british_cromwell_iv/cromwell_iv_hull_mg.js";
 import "./0_not_finished/british_cromwell_iv/cromwell_iv_turret.js";
 import "./0_not_finished/british_cromwell_iv/cromwell_wheel.js";
+import "./0_not_finished/british_humber_scout_car/british_humber_scout_car.js";
+import "./0_not_finished/british_humber_scout_car/humber_scout_bren.js";
+import "./0_not_finished/british_sexton/british_sexton.js";
+import "./0_not_finished/british_sexton/sexton_aa_mg.js";
+import "./0_not_finished/british_sexton/sexton_turret.js";
+import "./0_not_finished/british_sexton/sexton_wheel.js";
 import "./0_not_finished/british_sherman_vc_firefly/british_sherman_vc_firefly.js";
 import "./0_not_finished/british_sherman_vc_firefly/firefly_vc_aa_mg.js";
 import "./0_not_finished/british_sherman_vc_firefly/firefly_vc_turret.js";
