@@ -49,6 +49,9 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "german_sturmpanzer_iv",
     "german_sturmtiger",
     "german_tiger_ii",
+    "japanese_type_95_ha_go",
+    "japanese_type_97_chi_ha",
+    "japanese_type_97_shinhoto_chi_ha",
     "soviet_gaz_67",
     "soviet_isu_152",
     "soviet_kv_85",
@@ -129,6 +132,20 @@ import "./0_not_finished/british_universal_carrier/universal_carrier_wheel.js";
 import "./0_not_finished/british_valentine_iii/british_valentine_iii.js";
 import "./0_not_finished/british_valentine_iii/valentine_iii_turret.js";
 import "./0_not_finished/british_valentine_iii/valentine_iii_wheel.js";
+import "./0_not_finished/japanese_type_95_ha_go/ha_go_hull_mg.js";
+import "./0_not_finished/japanese_type_95_ha_go/ha_go_rear_mg.js";
+import "./0_not_finished/japanese_type_95_ha_go/ha_go_turret.js";
+import "./0_not_finished/japanese_type_95_ha_go/ha_go_wheel.js";
+import "./0_not_finished/japanese_type_95_ha_go/japanese_type_95_ha_go.js";
+import "./0_not_finished/japanese_type_97_chi_ha/chi_ha_hull_mg.js";
+import "./0_not_finished/japanese_type_97_chi_ha/chi_ha_rear_mg.js";
+import "./0_not_finished/japanese_type_97_chi_ha/chi_ha_turret.js";
+import "./0_not_finished/japanese_type_97_chi_ha/chi_ha_wheel.js";
+import "./0_not_finished/japanese_type_97_chi_ha/japanese_type_97_chi_ha.js";
+import "./0_not_finished/japanese_type_97_shinhoto_chi_ha/japanese_type_97_shinhoto_chi_ha.js";
+import "./0_not_finished/japanese_type_97_shinhoto_chi_ha/shinhoto_chi_ha_hull_mg.js";
+import "./0_not_finished/japanese_type_97_shinhoto_chi_ha/shinhoto_chi_ha_rear_mg.js";
+import "./0_not_finished/japanese_type_97_shinhoto_chi_ha/shinhoto_chi_ha_turret.js";
 
 import "./civilian/red_bicycle/bicycle_wheel.js";
 import "./civilian/red_bicycle/red_bicycle.js";
