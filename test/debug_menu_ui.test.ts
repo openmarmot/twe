@@ -118,8 +118,11 @@ test("vehicle catalog discovers registered vehicles and skips wheels and turrets
         "german_nashorn",
         "german_panther_ausf_a",
         "german_panther_ausf_g",
+        "german_panzer_ii_luchs",
         "german_panzer_iii_ausf_n",
         "german_panzer_iv_70_a",
+        "german_sd_kfz_250",
+        "german_sd_kfz_250_9",
         "german_stug_iv",
         "german_tiger_ii",
         "soviet_gaz_67",
@@ -129,7 +132,7 @@ test("vehicle catalog discovers registered vehicles and skips wheels and turrets
         "soviet_su_152",
         "soviet_t44",
     ];
-    assert.equal(NOT_FINISHED_VEHICLES.length, 16);
+    assert.equal(NOT_FINISHED_VEHICLES.length, 19);
     const wip_ids = filter_vehicle_catalog(catalog, "wip").map((entry) => entry.identity).sort();
     assert.deepEqual(wip_ids, unfinished.slice().sort());
     for (const identity of unfinished) {

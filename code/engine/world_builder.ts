@@ -179,6 +179,7 @@ import "./object_defs/vehicle_engines/kharkiv_v2_is_engine.js";
 import "./object_defs/vehicle_engines/maybach_hl120_trm_engine.js";
 import "./object_defs/vehicle_engines/maybach_hl230_p45_engine.js";
 import "./object_defs/vehicle_engines/maybach_hl42_engine.js";
+import "./object_defs/vehicle_engines/maybach_hl66p_engine.js";
 import "./object_defs/vehicle_engines/praga_ac_engine.js";
 import "./object_defs/vehicle_engines/tatra_103_engine.js";
 import "./object_defs/vehicle_engines/volkswagen_type_82_engine.js";
