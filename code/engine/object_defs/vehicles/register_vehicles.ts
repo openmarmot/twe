@@ -22,6 +22,7 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "british_cromwell_iv",
     "british_sherman_vc_firefly",
     "german_flakpanzer_38t",
+    "german_grille_ausf_h",
     "german_jagdpanther",
     "german_jagdtiger",
     "german_kugelblitz",
@@ -36,6 +37,8 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "german_sd_kfz_250",
     "german_sd_kfz_250_9",
     "german_stug_iv",
+    "german_sturmpanzer_iv",
+    "german_sturmtiger",
     "german_tiger_ii",
     "soviet_gaz_67",
     "soviet_isu_152",
@@ -113,6 +116,8 @@ import "./german/german_mg151_ground/german_mg151_ground.js";
 import "./german/german_mg151_ground/mg151_ground_turret.js";
 import "./0_not_finished/german_flakpanzer_38t/flakpanzer_38t_turret.js";
 import "./0_not_finished/german_flakpanzer_38t/german_flakpanzer_38t.js";
+import "./0_not_finished/german_grille_ausf_h/german_grille_ausf_h.js";
+import "./0_not_finished/german_grille_ausf_h/grille_ausf_h_turret.js";
 import "./0_not_finished/german_jagdpanther/german_jagdpanther.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_hull_mg.js";
 import "./0_not_finished/german_jagdpanther/jagdpanther_turret.js";
@@ -148,6 +153,12 @@ import "./0_not_finished/german_sd_kfz_250_9/german_sd_kfz_250_9.js";
 import "./0_not_finished/german_sd_kfz_250_9/sd_kfz_250_9_turret.js";
 import "./0_not_finished/german_stug_iv/german_stug_iv.js";
 import "./0_not_finished/german_stug_iv/stug_iv_turret.js";
+import "./0_not_finished/german_sturmpanzer_iv/german_sturmpanzer_iv.js";
+import "./0_not_finished/german_sturmpanzer_iv/sturmpanzer_iv_hull_mg.js";
+import "./0_not_finished/german_sturmpanzer_iv/sturmpanzer_iv_turret.js";
+import "./0_not_finished/german_sturmtiger/german_sturmtiger.js";
+import "./0_not_finished/german_sturmtiger/sturmtiger_hull_mg.js";
+import "./0_not_finished/german_sturmtiger/sturmtiger_turret.js";
 import "./0_not_finished/german_tiger_ii/german_tiger_ii.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_hull_mg.js";
 import "./0_not_finished/german_tiger_ii/tiger_ii_turret.js";
