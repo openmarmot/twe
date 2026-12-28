@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 28 2026
+- added german_nashorn (Sd.Kfz. 164) with placeholder sprites in 0_not_finished; the 8.8 cm Pak 43 L/71, 40-round rack, open-top crew, and historical tracked speeds are in, and the vehicle stays out of squads until the finished art lands
+
+-------------------------------
 December 27 2026
 - vehicle diagnostics Turrets tab uses the Main tab dark tactical cards, with centered turret sprites, thickness-only armor callouts, wrapped ammo, readable crew labels, and hit rows that stay inside the card
 - finished motor vehicles now use historical road and off-road speeds at 1 foot = 8.0 game units, and terrain speed plus rolling resistance follow tracked, half-track, 8x8, 4x4, and 4x2 drivetrain profiles

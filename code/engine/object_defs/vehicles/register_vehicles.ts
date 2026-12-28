@@ -5,6 +5,8 @@
  * register_object while it loads, the same way importlib did.
  */
 
+import "./0_not_finished/german_nashorn/german_nashorn.js";
+import "./0_not_finished/german_nashorn/nashorn_turret.js";
 import "./civilian/red_bicycle/bicycle_wheel.js";
 import "./civilian/red_bicycle/red_bicycle.js";
 import "./german/german_8cm_mortar/german_8cm_mortar.js";
