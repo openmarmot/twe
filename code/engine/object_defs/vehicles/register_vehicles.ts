@@ -21,6 +21,9 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "american_m5a1_stuart",
     "american_m8_greyhound",
     "american_willys_mb",
+    "british_achilles",
+    "british_archer",
+    "british_churchill_vii",
     "british_comet",
     "british_cromwell_iv",
     "british_sherman_vc_firefly",
@@ -90,6 +93,17 @@ import "./0_not_finished/american_m8_greyhound/american_m8_greyhound.js";
 import "./0_not_finished/american_m8_greyhound/m8_greyhound_aa_mg.js";
 import "./0_not_finished/american_m8_greyhound/m8_greyhound_turret.js";
 import "./0_not_finished/american_willys_mb/american_willys_mb.js";
+import "./0_not_finished/british_achilles/achilles_aa_mg.js";
+import "./0_not_finished/british_achilles/achilles_turret.js";
+import "./0_not_finished/british_achilles/achilles_wheel.js";
+import "./0_not_finished/british_achilles/british_achilles.js";
+import "./0_not_finished/british_archer/archer_turret.js";
+import "./0_not_finished/british_archer/archer_wheel.js";
+import "./0_not_finished/british_archer/british_archer.js";
+import "./0_not_finished/british_churchill_vii/british_churchill_vii.js";
+import "./0_not_finished/british_churchill_vii/churchill_vii_hull_mg.js";
+import "./0_not_finished/british_churchill_vii/churchill_vii_turret.js";
+import "./0_not_finished/british_churchill_vii/churchill_vii_wheel.js";
 import "./0_not_finished/british_comet/british_comet.js";
 import "./0_not_finished/british_comet/comet_hull_mg.js";
 import "./0_not_finished/british_comet/comet_turret.js";

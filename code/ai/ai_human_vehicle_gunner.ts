@@ -44,7 +44,10 @@ function turret_has_full_rotation(turret: any): boolean {
 // [0, 360) on a full ring, otherwise clamped to rotation_range.
 function hull_relative_turret_rotation(turret: any, desired_world_angle: number): number {
     const vehicle = turret.ai.vehicle;
-    const vehicle_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+    const heading_offset = Number(turret.ai.heading_offset) || 0;
+    const vehicle_angle = math_2d.get_normalized_angle(
+        vehicle.rotation_angle + heading_offset
+    );
     const target_angle = math_2d.get_normalized_angle(desired_world_angle);
     let rel = signed_angle_delta(vehicle_angle, target_angle);
     if (turret_has_full_rotation(turret)) {
@@ -135,13 +138,16 @@ export class AIHumanVehicleGunner {
         const turret = crew.vehicle_role.turret;
         const vehicle = crew.vehicle_role.vehicle;
 
-        const vehicle_angle = math_2d.get_normalized_angle(vehicle.rotation_angle);
+        const heading_offset = Number(turret.ai.heading_offset) || 0;
+        const rest_angle = math_2d.get_normalized_angle(
+            vehicle.rotation_angle + heading_offset
+        );
         const current_turret_angle = math_2d.get_normalized_angle(turret.rotation_angle);
-        const angle_diff = Math.abs(signed_angle_delta(current_turret_angle, vehicle_angle));
+        const angle_diff = Math.abs(signed_angle_delta(current_turret_angle, rest_angle));
 
         if (angle_diff > 5) {
-            crew.calculated_turret_angle = vehicle.rotation_angle;
-            this.rotate_turret(turret, vehicle.rotation_angle);
+            crew.calculated_turret_angle = rest_angle;
+            this.rotate_turret(turret, rest_angle);
         }
     }
 
@@ -362,7 +368,10 @@ export class AIHumanVehicleGunner {
     check_vehicle_turret_rotation_real_angle(rotation_angle: any, turret: any) {
         // checks whether a vehicle turret can rotate to match a world angle
 
-        const vehicle_angle = math_2d.get_normalized_angle(turret.ai.vehicle.rotation_angle);
+        const heading_offset = Number(turret.ai.heading_offset) || 0;
+        const vehicle_angle = math_2d.get_normalized_angle(
+            turret.ai.vehicle.rotation_angle + heading_offset
+        );
         const target_angle = math_2d.get_normalized_angle(rotation_angle);
         const required_delta = signed_angle_delta(vehicle_angle, target_angle);
         return ((turret.ai.rotation_range[0] <= required_delta) && (required_delta <= turret.ai.rotation_range[1]));

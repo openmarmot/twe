@@ -6,8 +6,8 @@ import { register_object } from "../../object_registry.js";
 export const create = register_object("gm_6046_diesel_engine")(function create(world: any, world_coords: any): any {
     void world_coords;
     // GM 6046. Twin Detroit Diesel 6-71 inline-6, 410 hp gross / 375 hp net.
-    // M4A2 Sherman and M10 GMC engine. sprite reused from the Deutz diesel;
-    // this object is rarely drawn.
+    // M4A2 Sherman, M10 GMC, and 17-pdr SP Achilles. sprite reused from the
+    // Deutz diesel; this object is rarely drawn.
     const z: any = new WorldObject(world, ["deutz_diesel_65hp_engine"], AIEngine);
     z.name = "GM 6046 Diesel Engine";
     z.ai.fuel_type = ["diesel"];

@@ -307,7 +307,9 @@ export class VehicleDiagnostics {
                 turret.image_rotation_offset[0],
                 turret.image_rotation_offset[1],
             ];
-            sprite.rotation_angle = math_2d.get_normalized_angle(turret.ai.turret_rotation);
+            sprite.rotation_angle = math_2d.get_normalized_angle(
+                (Number(turret.ai.heading_offset) || 0) + turret.ai.turret_rotation
+            );
             sprite.world_coords = math_2d.calculate_relative_position(
                 this.vehicle.world_coords, 0, turret.ai.position_offset
             );
@@ -338,7 +340,9 @@ export class VehicleDiagnostics {
                 turret.image_rotation_offset ? turret.image_rotation_offset[1] : 0,
             ];
             sprite.rotation_angle = math_2d.get_normalized_angle(
-                turret.ai ? turret.ai.turret_rotation : 0
+                turret.ai
+                    ? ((Number(turret.ai.heading_offset) || 0) + turret.ai.turret_rotation)
+                    : 0
             );
             sprite.turret_index = i;
             this.image_objects.push(sprite);
@@ -371,7 +375,9 @@ export class VehicleDiagnostics {
             }
             const turret = turrets[index];
             if (turret && turret.ai) {
-                const next_angle = math_2d.get_normalized_angle(turret.ai.turret_rotation);
+                const next_angle = math_2d.get_normalized_angle(
+                    (Number(turret.ai.heading_offset) || 0) + turret.ai.turret_rotation
+                );
                 if (sprite.rotation_angle !== next_angle) {
                     sprite.rotation_angle = next_angle;
                     sprite.reset_image = true;
