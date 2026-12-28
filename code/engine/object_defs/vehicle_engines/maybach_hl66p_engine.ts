@@ -5,7 +5,7 @@ import { register_object } from "../../object_registry.js";
 
 export const create = register_object("maybach_hl66p_engine")(function create(world: any, world_coords: any): any {
     void world_coords;
-    // Panzer II Ausf. L Luchs engine. 6.2 L gasoline inline-6, 180 PS.
+    // Panzer II Ausf. L Luchs engine. 6.75 L gasoline inline-6, 180 PS.
     // sprite reused from the HL 42; this object is rarely drawn.
     const z: any = new WorldObject(world, ["maybach_hl42"], AIEngine);
     z.name = "Maybach HL 66 P Engine";
