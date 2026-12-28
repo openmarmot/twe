@@ -18,6 +18,8 @@ export const create = register_object("sherman_wheel")(function create(world: an
         "american_m4a2",
         "american_m10_gmc",
         "american_m5a1_stuart",
+        "american_m12_gmc",
+        "american_m43_hmc",
         "american_m4a2_76w",
         "american_m22_locust",
         "american_m8_scott",
