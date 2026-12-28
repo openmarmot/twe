@@ -118,7 +118,7 @@ test("Marder III Ausf. M builds with PaK 40, ammo, and open-top crew", () => {
     assert.deepEqual(vehicle.ai.turrets[0].ai.turret_armor.top, [0, 0, 0]);
 });
 
-test("StuG IV builds with casemate KwK 40, ammo, and crew", () => {
+test("StuG IV builds with casemate KwK 40, remote roof MG 34, ammo, and crew", () => {
     const vehicle = spawn_vehicle("german_stug_iv");
     assert.equal(vehicle.world_builder_identity, "german_stug_iv");
     assert.equal(vehicle.weight, 23000);
@@ -128,13 +128,18 @@ test("StuG IV builds with casemate KwK 40, ammo, and crew", () => {
     assert.equal(vehicle.ai.requires_afv_training, true);
     assert.equal(vehicle.ai.open_top, false);
     assert.equal(vehicle.ai.vehicle_crew.length, 4);
-    assert.equal(vehicle.ai.turrets.length, 1);
+    assert.equal(vehicle.ai.turrets.length, 2);
     assert.equal(vehicle.ai.turrets[0].world_builder_identity, "stug_iv_turret");
     assert.equal(vehicle.ai.turrets[0].ai.vehicle_mount_side, "front");
     assert.deepEqual(vehicle.ai.turrets[0].ai.rotation_range, [-10, 10]);
     assert.equal(vehicle.ai.turrets[0].ai.rotation_speed, 10);
     assert.equal(vehicle.ai.turrets[0].ai.primary_weapon.world_builder_identity, "75mm_kwk40_l48");
-    assert.equal(vehicle.ai.turrets[0].ai.coaxial_weapon.world_builder_identity, "mg34");
+    assert.equal(vehicle.ai.turrets[0].ai.coaxial_weapon, null);
+    assert.equal(vehicle.ai.turrets[1].world_builder_identity, "remote_mg34_turret");
+    assert.equal(vehicle.ai.turrets[1].ai.primary_weapon.world_builder_identity, "mg34");
+    assert.equal(vehicle.ai.turrets[1].ai.remote_operated, true);
+    assert.equal(vehicle.ai.vehicle_crew[2].turret, vehicle.ai.turrets[1]);
+    assert.equal(vehicle.ai.vehicle_crew[2].is_radio_operator, true);
     assert.equal(vehicle.ai.engines[0].world_builder_identity, "maybach_hl120_trm_engine");
     assert.equal(vehicle.ai.ammo_rack.length, 63);
     assert.equal(vehicle.ai.ammo_rack_capacity, 63);

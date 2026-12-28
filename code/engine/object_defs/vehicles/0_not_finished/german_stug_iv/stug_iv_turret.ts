@@ -31,12 +31,8 @@ export const create = register_object("stug_iv_turret")(function create(world: a
     z.ai.primary_weapon.ai.smoke_type = "cannon";
     z.ai.primary_weapon.ai.smoke_offset = [(-(66)), 0];
     z.ai.primary_weapon.ai.spawn_case = false;
-    z.ai.coaxial_weapon = world_builder.spawn_object(world, world_coords, "mg34", false);
-    z.ai.coaxial_weapon.ai.equipper = z;
-    z.ai.coaxial_weapon.ai.spawn_case = false;
     z.ai.primary_turret = true;
     z.ai.primary_weapon_reload_speed = 20;
-    z.ai.coaxial_weapon_reload_speed = 10;
     z.no_save = true;
     return z;
 });

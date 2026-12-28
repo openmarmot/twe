@@ -10,6 +10,7 @@ import { register_object } from "../../../../../engine/object_registry.js";
 export const create = register_object("german_stug_iv")(function create(world: any, world_coords: any): any {
     let z: any;
     let main_turret: any;
+    let mg_turret: any;
     let role: any;
     let b: any;
     let temp: any;
@@ -37,6 +38,10 @@ export const create = register_object("german_stug_iv")(function create(world: a
     main_turret = world_builder.spawn_object(world, world_coords, "stug_iv_turret", true);
     z.ai.turrets.push(main_turret);
     main_turret.ai.vehicle = z;
+    mg_turret = world_builder.spawn_object(world, world_coords, "remote_mg34_turret", true);
+    z.ai.turrets.push(mg_turret);
+    mg_turret.ai.vehicle = z;
+    mg_turret.ai.position_offset = [(-(5)), (-(15))];
     z.ai.radio = world_builder.spawn_object(world, world_coords, "radio_feldfu_b", false);
     role = new VehicleRole("driver", z);
     role.is_driver = true;
@@ -45,13 +50,16 @@ export const create = register_object("german_stug_iv")(function create(world: a
     role.is_gunner = true;
     role.turret = main_turret;
     z.ai.vehicle_crew.push(role);
-    role = new VehicleRole("commander", z);
-    role.is_commander = true;
-    z.ai.vehicle_crew.push(role);
-    role = new VehicleRole("assistant_gunner", z);
-    role.is_assistant_gunner = true;
+    // four crew. the loader mans the roof MG and the radio.
+    // one seat does one gun, so this seat stays on the MG.
+    role = new VehicleRole("loader", z);
+    role.is_gunner = true;
+    role.turret = mg_turret;
     role.is_radio_operator = true;
     role.radio = z.ai.radio;
+    z.ai.vehicle_crew.push(role);
+    role = new VehicleRole("commander", z);
+    role.is_commander = true;
     z.ai.vehicle_crew.push(role);
     z.ai.drivetrain = "tracked";
     z.ai.max_speed = 277.1;
