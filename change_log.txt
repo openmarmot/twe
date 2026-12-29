@@ -2,6 +2,8 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- squad and projectile tools are side-by-side studios with HTML search, filters, lists, inspectors, on-screen logs, pending-change undo, copy, and optional File System Access saves of one-row game_data.ts edits
+- squad and projectile tools hit-test with their own rect checks so canvas hover and clicks work without pygame.Rect.collidepoint, and a handler error stays on screen instead of stopping the tool
 - image tool is a side-by-side studio with on-screen TypeScript offsets, pending-change undo, and optional File System Access saves
 - image tool studio patches non-role crew variables, vehicle turret/rotor overrides, and partial saves without dropping skipped edits
 - formatted game_data.ts names, projectile_data, squad_data, and scenario_data as one row per line so a single-row edit stays a one-line diff

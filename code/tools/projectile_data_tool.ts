@@ -26,6 +26,13 @@ import { py_floordiv, py_int } from "../ts_compat/python_semantics.js";
 import { py_bool, py_fixed, py_float, py_in, py_list_remove, py_sort_inplace, py_str, py_sum } from "../ts_compat/py_runtime.js";
 import { pygame, pump_frames } from "../ts_compat/tools_pygame.js";
 import * as sqlite3 from "../ts_compat/tools_db.js";
+import {
+    PROJECTILE_FIELDS,
+    clone_row,
+    collect_row_changes,
+    snippet_for_rows,
+} from "./game_data_patcher.js";
+import { is_browser, point_in_rect, url_object_name } from "./data_tool_studio.js";
 
 // hide the pygame startup line. this has to be set before pygame is imported.
 // ESM evaluates imports first, so tools_pygame.ts sets the variable.
@@ -381,6 +388,13 @@ export class ProjectileReview {
     font_small: any;
     font_title: any;
     font_value: any;
+    studio: boolean;
+    screen_w: number;
+    screen_h: number;
+    baseline: any;
+    activity_log: string[];
+    last_error: string;
+    studio_host: any;
 
     constructor(rows: any[], visible: boolean) {
         pygame.init();
@@ -391,6 +405,14 @@ export class ProjectileReview {
             const row = rows[i];
             this.by_name[row["name"]] = row;
         }
+        this.studio = false;
+        this.screen_w = SCREEN_W;
+        this.screen_h = SCREEN_H;
+        this.baseline = {};
+        this.snapshot_baseline();
+        this.activity_log = [];
+        this.last_error = "";
+        this.studio_host = null;
 
         this.filter_text = "";
         this.filter_use = "all";
@@ -636,7 +658,7 @@ export class ProjectileReview {
             const rect = this.hot[i][0];
             const action = this.hot[i][1];
             const payload = this.hot[i][2];
-            if (rect.collidepoint(pos)) {
+            if (point_in_rect(rect, pos)) {
                 return [action, payload];
             }
         }
@@ -683,6 +705,9 @@ export class ProjectileReview {
             return;
         }
         if (event.type === pygame.TEXTINPUT) {
+            if (this.studio) {
+                return;
+            }
             const mods = pygame.key.get_mods();
             if (mods & (pygame.KMOD_CTRL | pygame.KMOD_META)) {
                 return;
@@ -728,6 +753,9 @@ export class ProjectileReview {
                 this.status = "";
             }
         } else if (event.key === pygame.K_BACKSPACE) {
+            if (this.studio) {
+                return;
+            }
             this.filter_text = this.filter_text.slice(0, -1);
             this.scroll = 0;
         } else if (event.key === pygame.K_DOWN) {
@@ -1154,7 +1182,7 @@ export class ProjectileReview {
 
     hover_column(pos: any): any {
         const box = this.plot_box;
-        if (box === null || box === undefined || box.collidepoint(pos) === false) {
+        if (box === null || box === undefined || point_in_rect(box, pos) === false) {
             return null;
         }
         if (box.width <= 0) {
@@ -1463,19 +1491,360 @@ export class ProjectileReview {
     render(): void {
         this.hot = [];
         this.clamp_scroll();
-        this.screen.fill(BG);
-        this.render_top();
-        if (this.mode === "table") {
-            this.plot_box = null;
-            this.render_table();
+        if (this.studio) {
+            this.render_studio();
         } else {
-            this.render_list();
-            this.render_chart();
+            this.screen.fill(BG);
+            this.render_top();
+            if (this.mode === "table") {
+                this.plot_box = null;
+                this.render_table();
+            } else {
+                this.render_list();
+                this.render_chart();
+            }
+            this.render_detail();
+            this.render_help();
         }
-        this.render_detail();
-        this.render_help();
         if (this.clock !== null) {
             pygame.display.flip();
+        }
+        if (this.studio_host && typeof this.studio_host.refresh === "function") {
+            this.studio_host.refresh();
+        }
+    }
+
+    snapshot_baseline(): void {
+        this.baseline = {};
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            this.baseline[row["name"]] = clone_row(row, PROJECTILE_FIELDS);
+        }
+    }
+
+    log_activity(message: string, _kind?: string): void {
+        this.activity_log.push(message);
+        if (this.activity_log.length > 40) {
+            this.activity_log = this.activity_log.slice(-40);
+        }
+        this.status = message;
+    }
+
+    report_error(err: any): void {
+        const text = err && err.stack ? String(err.stack) : String(err);
+        this.last_error = text;
+        this.log_activity("error: " + String(err && err.message ? err.message : err), "warn");
+        console.log(text);
+    }
+
+    pending_changes(): any[] {
+        const current: any = {};
+        const baseline: any = {};
+        const keys = Object.keys(this.baseline);
+        for (let i = 0; i < keys.length; i++) {
+            const loaded = keys[i];
+            const key = this.current_key_for_baseline(loaded);
+            baseline[key] = this.baseline[loaded];
+            if (this.by_name[key]) {
+                current[key] = clone_row(this.by_name[key], PROJECTILE_FIELDS);
+            }
+        }
+        return collect_row_changes("projectile_data", baseline, current, PROJECTILE_FIELDS, (row) => row["name"]);
+    }
+
+    current_key_for_baseline(loaded_name: string): string {
+        if (this.by_name[loaded_name]) {
+            return loaded_name;
+        }
+        const names = Object.keys(this.by_name);
+        for (let i = 0; i < names.length; i++) {
+            const row = this.by_name[names[i]];
+            if (row["loaded_name"] === loaded_name) {
+                return names[i];
+            }
+        }
+        return loaded_name;
+    }
+
+    refresh_row(row: any): void {
+        const pen = [];
+        for (let d = 0; d < RANGE_COLUMNS.length; d++) {
+            const distance = RANGE_COLUMNS[d];
+            let value = row[String(distance)];
+            if (value === null || value === undefined || value === "") {
+                value = 0;
+            }
+            pen.push(Number(value) || 0);
+            row[String(distance)] = pen[pen.length - 1];
+        }
+        row["pen"] = pen;
+        let last = null;
+        for (let index = 0; index < pen.length; index++) {
+            if (pen[index] > 0) {
+                last = RANGE_COLUMNS[index];
+            }
+        }
+        row["last_positive"] = last;
+        row["diameter_value"] = Number(row["diameter"]) || 0;
+    }
+
+    set_field(name: string, field: string, value: any): void {
+        const row = this.by_name[name];
+        if (!row) {
+            return;
+        }
+        if (PROJECTILE_FIELDS.indexOf(field) === -1) {
+            return;
+        }
+        const numeric = field === "name" || field === "projectile_material" || field === "case_material"
+            || field === "contact_effect" || field === "use" || field === "notes";
+        row[field] = numeric ? value : Number(value);
+        if (field === "name" && value !== name) {
+            if (!row["loaded_name"]) {
+                row["loaded_name"] = name;
+            }
+            delete this.by_name[name];
+            this.by_name[value] = row;
+            if (this.focus_name === name) {
+                this.focus_name = value;
+            }
+            for (let i = 0; i < this.plotted.length; i++) {
+                if (this.plotted[i] === name) {
+                    this.plotted[i] = value;
+                }
+            }
+        }
+        this.refresh_row(row);
+        this.log_activity("edited " + row["name"] + " " + field);
+    }
+
+    undo_change(change_id: string): void {
+        const changes = this.pending_changes();
+        for (let i = 0; i < changes.length; i++) {
+            if (changes[i].id !== change_id) {
+                continue;
+            }
+            const loaded = changes[i].row_name;
+            const key = this.current_key_for_baseline(loaded);
+            this.set_field(key, changes[i].field, changes[i].original);
+            this.log_activity("undid " + changes[i].summary);
+            return;
+        }
+    }
+
+    undo_all(): void {
+        const keys = Object.keys(this.baseline);
+        for (let i = 0; i < keys.length; i++) {
+            const loaded = keys[i];
+            const key = this.current_key_for_baseline(loaded);
+            const row = this.by_name[key];
+            const was = this.baseline[loaded];
+            if (!row || !was) {
+                continue;
+            }
+            for (let f = 0; f < PROJECTILE_FIELDS.length; f++) {
+                row[PROJECTILE_FIELDS[f]] = was[PROJECTILE_FIELDS[f]];
+            }
+            if (row["name"] !== key) {
+                delete this.by_name[key];
+                this.by_name[row["name"]] = row;
+            }
+            this.refresh_row(row);
+        }
+        this.log_activity("undid all projectile edits");
+    }
+
+    commit_saved(): void {
+        this.snapshot_baseline();
+        for (let i = 0; i < this.rows.length; i++) {
+            this.rows[i]["loaded_name"] = this.rows[i]["name"];
+        }
+    }
+
+    current_snippet(): string {
+        const rows = [];
+        if (this.focus_name && this.by_name[this.focus_name]) {
+            rows.push(this.by_name[this.focus_name]);
+        } else {
+            for (let i = 0; i < this.rows.length; i++) {
+                rows.push(this.rows[i]);
+            }
+        }
+        return snippet_for_rows(rows, PROJECTILE_FIELDS);
+    }
+
+    row_updates(): { original_name: string; row: any }[] {
+        const updates = [];
+        const keys = Object.keys(this.baseline);
+        for (let i = 0; i < keys.length; i++) {
+            const loaded = keys[i];
+            const key = this.current_key_for_baseline(loaded);
+            const row = this.by_name[key];
+            if (!row) {
+                continue;
+            }
+            const now = clone_row(row, PROJECTILE_FIELDS);
+            if (JSON.stringify(now) !== JSON.stringify(this.baseline[loaded])) {
+                updates.push({ original_name: loaded, row: now });
+            }
+        }
+        return updates;
+    }
+
+    resize_screen(width: number, height: number): void {
+        this.screen_w = Math.max(320, width | 0);
+        this.screen_h = Math.max(240, height | 0);
+        if (this.clock !== null) {
+            this.screen = pygame.display.set_mode([this.screen_w, this.screen_h]);
+        } else {
+            this.screen = pygame.Surface([this.screen_w, this.screen_h]);
+        }
+    }
+
+    render_studio(): void {
+        const w = this.screen.get_width();
+        const h = this.screen.get_height();
+        this.screen.fill([24, 28, 32]);
+        if (this.mode === "table") {
+            this.plot_box = null;
+            this.render_studio_table(w, h);
+            return;
+        }
+        this.render_studio_chart(w, h);
+    }
+
+    render_studio_table(w: number, h: number): void {
+        this.blit(this.font_title, "projectile table", [16, 12], [232, 236, 240]);
+        const rows = this.filtered_rows();
+        let y = 44;
+        const visible = rows.slice(this.scroll);
+        for (let i = 0; i < visible.length; i++) {
+            if (y + 22 > h - 12) {
+                break;
+            }
+            const row = visible[i];
+            if (row["name"] === this.focus_name) {
+                pygame.draw.rect(this.screen, [52, 72, 96], pygame.Rect(8, y - 2, w - 16, 22));
+            }
+            const color = this.color_for(row["name"]) || [220, 224, 228];
+            this.blit(this.font_small, fit_text(this.font_small, row["name"], 180), [16, y], color);
+            this.blit(this.font_small, format_diameter(row["diameter_value"]) + " mm", [210, y], [180, 190, 200]);
+            let x = 280;
+            for (let p = 0; p < row["pen"].length; p++) {
+                const fill = heat_color(row["pen"][p]);
+                const cell = pygame.Rect(x, y - 2, 36, 18);
+                pygame.draw.rect(this.screen, fill, cell);
+                this.blit_in(this.font_small, String(row["pen"][p]), cell, readable_ink(fill), "center");
+                x += 38;
+                if (x + 36 > w - 8) {
+                    break;
+                }
+            }
+            y += 22;
+        }
+    }
+
+    render_studio_chart(w: number, h: number): void {
+        const row = this.focus_name ? this.by_name[this.focus_name] : null;
+        this.blit(this.font_title, row ? row["name"] : "projectile data", [16, 12], [232, 236, 240]);
+        if (row) {
+            const stats = format_diameter(row["diameter_value"]) + " mm    " + py_str(row["use"])
+                + "    " + py_str(row["velocity"]) + " ft/s    " + py_str(row["contact_effect"]);
+            this.blit(this.font_small, stats, [16, 38], [180, 190, 200]);
+        }
+        const legend_pair = this.layout_legend(w - 32);
+        const legend = legend_pair[0];
+        const legend_h = legend_pair[1];
+        const legend_top = 58;
+        for (let i = 0; i < legend.length; i++) {
+            const name = legend[i][0];
+            const label = legend[i][1];
+            const lx = legend[i][2];
+            const ly = legend[i][3];
+            const chip_w = legend[i][4];
+            const color = this.color_for(name);
+            const chip = pygame.Rect(16 + lx, legend_top + ly, chip_w, 18);
+            pygame.draw.rect(this.screen, color, pygame.Rect(chip.x, chip.y + 4, 10, 10));
+            this.blit(this.font_small, label, [chip.x + 14, chip.y + 2], color);
+            this.hot.push([chip, "focus", name]);
+        }
+        let plot_top = legend_h === 0 ? 64 : legend_top + legend_h + 12;
+        const caption_lines = wrap_text(this.font_small, SCALE_NOTE, w - 80);
+        const caption_h = 14 * caption_lines.length;
+        const plot = pygame.Rect(52, plot_top, w - 52 - 48, h - plot_top - caption_h - 48);
+        plot.height = Math.max(plot.height, 80);
+        this.plot_box = plot;
+
+        let peak = 0;
+        for (let i = 0; i < this.plotted.length; i++) {
+            const pen = this.by_name[this.plotted[i]]["pen"];
+            for (let p = 0; p < pen.length; p++) {
+                if (pen[p] > peak) {
+                    peak = pen[p];
+                }
+            }
+        }
+        if (!this.plotted.length) {
+            peak = 200;
+        }
+        const y_max = axis_max(peak);
+        this.y_max = y_max;
+        pygame.draw.rect(this.screen, [18, 22, 26], plot);
+        pygame.draw.rect(this.screen, [56, 66, 77], plot, 1);
+        const step = y_tick_step(y_max);
+        let value = 0;
+        while (value <= y_max) {
+            const y = this.chart_point(plot, y_max, 0, value)[1];
+            pygame.draw.line(this.screen, [42, 50, 58], [plot.left, y], [plot.right, y], 1);
+            const label = String(value);
+            this.blit(this.font_small, label, [plot.left - 8 - text_width(this.font_small, label), y - 7], [148, 160, 172]);
+            value += step;
+        }
+        for (let i = 0; i < RANGE_COLUMNS.length; i++) {
+            const distance = RANGE_COLUMNS[i];
+            const x = this.chart_point(plot, y_max, distance, 0)[0];
+            pygame.draw.line(this.screen, [42, 50, 58], [x, plot.top], [x, plot.bottom], 1);
+            if (distance % 1000 === 0) {
+                const label = String(distance);
+                this.blit(this.font_small, label, [x - py_floordiv(text_width(this.font_small, label), 2), plot.bottom + 4], [148, 160, 172]);
+            }
+        }
+        if (this.armor_guides) {
+            for (let i = 0; i < ARMOR_GUIDES.length; i++) {
+                const thickness = ARMOR_GUIDES[i];
+                if (thickness >= y_max) {
+                    continue;
+                }
+                const y = this.chart_point(plot, y_max, 0, thickness)[1];
+                draw_dashed_hline(this.screen, [186, 150, 132], plot.left, plot.right, y);
+            }
+        }
+        if (!this.plotted.length) {
+            this.blit(this.font, "Select a round in the side panel.", [plot.x + 16, plot.centery - 8], [148, 160, 172]);
+        } else {
+            for (let n = 0; n < this.plotted.length; n++) {
+                const name = this.plotted[n];
+                const plotted_row = this.by_name[name];
+                const end = series_end(plotted_row["pen"]);
+                const points = [];
+                for (let index = 0; index < end + 1; index++) {
+                    points.push(this.chart_point(plot, y_max, RANGE_COLUMNS[index], plotted_row["pen"][index]));
+                }
+                const width = name === this.focus_name ? 3 : 2;
+                if (points.length >= 2) {
+                    pygame.draw.lines(this.screen, this.color_for(name), false, points, width);
+                }
+                for (let p = 0; p < points.length; p++) {
+                    pygame.draw.circle(this.screen, this.color_for(name), points[p], 3);
+                }
+            }
+        }
+        for (let index = 0; index < caption_lines.length; index++) {
+            this.blit(this.font_small, caption_lines[index], [plot.x, plot.bottom + 28 + index * 14], [148, 160, 172]);
+        }
+        this.render_hover(plot, y_max);
+        if (this.last_error) {
+            this.blit(this.font_small, "error on screen — see the log", [16, h - 18], [232, 84, 84]);
         }
     }
 }
@@ -1538,22 +1907,43 @@ export function main(argv?: string[]): void {
 
     const rows = load_projectiles();
     const tool = new ProjectileReview(rows, !check);
+    const wanted = url_object_name();
+    if (wanted && tool.by_name[wanted]) {
+        tool.plot_only(wanted);
+    }
     if (check) {
         const folder = process.env.PROJECTILE_TOOL_OUT === undefined ? "/tmp" : process.env.PROJECTILE_TOOL_OUT;
         run_check(tool, folder);
         return;
     }
 
+    if (is_browser()) {
+        tool.studio = true;
+        import("./projectile_data_studio.js").then((studio) => {
+            studio.mount_projectile_studio(tool);
+        }).catch((err) => {
+            tool.report_error(err);
+        });
+    }
+
     // Node blocks here, same as the Python `while tool.quit is False`.
     // The browser runs that body once per frame (see pump_frames).
     pump_frames(() => {
-        const events = pygame.event.get();
-        for (let i = 0; i < events.length; i++) {
-            tool.handle_event(events[i]);
-        }
-        tool.render();
-        if (tool.clock) {
-            tool.clock.tick(30);
+        try {
+            const events = pygame.event.get();
+            for (let i = 0; i < events.length; i++) {
+                try {
+                    tool.handle_event(events[i]);
+                } catch (err) {
+                    tool.report_error(err);
+                }
+            }
+            tool.render();
+            if (tool.clock) {
+                tool.clock.tick(30);
+            }
+        } catch (err) {
+            tool.report_error(err);
         }
         return tool.quit === false;
     });
