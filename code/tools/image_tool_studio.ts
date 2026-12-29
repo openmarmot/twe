@@ -55,32 +55,42 @@ body.image-tool-studio #twe {
   display: flex;
   width: 100%;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 body.image-tool-studio canvas {
   margin: 0;
   flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
   width: auto !important;
   height: 100% !important;
   background: #2a2e32;
 }
 #image-tool-panel {
-  width: 420px;
-  min-width: 360px;
+  flex: 0 0 380px;
+  width: 380px;
+  min-width: 300px;
+  max-width: 42vw;
   height: 100%;
-  overflow: auto;
+  max-height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--header);
   border-left: 1px solid var(--border);
   box-sizing: border-box;
-  padding: 12px 12px 20px;
+  padding: 8px 10px 16px;
 }
 #image-tool-panel h1 {
   font-size: 15px;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   letter-spacing: 0.04em;
 }
 #image-tool-panel h2 {
   font-size: 12px;
-  margin: 14px 0 6px;
+  margin: 10px 0 4px;
   color: var(--label);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -89,8 +99,8 @@ body.image-tool-studio canvas {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 8px;
-  margin-bottom: 8px;
+  padding: 6px;
+  margin-bottom: 6px;
 }
 #image-tool-panel label { color: var(--label); font-size: 12px; }
 #image-tool-panel input, #image-tool-panel select, #image-tool-panel button, #image-tool-panel textarea {
@@ -108,7 +118,12 @@ body.image-tool-studio canvas {
 #image-tool-panel .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #image-tool-panel .grow { flex: 1; min-width: 0; }
 #image-tool-panel .muted { color: var(--muted); font-size: 12px; }
-#image-tool-panel .parts { max-height: 180px; overflow: auto; }
+#image-tool-panel .parts { max-height: 132px; overflow: auto; }
+#image-tool-panel select.vehicle-list {
+  width: 100%;
+  max-height: 8.4rem;
+  overflow: auto;
+}
 #image-tool-panel .part, #image-tool-panel .change {
   display: flex;
   justify-content: space-between;
@@ -118,11 +133,16 @@ body.image-tool-studio canvas {
   cursor: pointer;
   font-size: 12px;
 }
-#image-tool-panel .part.active, #image-tool-panel .part:hover { background: var(--card-alt); }
+#image-tool-panel .part:hover { background: var(--card-alt); }
+#image-tool-panel .part.active {
+  background: #345c80;
+  color: #fff;
+  outline: 1px solid var(--amber);
+}
 #image-tool-panel .change { cursor: default; background: var(--card-alt); margin-bottom: 4px; }
 #image-tool-panel textarea.snippet {
   width: 100%;
-  min-height: 140px;
+  min-height: 110px;
   box-sizing: border-box;
   font-family: ui-monospace, monospace;
   font-size: 11px;
@@ -135,7 +155,16 @@ body.image-tool-studio canvas {
   color: var(--label);
   white-space: pre-wrap;
 }
-#image-tool-panel .filters button.active { background: var(--tab); border-color: var(--amber); }
+#image-tool-panel .filters button.active,
+#image-tool-panel .view-row button.active {
+  background: var(--tab);
+  border-color: var(--amber);
+  color: #fff;
+}
+#image-tool-panel .view-row button.off {
+  opacity: 0.62;
+}
+#image-tool-panel .error { color: var(--red); }
 #image-tool-panel input[type="number"] {
   width: 4.6rem;
   flex: 0 0 4.6rem;
@@ -502,49 +531,81 @@ export function mount_studio(tool: any): void {
         const pair = obj.kind === "base"
             ? (obj.def_position_offset || [0, 0])
             : (obj.local_offset || obj.world_coords);
+        const can_nudge = obj.kind !== "base" || obj.def_position_offset;
         const x_input = number_input(pair[0], (n) => {
             tool.set_selected_pair(obj.kind === "base" ? "position_offset" : "offset", n, Number(y_input.value));
+            refresh(true);
         });
         const y_input = number_input(pair[1], (n) => {
             tool.set_selected_pair(obj.kind === "base" ? "position_offset" : "offset", Number(x_input.value), n);
+            refresh(true);
         });
-        if (obj.kind !== "base" || obj.def_position_offset) {
+        if (can_nudge) {
             ui.inspector.appendChild(el("div", { className: "row" }, [
                 el("label", { text: obj.kind === "crew" ? "seat X" : "X" }),
                 x_input,
                 el("label", { text: "Y" }),
                 y_input,
             ]));
+            const nudges = [0.1, 1, 5];
+            const nudge_row = el("div", { className: "row" });
+            for (let i = 0; i < nudges.length; i++) {
+                const step = nudges[i];
+                nudge_row.appendChild(el("button", {
+                    text: "X−" + step,
+                    onClick: () => { tool.nudge_selected_offset(-step, 0); refresh(true); },
+                }));
+                nudge_row.appendChild(el("button", {
+                    text: "X+" + step,
+                    onClick: () => { tool.nudge_selected_offset(step, 0); refresh(true); },
+                }));
+            }
+            ui.inspector.appendChild(nudge_row);
+            const nudge_row_y = el("div", { className: "row" });
+            for (let i = 0; i < nudges.length; i++) {
+                const step = nudges[i];
+                nudge_row_y.appendChild(el("button", {
+                    text: "Y−" + step,
+                    onClick: () => { tool.nudge_selected_offset(0, -step); refresh(true); },
+                }));
+                nudge_row_y.appendChild(el("button", {
+                    text: "Y+" + step,
+                    onClick: () => { tool.nudge_selected_offset(0, step); refresh(true); },
+                }));
+            }
+            ui.inspector.appendChild(nudge_row_y);
+        } else if (obj.kind === "base") {
+            ui.inspector.appendChild(el("div", {
+                className: "muted",
+                text: "hull sits at the origin. edit pivot and rotation below.",
+            }));
         }
-        const nudges = [0.1, 1, 5];
-        const nudge_row = el("div", { className: "row" });
-        for (let i = 0; i < nudges.length; i++) {
-            const step = nudges[i];
-            nudge_row.appendChild(el("button", { text: "X−" + step, onClick: () => tool.nudge_selected_offset(-step, 0) }));
-            nudge_row.appendChild(el("button", { text: "X+" + step, onClick: () => tool.nudge_selected_offset(step, 0) }));
-        }
-        ui.inspector.appendChild(nudge_row);
-        const nudge_row_y = el("div", { className: "row" });
-        for (let i = 0; i < nudges.length; i++) {
-            const step = nudges[i];
-            nudge_row_y.appendChild(el("button", { text: "Y−" + step, onClick: () => tool.nudge_selected_offset(0, -step) }));
-            nudge_row_y.appendChild(el("button", { text: "Y+" + step, onClick: () => tool.nudge_selected_offset(0, step) }));
-        }
-        ui.inspector.appendChild(nudge_row_y);
 
         if (obj.kind === "base" || obj.kind === "turret" || obj.kind === "rotor") {
-            const px = number_input(obj.image_rotation_offset[0], (n) => tool.set_selected_pivot_values(n, obj.image_rotation_offset[1]));
-            const py = number_input(obj.image_rotation_offset[1], (n) => tool.set_selected_pivot_values(obj.image_rotation_offset[0], n));
+            const px = number_input(obj.image_rotation_offset[0], (n) => {
+                tool.set_selected_pivot_values(n, obj.image_rotation_offset[1]);
+                refresh(true);
+            });
+            const py = number_input(obj.image_rotation_offset[1], (n) => {
+                tool.set_selected_pivot_values(obj.image_rotation_offset[0], n);
+                refresh(true);
+            });
             ui.inspector.appendChild(el("div", { className: "row" }, [
                 el("label", { text: "pivot X" }), px, el("label", { text: "Y" }), py,
             ]));
         }
         if (obj.kind === "crew" || obj.kind === "base" || obj.kind === "turret" || obj.kind === "rotor") {
-            const rot = number_input(obj.rotation_angle, (n) => tool.set_selected_rotation(n));
+            const rot = number_input(obj.rotation_angle, (n) => {
+                tool.set_selected_rotation(n);
+                refresh(true);
+            });
             ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "rotation" }), rot]));
         }
         if (obj.kind === "bound_circle") {
-            const radius = number_input(obj.bound_radius || 0, (n) => tool.set_selected_radius(n));
+            const radius = number_input(obj.bound_radius || 0, (n) => {
+                tool.set_selected_radius(n);
+                refresh(true);
+            });
             ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "radius" }), radius]));
         }
         ui.inspector.appendChild(el("div", { className: "row" }, [
@@ -577,19 +638,55 @@ export function mount_studio(tool: any): void {
 
     function render_log(): void {
         ui.log.textContent = tool.activity_log.slice(-12).join("\n");
-        if (tool.notice && tool.elapsed < tool.notice_until) {
+        if (tool.last_error && tool.elapsed < tool.notice_until) {
+            ui.status.textContent = "error: " + tool.last_error;
+            ui.status.classList.add("error");
+        } else if (tool.notice && tool.elapsed < tool.notice_until) {
+            ui.status.classList.remove("error");
             ui.status.textContent = tool.notice;
         } else if (tool.pivot_set_mode) {
+            ui.status.classList.remove("error");
             ui.status.textContent = "pivot set: click the rotation origin (rotation must be 0)";
         } else {
+            ui.status.classList.remove("error");
             ui.status.textContent = tool.object_name + " · zoom " + ts_number(tool.scale);
+        }
+    }
+
+    function sync_view_toggles(): void {
+        if (!ui.view_toggles) {
+            return;
+        }
+        const states = {
+            Grid: tool.show_grid,
+            Bounds: tool.show_bound_circles,
+            Crew: tool.show_crew,
+            Tracks: tool.show_tracks,
+            Smoke: tool.show_smoke,
+            Hitbox: tool.draw_collision,
+        };
+        const names = Object.keys(states);
+        for (let i = 0; i < names.length; i++) {
+            const name = names[i];
+            const btn = ui.view_toggles[name];
+            if (!btn) {
+                continue;
+            }
+            const on = !!states[name];
+            btn.classList.toggle("active", on);
+            btn.classList.toggle("off", !on);
+            btn.setAttribute("aria-pressed", on ? "true" : "false");
+            btn.title = name + (on ? " on" : " off");
         }
     }
 
     function refresh(force: boolean = false): void {
         const snippet = tool.current_snippet();
         const stamp = snippet + "|" + String(tool.selection_index) + "|" + String(tool.pending_changes().length)
-            + "|" + String(tool.scale) + "|" + String(tool.pivot_set_mode);
+            + "|" + String(tool.scale) + "|" + String(tool.pivot_set_mode)
+            + "|" + String(tool.show_grid) + String(tool.show_bound_circles) + String(tool.show_crew)
+            + String(tool.show_tracks) + String(tool.show_smoke) + String(tool.draw_collision)
+            + "|" + String(tool.last_error || "");
         if (!force && stamp === state.last_refresh) {
             render_log();
             return;
@@ -607,7 +704,10 @@ export function mount_studio(tool: any): void {
         render_pending();
         render_log();
         ui.pivot_btn.textContent = tool.pivot_set_mode ? "Pivot mode on" : "Set Pivot";
+        ui.pivot_btn.classList.toggle("active", !!tool.pivot_set_mode);
         ui.spin_btn.textContent = tool.spin_playing ? "Stop spin" : "Spin preview";
+        ui.spin_btn.classList.toggle("active", !!tool.spin_playing);
+        sync_view_toggles();
     }
 
     async function connect_repo(): Promise<void> {
@@ -777,7 +877,7 @@ export function mount_studio(tool: any): void {
             filters.appendChild(btn);
         });
         picker_card.appendChild(filters);
-        ui.object_list = el("select", { size: "8", className: "grow" });
+        ui.object_list = el("select", { size: "6", className: "grow vehicle-list" });
         ui.object_list.style.width = "100%";
         ui.object_list.addEventListener("change", () => {
             const identity = ui.object_list.value;
@@ -804,8 +904,19 @@ export function mount_studio(tool: any): void {
             ["Smoke", () => { tool.show_smoke = !tool.show_smoke; }],
             ["Hitbox", () => { tool.draw_collision = !tool.draw_collision; }],
         ];
+        ui.view_toggles = {};
         for (let i = 0; i < toggles.length; i++) {
-            view.appendChild(el("button", { text: toggles[i][0], onClick: toggles[i][1] }));
+            const name = String(toggles[i][0]);
+            const toggle = toggles[i][1] as () => void;
+            const btn = el("button", {
+                text: name,
+                onClick: () => {
+                    toggle();
+                    refresh(true);
+                },
+            });
+            ui.view_toggles[name] = btn;
+            view.appendChild(btn);
         }
         ui.pivot_btn = el("button", {
             text: "Set Pivot",

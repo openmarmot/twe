@@ -334,6 +334,18 @@ export class Rect {
         this.centerx = value[0];
         this.bottom = value[1];
     }
+
+    // pygame.Rect.collidepoint(x, y) or collidepoint((x, y)).
+    // The right and bottom edges are outside, matching pygame.
+    collidepoint(x: any, y?: any): boolean {
+        let px = x;
+        let py = y;
+        if (y === undefined && x != null && typeof x !== "number") {
+            px = x[0];
+            py = x[1];
+        }
+        return px >= this.x && px < this.x + this.w && py >= this.y && py < this.y + this.h;
+    }
 }
 
 function canvas_ctor(onscreen: boolean): any {
@@ -1210,7 +1222,26 @@ function on_mousemove(ev: any): void {
     event_queue.push(new Event(MOUSEMOTION, { pos: mouse_pos.slice(), rel: [ev.movementX || 0, ev.movementY || 0] }));
 }
 
+function pointer_on_visible_canvas(ev: any): boolean {
+    const canvas = visible_canvas;
+    if (!canvas || typeof canvas.getBoundingClientRect !== "function") {
+        return true;
+    }
+    if (ev && ev.target === canvas) {
+        return true;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const x = ev && ev.clientX != null ? ev.clientX : 0;
+    const y = ev && ev.clientY != null ? ev.clientY : 0;
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
 function on_wheel(ev: any): void {
+    // Side panels such as the image tool studio scroll with the wheel.
+    // Swallowing every wheel event made those panels unreachable.
+    if (!pointer_on_visible_canvas(ev)) {
+        return;
+    }
     const pos = canvas_mouse(ev);
     mouse_pos = pos;
     const dy = ev.deltaY || 0;
