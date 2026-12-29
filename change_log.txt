@@ -2,6 +2,8 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- image tool is a side-by-side studio with on-screen TypeScript offsets, pending-change undo, and optional File System Access saves
+- image tool studio patches non-role crew variables, vehicle turret/rotor overrides, and partial saves without dropping skipped edits
 - formatted game_data.ts names, projectile_data, squad_data, and scenario_data as one row per line so a single-row edit stays a one-line diff
 - promoted the finished M4A2 Sherman to active soviet_m4a2 Lend-Lease; Andrew's chassis and turret art and turret/hull MG offsets stay, the roof .50 is omitted, and a Soviet M4A2 tank squad is in
 - normalized newly added 0_not_finished kinetic AP penetration tables onto the finished-cannon game-unit columns (1000 = 500 m, 2000 = 1000 m); HEAT stays flat and pre-existing finished rows are unchanged
