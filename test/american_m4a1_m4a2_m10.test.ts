@@ -1,6 +1,7 @@
 /**
- * Unfinished US vehicles: M4A1(76)W, M4A2, and M10 GMC.
+ * Unfinished US vehicles: M4A1(76)W and M10 GMC.
  * They build from object defs and stay out of squads.
+ * The finished M4A2 is soviet_m4a2.
  */
 
 import assert from "node:assert/strict";
@@ -148,7 +149,7 @@ function walk_pngs(dir: string, out: string[]): void {
     }
 }
 
-test("M4A1, M4A2, and M10 guns, GM 6046, magazines, and projectiles register", () => {
+test("M4A1 and M10 guns, GM 6046, magazines, and projectiles register", () => {
     const ids = [
         "gm_6046_diesel_engine",
         "continental_r975_c4_engine",
@@ -167,10 +168,6 @@ test("M4A1, M4A2, and M10 guns, GM 6046, magazines, and projectiles register", (
         "m4a1_76w_turret",
         "m4a1_76w_hull_mg",
         "m4a1_76w_aa_mg",
-        "american_m4a2",
-        "m4a2_turret",
-        "m4a2_hull_mg",
-        "m4a2_aa_mg",
         "american_m10_gmc",
         "m10_gmc_turret",
         "m10_gmc_aa_mg",
@@ -180,7 +177,6 @@ test("M4A1, M4A2, and M10 guns, GM 6046, magazines, and projectiles register", (
     }
     for (const identity of [
         "american_m4a1_76w",
-        "american_m4a2",
         "american_m10_gmc",
     ]) {
         assert.equal(NOT_FINISHED_VEHICLES.includes(identity), true, identity);
@@ -267,47 +263,6 @@ test("M4A1(76)W builds with T23 turret, 76 mm gun, bow MG, roof .50, ammo, and c
     assert.equal(vehicle.ai.turrets[0].image_list[0], "m4a1_76w_turret");
 });
 
-test("M4A2 builds with 75 mm turret, diesel GM 6046, bow MG, roof .50, ammo, and crew", () => {
-    const vehicle = spawn_vehicle("american_m4a2");
-    assert.equal(vehicle.world_builder_identity, "american_m4a2");
-    assert.equal(vehicle.name, "M4A2");
-    assert.equal(vehicle.weight, 31800);
-    assert.equal(vehicle.ai.drivetrain, "tracked");
-    assert.equal(vehicle.ai.max_speed, 335.4);
-    assert.equal(vehicle.ai.max_offroad_speed, 189.6);
-    assert.equal(vehicle.ai.requires_afv_training, true);
-    assert.equal(vehicle.ai.passenger_compartment_ammo_racks, true);
-    assert.equal(vehicle.ai.open_top, false);
-    assert.equal(vehicle.ai.vehicle_crew.length, 5);
-    assert.equal(vehicle.ai.turrets.length, 3);
-    assert.equal(vehicle.ai.turrets[0].world_builder_identity, "m4a2_turret");
-    assert.deepEqual(vehicle.ai.turrets[0].ai.rotation_range, [-360, 360]);
-    assert.equal(vehicle.ai.turrets[0].ai.rotation_speed, 24);
-    assert.equal(vehicle.ai.turrets[0].ai.primary_weapon.world_builder_identity, "75mm_m3");
-    assert.equal(vehicle.ai.turrets[0].ai.coaxial_weapon.world_builder_identity, "m1919a4");
-    assert.equal(vehicle.ai.turrets[1].world_builder_identity, "m4a2_hull_mg");
-    assert.equal(vehicle.ai.turrets[1].ai.primary_weapon.world_builder_identity, "m1919a4");
-    assert.equal(vehicle.ai.turrets[2].world_builder_identity, "m4a2_aa_mg");
-    assert.equal(vehicle.ai.turrets[2].ai.primary_weapon.world_builder_identity, "m2_browning");
-    assert.equal(vehicle.ai.engines[0].world_builder_identity, "gm_6046_diesel_engine");
-    assert.equal(vehicle.ai.fuel_tanks[0].volume, 560);
-    assert.equal(vehicle.ai.ammo_rack.length, 97);
-    assert.equal(vehicle.ai.ammo_rack_capacity, 97);
-    const counts = rack_counts(vehicle);
-    assert.equal(counts["M61_75"], 44);
-    assert.equal(counts["M48_75"], 53);
-    assert.equal(mag_count(vehicle, "m1919a4_belt"), 19);
-    assert.equal(mag_count(vehicle, "m2_browning_belt"), 3);
-    assert.deepEqual(vehicle.ai.vehicle_armor.front, [63.5, 47, 0]);
-    assert.deepEqual(vehicle.ai.vehicle_armor.left, [38, 0, 0]);
-    assert.deepEqual(vehicle.ai.vehicle_armor.rear, [38, 5, 0]);
-    assert.deepEqual(vehicle.ai.turrets[0].ai.turret_armor.front, [89, 0, 0]);
-    assert.deepEqual(vehicle.ai.turrets[0].ai.turret_armor.left, [51, 5, 0]);
-    assert.deepEqual(vehicle.ai.turrets[0].ai.turret_armor.rear, [51, 0, 0]);
-    assert.equal(vehicle.image_list[0], "m4a2_chassis");
-    assert.equal(vehicle.ai.turrets[0].image_list[0], "m4a2_turret");
-});
-
 test("M10 GMC builds with open turret, 3-inch M7, manual traverse, .50 pintle, ammo, and crew", () => {
     const vehicle = spawn_vehicle("american_m10_gmc");
     assert.equal(vehicle.world_builder_identity, "american_m10_gmc");
@@ -353,12 +308,10 @@ test("M10 GMC builds with open turret, 3-inch M7, manual traverse, .50 pintle, a
     assert.equal(vehicle.ai.turrets[0].image_list[0], "m10_gmc_turret");
 });
 
-test("M4A1, M4A2, and M10 placeholder sprites are unique square RGBA images", () => {
+test("M4A1 and M10 placeholder sprites are unique square RGBA images", () => {
     const sprites: [string, number, number | null][] = [
         ["code/engine/object_defs/vehicles/0_not_finished/american_m4a1_76w/images/m4a1_76w_chassis.png", 180, 70],
         ["code/engine/object_defs/vehicles/0_not_finished/american_m4a1_76w/images/m4a1_76w_turret.png", 200, null],
-        ["code/engine/object_defs/vehicles/0_not_finished/american_m4a2/images/m4a2_chassis.png", 180, 69],
-        ["code/engine/object_defs/vehicles/0_not_finished/american_m4a2/images/m4a2_turret.png", 180, null],
         ["code/engine/object_defs/vehicles/0_not_finished/american_m10_gmc/images/m10_gmc_chassis.png", 190, 80],
         ["code/engine/object_defs/vehicles/0_not_finished/american_m10_gmc/images/m10_gmc_turret.png", 230, null],
     ];
@@ -394,19 +347,15 @@ test("M4A1, M4A2, and M10 placeholder sprites are unique square RGBA images", ()
     )), true);
     assert.equal(fs.existsSync(path.join(
         ROOT,
-        "code/engine/object_defs/vehicles/0_not_finished/american_m4a2/notes.txt",
-    )), true);
-    assert.equal(fs.existsSync(path.join(
-        ROOT,
         "code/engine/object_defs/vehicles/0_not_finished/american_m10_gmc/notes.txt",
     )), true);
 });
 
-test("M4A1, M4A2, and M10 stay out of squads", () => {
+test("M4A1 and M10 stay out of squads", () => {
     const blocked = [
         "american_m4a1_76w",
-        "american_m4a2",
         "american_m10_gmc",
+        "american_m4a2",
     ];
     for (let i = 0; i < squad_data.length; i++) {
         const members = String(squad_data[i].members);
