@@ -30,7 +30,11 @@ import * as random from "../ts_compat/random.js";
 
 import * as pygame from "../ts_compat/pygame_shim.js";
 
-import * as math_2d from "./math_2d.js";
+import {
+    is_tactical_click_target,
+    pick_clicked_object,
+    pick_strategic_map_square,
+} from "./mouse_selection.js";
 import { GameMenu } from "./game_menu.js";
 import { VehicleDiagnostics } from "./vehicle_diagnostics.js";
 import { render_vehicle_diagnostics } from "./vehicle_diagnostics_render.js";
@@ -1762,60 +1766,36 @@ export class Graphics_2D_Pygame {
     }
 
     select_closest_object_with_mouse(mouse_coords: number[]): void {
-        let possible_objects: any[] = [];
+        let selected_object = null;
 
         if (this.mode === 1) {
-            // Collect valid clickable objects (same as before)
+            // Draw order is renderlists from low z to high z. Candidates
+            // stay in that order so a later object is the one on top.
+            const possible_objects: any[] = [];
+            const player = this.world.player;
             for (const b of this.renderlists) {
                 for (const c of b) {
-                    if (
-                        c.is_player === false
-                        && c !== this.world.player.ai.large_pickup
-                        && c.is_turret === false
-                        && c.is_ground_texture === false
-                        && c.is_particle_effect === false
-                        && c.no_save === false
-                    ) {
+                    if (is_tactical_click_target(c, player)) {
                         possible_objects.push(c);
                     }
                 }
             }
-        } else if (this.mode === 2) {
-            possible_objects = this.strategic_map.map_squares;
-        }
-
-        const max_distance = 75;
-        const max_vehicle_range = 75; // Only consider vehicles within this distance
-        let closest_vehicle = null;
-        let closest_vehicle_dist = Infinity;
-
-        let closest_non_vehicle = null;
-        let closest_non_vehicle_dist = Infinity;
-
-        // Single pass: evaluate all objects
-        for (const obj of possible_objects) {
-            const distance = math_2d.get_distance(mouse_coords, obj.screen_coords);
-            if (distance < max_distance) {
-                if (obj.is_vehicle) {
-                    if (distance < max_vehicle_range && distance < closest_vehicle_dist) {
-                        closest_vehicle_dist = distance;
-                        closest_vehicle = obj;
-                    }
-                } else {
-                    if (distance < closest_non_vehicle_dist) {
-                        closest_non_vehicle_dist = distance;
-                        closest_non_vehicle = obj;
-                    }
+            selected_object = pick_clicked_object(
+                possible_objects,
+                mouse_coords,
+                {
+                    scale: this.world.scale,
+                    images: this.images,
+                    opaque_bounds_for: (image_name: string, image: any) => {
+                        return this.opaque_bounds_for(image_name, image);
+                    },
                 }
-            }
-        }
-
-        // Decision logic:
-        let selected_object = null;
-        if (closest_vehicle !== null) {
-            selected_object = closest_vehicle;
-        } else if (closest_non_vehicle !== null) {
-            selected_object = closest_non_vehicle;
+            );
+        } else if (this.mode === 2) {
+            selected_object = pick_strategic_map_square(
+                this.strategic_map.map_squares,
+                mouse_coords
+            );
         }
 
         // Activate menu if we selected something

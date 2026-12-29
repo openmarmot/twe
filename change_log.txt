@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- mouse selection hits the visible sprite body and prefers the object drawn on top, so a soldier beside a vehicle is selectable and a dropped weapon under a hull does not steal the click
 - squad and projectile tools are side-by-side studios with HTML search, filters, lists, inspectors, on-screen logs, pending-change undo, copy, and optional File System Access saves of one-row game_data.ts edits
 - squad and projectile tools hit-test with their own rect checks so canvas hover and clicks work without pygame.Rect.collidepoint, and a handler error stays on screen instead of stopping the tool
 - squad and projectile saves rewrite only edited game_data.ts fields, reject duplicate names, re-read the connected file before writing, and keep selection after undo
