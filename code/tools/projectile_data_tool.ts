@@ -84,6 +84,22 @@ export const PLOT_COLORS = [
     [170, 70, 40],
 ];
 
+export function studio_plot_color(color: any): any {
+    if (!color) {
+        return color;
+    }
+    const peak = Math.max(color[0], color[1], color[2]);
+    if (peak >= 170) {
+        return color;
+    }
+    const scale = 170 / Math.max(peak, 1);
+    return [
+        Math.min(255, Math.round(color[0] * scale)),
+        Math.min(255, Math.round(color[1] * scale)),
+        Math.min(255, Math.round(color[2] * scale)),
+    ];
+}
+
 export const SCALE_NOTE = (
     "Bottom numbers are game units. Gray numbers are meters for cannon rows only "
     + "(1000 units is about 500 m). Rifle and machine-gun rows share the columns and "
@@ -374,6 +390,7 @@ export class ProjectileReview {
     mode: string;
     armor_guides: boolean;
     plotted: any[];
+    plot_color_index: any;
     focus_name: any;
     sort_column: string;
     sort_reverse: boolean;
@@ -427,6 +444,7 @@ export class ProjectileReview {
         this.mode = "curves";
         this.armor_guides = true;
         this.plotted = [];
+        this.plot_color_index = {};
         this.focus_name = null;
         this.sort_column = "diameter";
         this.sort_reverse = false;
@@ -661,11 +679,59 @@ export class ProjectileReview {
         }
     }
 
+    plot_key(name: string): string {
+        const row = this.by_name[name] || this.row_by_loaded(name);
+        if (row) {
+            return row["loaded_name"] || row["name"];
+        }
+        return name;
+    }
+
+    next_plot_color_index(): number {
+        const used: any = {};
+        const keys = Object.keys(this.plot_color_index);
+        for (let i = 0; i < keys.length; i++) {
+            used[this.plot_color_index[keys[i]]] = true;
+        }
+        for (let i = 0; i < PLOT_COLORS.length; i++) {
+            if (!used[i]) {
+                return i;
+            }
+        }
+        return this.plotted.length % PLOT_COLORS.length;
+    }
+
+    sync_plot_colors(): void {
+        const live: any = {};
+        for (let i = 0; i < this.plotted.length; i++) {
+            live[this.plot_key(this.plotted[i])] = true;
+        }
+        const keys = Object.keys(this.plot_color_index);
+        for (let i = 0; i < keys.length; i++) {
+            if (!live[keys[i]]) {
+                delete this.plot_color_index[keys[i]];
+            }
+        }
+        for (let i = 0; i < this.plotted.length; i++) {
+            const key = this.plot_key(this.plotted[i]);
+            if (this.plot_color_index[key] === undefined) {
+                this.plot_color_index[key] = this.next_plot_color_index();
+            }
+        }
+    }
+
     color_for(name: string): any {
         if (!py_in(this.plotted, name)) {
+            this.sync_plot_colors();
             return null;
         }
-        return PLOT_COLORS[this.plotted.indexOf(name) % PLOT_COLORS.length];
+        this.sync_plot_colors();
+        const index = this.plot_color_index[this.plot_key(name)];
+        const color = PLOT_COLORS[index % PLOT_COLORS.length];
+        if (this.studio) {
+            return studio_plot_color(color);
+        }
+        return color;
     }
 
     set_sort(key: string): void {
@@ -1794,9 +1860,16 @@ export class ProjectileReview {
         } catch (_err) {
             // keep the previous source lines if the file cannot be re-read
         }
+        const next_colors: any = {};
         for (let i = 0; i < this.rows.length; i++) {
-            this.rows[i]["loaded_name"] = this.rows[i]["name"];
+            const row = this.rows[i];
+            const previous = row["loaded_name"] || row["name"];
+            if (this.plot_color_index[previous] !== undefined) {
+                next_colors[row["name"]] = this.plot_color_index[previous];
+            }
+            row["loaded_name"] = row["name"];
         }
+        this.plot_color_index = next_colors;
         this.snapshot_baseline();
     }
 
@@ -1874,8 +1947,11 @@ export class ProjectileReview {
             if (row["name"] === this.focus_name) {
                 pygame.draw.rect(this.screen, [52, 72, 96], pygame.Rect(8, y - 2, w - 16, 22));
             }
-            const color = this.color_for(row["name"]) || [220, 224, 228];
-            this.blit(this.font_small, fit_text(this.font_small, row["name"], 180), [16, y], color);
+            const color = this.color_for(row["name"]);
+            if (color !== null) {
+                pygame.draw.rect(this.screen, color, pygame.Rect(8, y + 2, 6, 14));
+            }
+            this.blit(this.font_small, fit_text(this.font_small, row["name"], 180), [18, y], [220, 224, 228]);
             this.blit(this.font_small, format_diameter(row["diameter_value"]) + " mm", [210, y], [180, 190, 200]);
             let x = 280;
             for (let p = 0; p < row["pen"].length; p++) {

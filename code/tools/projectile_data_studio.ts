@@ -138,6 +138,18 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             swatch.style.background = rgb_color(color);
             chip.appendChild(swatch);
             chip.appendChild(el("span", { text: name }));
+            const remove = el("button", {
+                className: "chip-remove",
+                text: "×",
+                title: "Remove " + name + " from plot",
+            });
+            remove.addEventListener("click", (ev: any) => {
+                ev.stopPropagation();
+                tool.plot_toggle(name);
+                redraw_tool(tool);
+                refresh(true);
+            });
+            chip.appendChild(remove);
             chip.addEventListener("click", () => {
                 tool.inspect_round(name);
                 redraw_tool(tool);
@@ -168,11 +180,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
                 swatch.style.background = rgb_color(color);
             }
             item.appendChild(swatch);
-            const name_span = el("span", { className: "name", text: row["name"] });
-            if (color && row["name"] !== tool.focus_name) {
-                name_span.style.color = rgb_color(color);
-            }
-            item.appendChild(name_span);
+            item.appendChild(el("span", { className: "name", text: row["name"] }));
             item.appendChild(el("span", {
                 className: "muted",
                 text: format_diameter(row["diameter_value"]) + " mm · " + row["use"],
@@ -299,9 +307,6 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             const name_cell = el("td", { text: row["name"] });
             if (color) {
                 name_cell.style.boxShadow = "inset 3px 0 0 " + rgb_color(color);
-                if (row["name"] !== tool.focus_name) {
-                    name_cell.style.color = rgb_color(color);
-                }
             }
             tr.appendChild(name_cell);
             tr.appendChild(el("td", { text: format_diameter(row["diameter_value"]) }));
@@ -337,6 +342,15 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             return;
         }
         ui.inspector.appendChild(el("div", { className: "inspector-title", text: row["name"] }));
+        ui.inspector.appendChild(el("button", {
+            text: tool.plotted.indexOf(row["name"]) !== -1 ? "Remove from plot" : "Add to plot",
+            className: tool.plotted.indexOf(row["name"]) !== -1 ? "active" : "",
+            onClick: () => {
+                tool.plot_toggle(row["name"]);
+                redraw_tool(tool);
+                refresh(true);
+            },
+        }));
         ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "name" }), field_input(row, "name")]));
         ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "diameter" }), field_input(row, "diameter")]));
         ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "use" }), field_select(row, "use", unique_values("use"))]));
@@ -367,15 +381,6 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
                 text: "hover " + String(tool.hover_distance) + " units · " + String(value) + " mm",
             }));
         }
-        ui.inspector.appendChild(el("button", {
-            text: tool.plotted.indexOf(row["name"]) !== -1 ? "Remove from plot" : "Add to plot",
-            className: tool.plotted.indexOf(row["name"]) !== -1 ? "active" : "",
-            onClick: () => {
-                tool.plot_toggle(row["name"]);
-                redraw_tool(tool);
-                refresh(true);
-            },
-        }));
     }
 
     function render_pending(): void {
@@ -563,7 +568,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         picker.appendChild(modes);
         picker.appendChild(el("div", {
             className: "plot-hint",
-            text: "Click a round to plot it. Click again to remove it. Click a plotted chip or chart legend to inspect.",
+            text: "Click a round to plot it. Click again to remove it. Click a plotted chip or chart legend to inspect. In table mode, use Remove from plot or a chip ×.",
         }));
         ui.plotted_chips = el("div", { className: "row plotted-chips" });
         picker.appendChild(ui.plotted_chips);

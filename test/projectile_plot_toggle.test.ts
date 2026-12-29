@@ -147,6 +147,50 @@ test("pending edits and undo keep working while rounds are toggled", () => {
     assert.equal(review.plotted.indexOf(names[2]) !== -1, true);
 });
 
+test("plotted round colors stay stable after remove, rename, and undo", () => {
+    const names = named_rounds(4);
+    const review = new ProjectileReview(load_projectiles(), false);
+    review.plot_toggle(names[0]);
+    review.plot_toggle(names[1]);
+    review.plot_toggle(names[2]);
+    const color0 = review.color_for(names[0]).slice();
+    const color1 = review.color_for(names[1]).slice();
+    const color2 = review.color_for(names[2]).slice();
+    review.plot_toggle(names[1]);
+    assert.deepEqual(review.color_for(names[0]), color0);
+    assert.deepEqual(review.color_for(names[2]), color2);
+    assert.equal(review.color_for(names[1]), null);
+    review.plot_toggle(names[3]);
+    assert.deepEqual(review.color_for(names[0]), color0);
+    assert.deepEqual(review.color_for(names[2]), color2);
+    assert.deepEqual(review.color_for(names[3]), color1);
+
+    assert.equal(review.set_field(names[0], "name", names[0] + "_renamed"), true);
+    assert.deepEqual(review.color_for(names[0] + "_renamed"), color0);
+    assert.equal(review.plotted.indexOf(names[0] + "_renamed") !== -1, true);
+    review.undo_all();
+    assert.equal(review.by_name[names[0]]["name"], names[0]);
+    assert.deepEqual(review.color_for(names[0]), color0);
+    assert.deepEqual(review.color_for(names[2]), color2);
+    assert.deepEqual(review.color_for(names[3]), color1);
+});
+
+test("studio plot colors lift dark palette entries and list text stays readable", () => {
+    const names = named_rounds(12);
+    const review = new ProjectileReview(load_projectiles(), false);
+    review.studio = true;
+    for (let i = 0; i < names.length; i++) {
+        review.plot_toggle(names[i]);
+    }
+    const gray = review.color_for(names[9]);
+    assert.ok(Math.max(gray[0], gray[1], gray[2]) >= 170);
+    const studio = fs.readFileSync(path.join(".", "code", "tools", "projectile_data_studio.ts"), "utf8");
+    assert.equal(studio.indexOf("name_span.style.color") === -1, true);
+    assert.equal(studio.indexOf("name_cell.style.color") === -1, true);
+    assert.equal(studio.indexOf("Remove from plot") !== -1, true);
+    assert.equal(studio.indexOf("chip-remove") !== -1, true);
+});
+
 test("projectile studio list clicks toggle plotting and squad studio still uses shift-click", () => {
     const projectile_studio = fs.readFileSync(path.join(".", "code", "tools", "projectile_data_studio.ts"), "utf8");
     const squad_studio = fs.readFileSync(path.join(".", "code", "tools", "squad_data_studio.ts"), "utf8");

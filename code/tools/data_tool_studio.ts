@@ -227,6 +227,11 @@ body.data-tool-studio.table-mode #data-tool-main {
   background: #345c80;
   color: #fff;
 }
+#data-tool-panel .plotted-chips .chip-remove {
+  padding: 0 4px;
+  line-height: 1;
+  font-size: 12px;
+}
 #data-tool-panel .plot-hint {
   color: var(--muted);
   font-size: 11px;
