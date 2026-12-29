@@ -9,14 +9,14 @@
  * is omitted; the crew has no AI for that pintle.
  */
 
-import { py_float, py_get, py_set } from "../../../../ts_compat/py_runtime.js";
-import { py_range } from "../../../../ts_compat/python_semantics.js";
-import * as random from "../../../../ts_compat/random.js";
-import * as world_builder from "../../../../engine/world_builder.js";
-import { WorldObject } from "../../../../engine/world_object.js";
-import { AIVehicle } from "../../../../ai/ai_vehicle.js";
-import { VehicleRole } from "../../../../engine/vehicle_role.js";
-import { register_object } from "../../../../engine/object_registry.js";
+import { py_float, py_get, py_set } from "../../../../../ts_compat/py_runtime.js";
+import { py_range } from "../../../../../ts_compat/python_semantics.js";
+import * as random from "../../../../../ts_compat/random.js";
+import * as world_builder from "../../../../../engine/world_builder.js";
+import { WorldObject } from "../../../../../engine/world_object.js";
+import { AIVehicle } from "../../../../../ai/ai_vehicle.js";
+import { VehicleRole } from "../../../../../engine/vehicle_role.js";
+import { register_object } from "../../../../../engine/object_registry.js";
 
 export const create = register_object("soviet_m4a2")(function create(world: any, world_coords: any): any {
     let z: any;

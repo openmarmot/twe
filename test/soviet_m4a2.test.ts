@@ -156,11 +156,11 @@ test("soviet_m4a2 builds with 75 mm turret, bow MG, no roof .50, and Andrew offs
 test("soviet_m4a2 keeps Andrew's finished sprites, gimp sources, and notes", () => {
     const chassis = path.join(
         ROOT,
-        "code/engine/object_defs/vehicles/soviet_m4a2/images/m4a2_chassis.png",
+        "code/engine/object_defs/vehicles/soviet/soviet_m4a2/images/m4a2_chassis.png",
     );
     const turret = path.join(
         ROOT,
-        "code/engine/object_defs/vehicles/soviet_m4a2/images/m4a2_turret.png",
+        "code/engine/object_defs/vehicles/soviet/soviet_m4a2/images/m4a2_turret.png",
     );
     const chassis_info = png_info(chassis);
     const turret_info = png_info(turret);
@@ -172,15 +172,15 @@ test("soviet_m4a2 keeps Andrew's finished sprites, gimp sources, and notes", () 
     assert.equal(turret_info.color, 6);
     assert.equal(fs.existsSync(path.join(
         ROOT,
-        "code/engine/object_defs/vehicles/soviet_m4a2/gimp/m4a2_chassis.xcf",
+        "code/engine/object_defs/vehicles/soviet/soviet_m4a2/gimp/m4a2_chassis.xcf",
     )), true);
     assert.equal(fs.existsSync(path.join(
         ROOT,
-        "code/engine/object_defs/vehicles/soviet_m4a2/gimp/m4a2_turret.xcf",
+        "code/engine/object_defs/vehicles/soviet/soviet_m4a2/gimp/m4a2_turret.xcf",
     )), true);
     assert.equal(fs.existsSync(path.join(
         ROOT,
-        "code/engine/object_defs/vehicles/soviet_m4a2/notes.txt",
+        "code/engine/object_defs/vehicles/soviet/soviet_m4a2/notes.txt",
     )), true);
     assert.equal(fs.existsSync(path.join(
         ROOT,

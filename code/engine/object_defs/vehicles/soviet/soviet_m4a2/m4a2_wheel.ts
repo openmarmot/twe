@@ -1,6 +1,6 @@
-import { WorldObject } from "../../../../engine/world_object.js";
-import { AIWheel } from "../../../../ai/ai_wheel.js";
-import { register_object } from "../../../../engine/object_registry.js";
+import { WorldObject } from "../../../../../engine/world_object.js";
+import { AIWheel } from "../../../../../ai/ai_wheel.js";
+import { register_object } from "../../../../../engine/object_registry.js";
 
 export const create = register_object("m4a2_wheel")(function create(world: any, world_coords: any): any {
     let z: any;

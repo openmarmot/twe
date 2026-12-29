@@ -1,8 +1,8 @@
-import { py_set } from "../../../../ts_compat/py_runtime.js";
-import * as world_builder from "../../../../engine/world_builder.js";
-import { WorldObject } from "../../../../engine/world_object.js";
-import { AITurret } from "../../../../ai/ai_turret.js";
-import { register_object } from "../../../../engine/object_registry.js";
+import { py_set } from "../../../../../ts_compat/py_runtime.js";
+import * as world_builder from "../../../../../engine/world_builder.js";
+import { WorldObject } from "../../../../../engine/world_object.js";
+import { AITurret } from "../../../../../ai/ai_turret.js";
+import { register_object } from "../../../../../engine/object_registry.js";
 
 export const create = register_object("m4a2_hull_mg")(function create(world: any, world_coords: any): any {
     let z: any;
