@@ -21,7 +21,6 @@ export const NOT_FINISHED_VEHICLES: string[] = [
     "american_m3_75mm_gmc",
     "american_m43_hmc",
     "american_m4a1_76w",
-    "american_m4a2",
     "american_m4a2_76w",
     "american_m4a3_76w_hvss",
     "american_m4a3e2_jumbo",
@@ -128,10 +127,6 @@ import "./0_not_finished/american_m4a1_76w/american_m4a1_76w.js";
 import "./0_not_finished/american_m4a1_76w/m4a1_76w_aa_mg.js";
 import "./0_not_finished/american_m4a1_76w/m4a1_76w_hull_mg.js";
 import "./0_not_finished/american_m4a1_76w/m4a1_76w_turret.js";
-import "./0_not_finished/american_m4a2/american_m4a2.js";
-import "./0_not_finished/american_m4a2/m4a2_aa_mg.js";
-import "./0_not_finished/american_m4a2/m4a2_hull_mg.js";
-import "./0_not_finished/american_m4a2/m4a2_turret.js";
 import "./0_not_finished/american_m4a2_76w/american_m4a2_76w.js";
 import "./0_not_finished/american_m4a2_76w/m4a2_76w_aa_mg.js";
 import "./0_not_finished/american_m4a2_76w/m4a2_76w_hull_mg.js";
@@ -416,6 +411,10 @@ import "./soviet/soviet_gaz_61/soviet_gaz_61.js";
 import "./soviet/soviet_is_2/is_2_turret.js";
 import "./soviet/soviet_is_2/is_2_wheel.js";
 import "./soviet/soviet_is_2/soviet_is_2.js";
+import "./soviet/soviet_m4a2/m4a2_hull_mg.js";
+import "./soviet/soviet_m4a2/m4a2_turret.js";
+import "./soviet/soviet_m4a2/m4a2_wheel.js";
+import "./soviet/soviet_m4a2/soviet_m4a2.js";
 import "./soviet/soviet_su_100/soviet_su_100.js";
 import "./soviet/soviet_su_100/su_100_turret.js";
 import "./soviet/soviet_su_76/soviet_su_76.js";

@@ -1,13 +1,12 @@
 /**
  *
- * american_m4a2 object definition
+ * soviet_m4a2 object definition
  *
  * repo : https://github.com/openmarmot/twe
  *
- * Medium Tank M4A2. Welded-hull 75 mm diesel Sherman. The Red Army
- * used it in 1945, and it was also a US Marine tank. Placeholder
- * sprites until the finished art lands. Stays in 0_not_finished
- * and is not added to squads.
+ * Medium Tank M4A2. Welded-hull 75 mm diesel Sherman in Soviet
+ * Lend-Lease service. The Red Army used it in 1945. Roof .50 cal
+ * is omitted; the crew has no AI for that pintle.
  */
 
 import { py_float, py_get, py_set } from "../../../../../ts_compat/py_runtime.js";
@@ -19,19 +18,18 @@ import { AIVehicle } from "../../../../../ai/ai_vehicle.js";
 import { VehicleRole } from "../../../../../engine/vehicle_role.js";
 import { register_object } from "../../../../../engine/object_registry.js";
 
-export const create = register_object("american_m4a2")(function create(world: any, world_coords: any): any {
+export const create = register_object("soviet_m4a2")(function create(world: any, world_coords: any): any {
     let z: any;
     let main_turret: any;
     let mg_turret: any;
-    let aa_turret: any;
     let role: any;
     let b: any;
     let temp: any;
 
-    // M4A2. Placeholder sprites; not in squads yet.
+    // M4A2 Sherman. Soviet Lend-Lease.
     // notes.txt: scale the top view by width, 8 pixels to a foot.
     z = new WorldObject(world, ["m4a2_chassis"], AIVehicle);
-    z.name = "M4A2";
+    z.name = "M4A2 Sherman";
     z.is_vehicle = true;
     z.is_towable = true;
     z.ai.requires_afv_training = true;
@@ -55,9 +53,6 @@ export const create = register_object("american_m4a2")(function create(world: an
     mg_turret = world_builder.spawn_object(world, world_coords, "m4a2_hull_mg", true);
     z.ai.turrets.push(mg_turret);
     mg_turret.ai.vehicle = z;
-    aa_turret = world_builder.spawn_object(world, world_coords, "m4a2_aa_mg", true);
-    z.ai.turrets.push(aa_turret);
-    aa_turret.ai.vehicle = z;
     z.ai.radio = world_builder.spawn_object(world, world_coords, "radio_feldfu_b", false);
     role = new VehicleRole("driver", z);
     role.is_driver = true;
@@ -72,11 +67,8 @@ export const create = register_object("american_m4a2")(function create(world: an
     role.is_radio_operator = true;
     role.radio = z.ai.radio;
     z.ai.vehicle_crew.push(role);
-    // commander fires the roof .50
     role = new VehicleRole("commander", z);
     role.is_commander = true;
-    role.is_gunner = true;
-    role.turret = aa_turret;
     z.ai.vehicle_crew.push(role);
     role = new VehicleRole("assistant_gunner", z);
     role.is_assistant_gunner = true;
@@ -106,12 +98,9 @@ export const create = register_object("american_m4a2")(function create(world: an
     z.add_inventory(world_builder.get_random_from_list(world, world_coords, world_builder.list_medical, false));
     z.add_inventory(world_builder.get_random_from_list(world, world_coords, world_builder.list_consumables, false));
     z.rotation_angle = py_float(random.randint(0, 359));
-    // 4750 rounds of .30-06 in 250-round belts, plus 300 rounds of .50
+    // 4750 rounds of .30-06 in 250-round belts for the coaxial and bow M1919A4
     for (b of py_range(19).toArray()) {
         z.add_inventory(world_builder.spawn_object(world, world_coords, "m1919a4_belt", false));
-    }
-    for (b of py_range(3).toArray()) {
-        z.add_inventory(world_builder.spawn_object(world, world_coords, "m2_browning_belt", false));
     }
     // 97 rounds: 44 M61 APCBC-HE, 53 M48 HE
     z.ai.ammo_rack_capacity = 97;
@@ -128,10 +117,10 @@ export const create = register_object("american_m4a2")(function create(world: an
     z.ai.max_wheels = 12;
     z.ai.max_spare_wheels = 0;
     for (b of py_range(3).toArray()) {
-        z.ai.front_left_wheels.push(world_builder.spawn_object(world, world_coords, "sherman_wheel", false));
-        z.ai.front_right_wheels.push(world_builder.spawn_object(world, world_coords, "sherman_wheel", false));
-        z.ai.rear_left_wheels.push(world_builder.spawn_object(world, world_coords, "sherman_wheel", false));
-        z.ai.rear_right_wheels.push(world_builder.spawn_object(world, world_coords, "sherman_wheel", false));
+        z.ai.front_left_wheels.push(world_builder.spawn_object(world, world_coords, "m4a2_wheel", false));
+        z.ai.front_right_wheels.push(world_builder.spawn_object(world, world_coords, "m4a2_wheel", false));
+        z.ai.rear_left_wheels.push(world_builder.spawn_object(world, world_coords, "m4a2_wheel", false));
+        z.ai.rear_right_wheels.push(world_builder.spawn_object(world, world_coords, "m4a2_wheel", false));
     }
     return z;
 });
