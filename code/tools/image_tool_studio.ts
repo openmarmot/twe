@@ -21,6 +21,8 @@ import {
     resolve_object_file,
     ts_number,
     ts_pair,
+    unmapped_change_ids,
+    vehicle_overrides_part_offset,
 } from "./image_tool_patcher.js";
 
 const G: any = globalThis;
@@ -133,7 +135,14 @@ body.image-tool-studio canvas {
   color: var(--label);
   white-space: pre-wrap;
 }
-#image-tool-panel .filters button.active { background: var(--tab); }
+#image-tool-panel .filters button.active { background: var(--tab); border-color: var(--amber); }
+#image-tool-panel input[type="number"] {
+  width: 4.6rem;
+  flex: 0 0 4.6rem;
+  box-sizing: border-box;
+}
+#image-tool-panel .row { flex-wrap: nowrap; }
+#image-tool-panel .filters.row, #image-tool-panel .view-row { flex-wrap: wrap; }
 #image-tool-modal {
   position: fixed;
   inset: 0;
@@ -275,6 +284,8 @@ export function mount_studio(tool: any): void {
         copied_until: 0,
         last_refresh: "",
         pending_patches: null,
+        skipped_ids: [],
+        saved_sessions: {},
     };
 
     const ui: any = {};
@@ -362,29 +373,20 @@ export function mount_studio(tool: any): void {
                 const vehicle_file = resolve_file_sync(tool.object_type);
                 if (vehicle_file) {
                     const text = state.file_cache[vehicle_file] || read_served_text(vehicle_file);
-                    if (text && part.identity && text.indexOf(part.identity) !== -1
-                        && new RegExp("[A-Za-z_][A-Za-z0-9_]*\\.ai\\.position_offset\\s*=").test(text)
-                        && text.indexOf("spawn_object") !== -1) {
-                        // Prefer a vehicle-file override when the identity is spawned there
-                        // and a later .ai.position_offset assignment exists.
-                        const spawn = new RegExp("spawn_object\\([^\\)]*[\"']" + part.identity + "[\"']");
-                        if (spawn.test(text)) {
-                            const lines = text.split(/\r?\n/);
-                            let var_name = "";
-                            for (let i = 0; i < lines.length; i++) {
-                                if (spawn.test(lines[i])) {
-                                    const assign = lines[i].match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/);
-                                    if (assign) {
-                                        var_name = assign[1];
-                                        break;
-                                    }
-                                }
-                            }
-                            if (var_name) {
-                                const over = new RegExp("^\\s*" + var_name + "\\.ai\\.position_offset\\s*=", "m");
-                                if (over.test(text)) {
-                                    return vehicle_file;
-                                }
+                    const part_index = part.part_index == null ? 0 : part.part_index;
+                    if (text && vehicle_overrides_part_offset(text, part.identity, part.kind, part_index)) {
+                        return vehicle_file;
+                    }
+                    if (text) {
+                        const parent = text.match(/spawn_object\([^)]*["']([^"']+)["']\s*,\s*false\)/);
+                        if (parent) {
+                            const parent_file = resolve_file_sync(parent[1]);
+                            const parent_text = parent_file
+                                ? (state.file_cache[parent_file] || read_served_text(parent_file))
+                                : null;
+                            if (parent_file && parent_text
+                                && vehicle_overrides_part_offset(parent_text, part.identity, part.kind, part_index)) {
+                                return parent_file;
                             }
                         }
                     }
@@ -456,6 +458,12 @@ export function mount_studio(tool: any): void {
             ui.object_list.appendChild(option);
         }
         ui.object_search.value = state.query;
+        if (ui.filter_buttons) {
+            const names = Object.keys(ui.filter_buttons);
+            for (let i = 0; i < names.length; i++) {
+                ui.filter_buttons[names[i]].classList.toggle("active", names[i] === state.filter);
+            }
+        }
     }
 
     function render_parts(): void {
@@ -644,13 +652,28 @@ export function mount_studio(tool: any): void {
             sources[rel] = text;
         }
         const patches = apply_edits_to_files(sources, edits);
+        const skipped = unmapped_change_ids(changes, parts, (part, field) => file_for_part(part, field));
+        for (let i = 0; i < patches.length; i++) {
+            for (let s = 0; s < patches[i].skipped_ids.length; s++) {
+                skipped.push(patches[i].skipped_ids[s]);
+            }
+        }
         state.pending_patches = patches;
-        show_modal(patches);
+        state.skipped_ids = skipped;
+        show_modal(patches, skipped, changes);
     }
 
-    function show_modal(patches: FilePatch[]): void {
+    function show_modal(patches: FilePatch[], skipped: string[], changes: any[]): void {
         ui.modal_body.innerHTML = "";
         ui.modal_body.appendChild(el("h2", { text: "Confirm save" }));
+        if (skipped.length) {
+            ui.modal_body.appendChild(el("h3", { text: "Skipped — copy manually" }));
+            for (let i = 0; i < changes.length; i++) {
+                if (skipped.indexOf(changes[i].id) !== -1) {
+                    ui.modal_body.appendChild(el("div", { className: "muted", text: changes[i].summary }));
+                }
+            }
+        }
         for (let i = 0; i < patches.length; i++) {
             const patch = patches[i];
             ui.modal_body.appendChild(el("h3", { text: patch.file_path }));
@@ -675,22 +698,53 @@ export function mount_studio(tool: any): void {
 
     async function confirm_save(): Promise<void> {
         const patches: FilePatch[] = state.pending_patches || [];
+        const applied: string[] = [];
         try {
             for (let i = 0; i < patches.length; i++) {
-                if (!patches[i].new_text) {
+                if (!patches[i].new_text || patches[i].new_text === patches[i].old_text) {
                     continue;
                 }
                 await write_handle_text(state.repo, patches[i].file_path, patches[i].new_text);
                 state.file_cache[patches[i].file_path] = patches[i].new_text;
+                for (let a = 0; a < patches[i].applied_ids.length; a++) {
+                    applied.push(patches[i].applied_ids[a]);
+                }
             }
-            tool.capture_baseline();
-            tool.log_activity("saved " + String(patches.length) + " file(s)");
+            tool.commit_saved_changes(applied);
+            state.saved_sessions[tool.object_type] = tool.baseline;
+            const left = tool.pending_changes().length;
+            tool.log_activity("saved " + String(applied.length) + " edit(s)"
+                + (left ? "; " + String(left) + " skipped — copy manually" : ""));
             ui.modal.classList.remove("open");
             state.pending_patches = null;
         } catch (err) {
             tool.log_activity("save failed: " + String(err), "warn");
         }
         refresh(true);
+    }
+
+    function switch_object(identity: string): boolean {
+        if (identity === tool.object_type) {
+            return true;
+        }
+        if (tool.pending_changes().length) {
+            const ok = G.confirm("This vehicle has unsaved pending changes. Switch anyway and discard them?");
+            if (!ok) {
+                render_picker();
+                return false;
+            }
+        }
+        if (!tool.load_object_def(identity)) {
+            return false;
+        }
+        if (state.saved_sessions[identity]) {
+            tool.apply_saved_states(state.saved_sessions[identity]);
+            tool.log_activity("reapplied saved offsets for " + identity);
+        }
+        sync_url(identity);
+        tool.fit_view();
+        tool.log_activity("switched to " + identity);
+        return true;
     }
 
     function build(): void {
@@ -708,6 +762,7 @@ export function mount_studio(tool: any): void {
         });
         picker_card.appendChild(ui.object_search);
         const filters = el("div", { className: "row filters" });
+        ui.filter_buttons = {};
         ["all", "active", "wip"].forEach((name) => {
             const btn = el("button", { text: name === "all" ? "All" : name === "active" ? "Active" : "WIP" });
             btn.addEventListener("click", () => {
@@ -715,6 +770,7 @@ export function mount_studio(tool: any): void {
                 render_picker();
                 refresh(true);
             });
+            ui.filter_buttons[name] = btn;
             filters.appendChild(btn);
         });
         picker_card.appendChild(filters);
@@ -725,18 +781,14 @@ export function mount_studio(tool: any): void {
             if (!identity) {
                 return;
             }
-            if (tool.load_object_def(identity)) {
-                sync_url(identity);
-                tool.fit_view();
-                tool.log_activity("switched to " + identity);
-            }
+            switch_object(identity);
             refresh(true);
         });
         picker_card.appendChild(ui.object_list);
         panel.appendChild(picker_card);
 
         panel.appendChild(el("h2", { text: "View" }));
-        const view = el("div", { className: "card row" });
+        const view = el("div", { className: "card row view-row" });
         view.appendChild(el("button", { text: "−", onClick: () => tool.zoom_out() }));
         view.appendChild(el("button", { text: "+", onClick: () => tool.zoom_in() }));
         view.appendChild(el("button", { text: "Fit", onClick: () => tool.fit_view() }));
@@ -770,7 +822,7 @@ export function mount_studio(tool: any): void {
         ui.spin_slider = el("input", { type: "range", min: "0", max: "360", value: "0" });
         ui.spin_slider.addEventListener("input", () => {
             tool.spin_playing = false;
-            tool.set_selected_rotation(Number(ui.spin_slider.value));
+            tool.set_preview_spin(Number(ui.spin_slider.value));
         });
         view.appendChild(ui.spin_slider);
         panel.appendChild(view);
@@ -816,7 +868,12 @@ export function mount_studio(tool: any): void {
             connect.title = "File System Access API is not available in this browser. Copy still works.";
         }
         files.appendChild(connect);
-        files.appendChild(el("button", { text: "Save to Files...", className: "primary", onClick: () => { prepare_save(); } }));
+        ui.save_btn = el("button", { text: "Save to Files...", className: "primary", onClick: () => { prepare_save(); } });
+        if (!file_system_access_supported(G)) {
+            ui.save_btn.disabled = true;
+            ui.save_btn.title = "File System Access API is not available in this browser. Copy still works.";
+        }
+        files.appendChild(ui.save_btn);
         panel.appendChild(files);
 
         panel.appendChild(el("h2", { text: "Status" }));

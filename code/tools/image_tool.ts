@@ -209,6 +209,7 @@ export class ImageTool {
     spin_playing: boolean;
     spin_speed: number;
     loaded_world: any;
+    _unfinished_ids: Set<string> | null;
 
     constructor(screen_size: any) {
         // called by World.__init__
@@ -323,6 +324,7 @@ export class ImageTool {
         this.spin_playing = false;
         this.spin_speed = 45;
         this.loaded_world = null;
+        this._unfinished_ids = null;
 
         // load all images. object_defs is the source of truth (typically
         // an images/ folder next to each object). code/images is a
@@ -703,10 +705,10 @@ export class ImageTool {
         if (obj === null) {
             return 0;
         }
-        let angle = obj.rotation_angle;
+        let angle = obj.rotation_angle + (obj.preview_spin || 0);
         let parent = obj.offset_parent;
         while (parent !== null) {
-            angle += parent.rotation_angle;
+            angle += parent.rotation_angle + (parent.preview_spin || 0);
             parent = parent.offset_parent;
         }
         return py_mod(angle, 360);
@@ -1078,6 +1080,7 @@ export class ImageTool {
         );
         base.identity = wo.world_builder_identity || object_type;
         base.part_id = "base:" + base.identity;
+        base.part_index = 0;
         this.base_object = base;
         this.warn_missing_images(base);
         this.add_tracks(wo, base, used_labels);
@@ -1102,6 +1105,7 @@ export class ImageTool {
                 );
                 img.identity = turret.world_builder_identity || label;
                 img.part_id = "turret:" + img.identity + ":" + String(i);
+                img.part_index = i;
                 turret_map.set(turret, img);
                 this.warn_missing_images(img);
                 this.add_turret_smoke(turret, img, used_labels);
@@ -1132,14 +1136,19 @@ export class ImageTool {
                 );
                 img.identity = rotor.world_builder_identity || label;
                 img.part_id = "rotor:" + img.identity + ":" + String(i);
+                img.part_index = i;
                 this.warn_missing_images(img);
             }
         }
 
         if (py_hasattr(wo.ai, "vehicle_crew")) {
             const crew_image = this.crew_image_name(object_type);
+            const role_counts: Record<string, number> = {};
             for (let i = 0; i < wo.ai.vehicle_crew.length; i++) {
                 const role = wo.ai.vehicle_crew[i];
+                const role_name = String(role.role_name || "");
+                const role_index = role_counts[role_name] || 0;
+                role_counts[role_name] = role_index + 1;
                 if (!py_bool(role.seat_visible)) {
                     continue;
                 }
@@ -1163,6 +1172,7 @@ export class ImageTool {
                 );
                 crew.identity = wo.world_builder_identity || object_type;
                 crew.part_id = "crew:" + role.role_name + ":" + String(i);
+                crew.role_index = role_index;
             }
         }
 
@@ -1195,6 +1205,10 @@ export class ImageTool {
             this.selected_object = this.image_objects[0];
         }
 
+        for (let i = 0; i < this.image_objects.length; i++) {
+            this.image_objects[i].preview_spin = 0;
+        }
+        this.spin_playing = false;
         this.capture_baseline();
         this.log_activity("loaded " + object_type + " · " + String(this.image_objects.length) + " parts");
         return true;
@@ -1898,6 +1912,8 @@ export class ImageTool {
             label: obj.label,
             identity: obj.identity || this.object_type,
             role_name: obj.role_name,
+            role_index: obj.role_index,
+            part_index: obj.part_index,
             bound_index: obj.bound_index,
             image_rotation_offset: clone_pair(obj.image_rotation_offset),
             position_offset: clone_pair(obj.def_position_offset),
@@ -2106,10 +2122,92 @@ export class ImageTool {
         if (!py_in(ROTATE_KINDS, this.selected_object.kind)) {
             return;
         }
+        // Crew seat_rotation is a saved def value. Spin preview stays visual.
+        if (this.selected_object.kind === "crew") {
+            this.selected_object.preview_spin = py_mod(
+                (this.selected_object.preview_spin || 0) + this.spin_speed * this.time_passed_seconds,
+                360,
+            );
+            return;
+        }
         this.selected_object.rotation_angle = py_mod(
             this.selected_object.rotation_angle + this.spin_speed * this.time_passed_seconds,
             360,
         );
+    }
+
+    set_preview_spin(angle: number): void {
+        const obj = this.selected_object;
+        if (obj === null) {
+            return;
+        }
+        if (obj.kind === "crew") {
+            obj.preview_spin = py_mod(angle, 360);
+            return;
+        }
+        this.set_selected_rotation(angle);
+    }
+
+    commit_saved_changes(saved_ids: string[]): void {
+        const saved = new Set(saved_ids);
+        const current = this.part_states();
+        const next: PartState[] = [];
+        for (let i = 0; i < this.baseline.length; i++) {
+            const was = this.baseline[i];
+            let now: PartState | null = null;
+            for (let c = 0; c < current.length; c++) {
+                if (current[c].id === was.id) {
+                    now = current[c];
+                    break;
+                }
+            }
+            if (now === null) {
+                next.push(was);
+                continue;
+            }
+            const merged = {
+                id: was.id,
+                kind: was.kind,
+                label: was.label,
+                identity: was.identity,
+                role_name: was.role_name,
+                role_index: was.role_index,
+                part_index: was.part_index,
+                bound_index: was.bound_index,
+                image_rotation_offset: clone_pair(was.image_rotation_offset),
+                position_offset: clone_pair(was.position_offset),
+                local_offset: clone_pair(was.local_offset),
+                rotation_angle: was.rotation_angle,
+                bound_radius: was.bound_radius,
+                config_attr: was.config_attr,
+            };
+            if (saved.has(was.id + ".image_rotation_offset")) {
+                merged.image_rotation_offset = clone_pair(now.image_rotation_offset);
+            }
+            if (saved.has(was.id + ".position_offset")) {
+                merged.position_offset = clone_pair(now.position_offset);
+                merged.local_offset = clone_pair(now.local_offset);
+            }
+            if (saved.has(was.id + ".seat_offset") || saved.has(was.id + ".offset")) {
+                merged.local_offset = clone_pair(now.local_offset);
+            }
+            if (saved.has(was.id + ".seat_rotation")) {
+                merged.rotation_angle = now.rotation_angle;
+            }
+            if (saved.has(was.id + ".radius")) {
+                merged.bound_radius = now.bound_radius;
+            }
+            next.push(merged);
+        }
+        this.baseline = next;
+    }
+
+    apply_saved_states(states: PartState[]): void {
+        for (let i = 0; i < states.length; i++) {
+            this.apply_part_state(states[i]);
+        }
+        this.sync_attached();
+        this.capture_baseline();
     }
 
     fit_view(): void {
@@ -2152,6 +2250,69 @@ export class ImageTool {
         this.background.fill(this.background_color);
     }
 
+    identity_is_wip(identity: string): boolean {
+        if (NOT_FINISHED_VEHICLES.indexOf(identity) !== -1) {
+            return true;
+        }
+        return this.unfinished_identities().has(identity);
+    }
+
+    unfinished_identities(): Set<string> {
+        if (this._unfinished_ids) {
+            return this._unfinished_ids;
+        }
+        const found = new Set<string>();
+        for (let i = 0; i < NOT_FINISHED_VEHICLES.length; i++) {
+            found.add(NOT_FINISHED_VEHICLES[i]);
+        }
+        const files: string[] = [];
+        const listed = (globalThis as any).__TWE_FILES;
+        if (Array.isArray(listed)) {
+            for (let i = 0; i < listed.length; i++) {
+                files.push(String(listed[i]).replace(/\\/g, "/"));
+            }
+        } else {
+            this.collect_def_files(path.join(code_directory(), "engine", "object_defs"), files);
+        }
+        for (let i = 0; i < files.length; i++) {
+            const rel = files[i].replace(/\\/g, "/");
+            if (rel.indexOf("0_not_finished/") === -1 || !rel.endsWith(".ts")) {
+                continue;
+            }
+            try {
+                const text = fs.readFileSync(files[i], "utf8");
+                const re = /register_object\(\s*["']([^"']+)["']\s*\)/g;
+                let match = re.exec(text);
+                while (match !== null) {
+                    found.add(match[1]);
+                    match = re.exec(text);
+                }
+            } catch (_err) {
+                continue;
+            }
+        }
+        this._unfinished_ids = found;
+        return found;
+    }
+
+    collect_def_files(folder: string, out: string[]): void {
+        if (!(fs.existsSync(folder) && fs.statSync(folder).isDirectory())) {
+            return;
+        }
+        const handle = fs.opendirSync(folder);
+        let entry = handle.readSync();
+        while (entry !== null) {
+            const full = path.join(folder, entry.name);
+            if (entry.isDirectory()) {
+                this.collect_def_files(full, out);
+            } else if (entry.isFile() && entry.name.endsWith(".ts")) {
+                out.push(full);
+            }
+            entry = handle.readSync();
+        }
+        handle.closeSync();
+    }
+
     vehicle_catalog(): any[] {
         const identities = py_sorted(Object.keys(OBJECT_REGISTRY));
         const catalog = [];
@@ -2173,7 +2334,7 @@ export class ImageTool {
             catalog.push({
                 identity: identity,
                 name: spawned.name ? String(spawned.name) : identity,
-                wip: NOT_FINISHED_VEHICLES.indexOf(identity) !== -1,
+                wip: this.identity_is_wip(identity),
                 is_vehicle: spawned.is_vehicle === true,
             });
         }
@@ -2205,6 +2366,9 @@ export class ImageObject {
     part_id: string;
     identity: string;
     bound_index: any;
+    role_index: any;
+    part_index: any;
+    preview_spin: number;
 
     constructor(image_list: any, rotation_angle: number) {
         this.image_list = image_list;
@@ -2232,6 +2396,9 @@ export class ImageObject {
         this.part_id = "";
         this.identity = "";
         this.bound_index = null;
+        this.role_index = null;
+        this.part_index = null;
+        this.preview_spin = 0;
     }
 }
 

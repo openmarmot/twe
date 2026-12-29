@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { ImageTool } from "../code/tools/image_tool.js";
 import {
     apply_edits_to_files,
+    baseline_after_saved_changes,
     collect_pending_changes,
     edits_from_pending,
     generate_snippet,
@@ -20,6 +21,7 @@ import {
     revert_part_field,
     snippet_has_legacy_python,
     unchanged_lines_identical,
+    vehicle_overrides_part_offset,
 } from "../code/tools/image_tool_patcher.js";
 
 const root = path.resolve(".");
@@ -49,6 +51,8 @@ test("snippets are TypeScript and drop the non-square warning", () => {
             label: "M4A2 Turret",
             identity: "m4a2_turret",
             role_name: null,
+            role_index: null,
+            part_index: null,
             bound_index: null,
             image_rotation_offset: [0, 0],
             position_offset: null,
@@ -63,6 +67,8 @@ test("snippets are TypeScript and drop the non-square warning", () => {
             label: "bound r34",
             identity: "soviet_m4a2",
             role_name: null,
+            role_index: null,
+            part_index: null,
             bound_index: 0,
             image_rotation_offset: null,
             position_offset: null,
@@ -265,6 +271,8 @@ test("pure pending-change helpers revert one field without touching others", () 
         label: "M4A2 Turret",
         identity: "m4a2_turret",
         role_name: null,
+        role_index: null,
+        part_index: 0,
         bound_index: null,
         image_rotation_offset: [0, 0] as [number, number],
         position_offset: null,
@@ -294,6 +302,8 @@ test("save patches group edits by file and keep unrelated lines", () => {
         label: "M4A2 Turret",
         identity: "m4a2_turret",
         role_name: null,
+        role_index: null,
+        part_index: 0,
         bound_index: null,
         image_rotation_offset: [1, 24] as [number, number],
         position_offset: null,
@@ -313,4 +323,144 @@ test("save patches group edits by file and keep unrelated lines", () => {
     assert.match(patches[0].new_text, /z\.image_rotation_offset = \[1, 24\];/);
     assert.equal(patches[0].old_text.indexOf("z.name = \"M4A2 Turret\""), patches[0].new_text.indexOf("z.name = \"M4A2 Turret\"") >= 0 ? patches[0].old_text.indexOf("z.name = \"M4A2 Turret\"") : -1);
     assert.ok(patches[0].new_text.indexOf("z.name = \"M4A2 Turret\"") !== -1);
+});
+
+test("crew patcher uses the declared variable and skips loop passengers", () => {
+    const willys_path = "code/engine/object_defs/vehicles/0_not_finished/american_willys_mb/american_willys_mb.ts";
+    const willys = read_def(willys_path);
+    const driver = patch_source(willys, [{
+        file_path: willys_path,
+        kind: "crew",
+        field: "seat_offset",
+        assignment: "driver.seat_offset",
+        value_text: "[4, 6]",
+        role_name: "driver",
+        role_index: 0,
+        change_id: "crew:driver:0.seat_offset",
+    }]);
+    assert.match(driver.text, /driver\.seat_offset = \[4, 6\];/);
+    assert.equal(driver.text.indexOf("role.seat_offset"), -1);
+    assert.deepEqual(driver.applied_ids, ["crew:driver:0.seat_offset"]);
+
+    const passenger = patch_source(willys, [{
+        file_path: willys_path,
+        kind: "crew",
+        field: "seat_offset",
+        assignment: "passenger.seat_offset",
+        value_text: "[1, 2]",
+        role_name: "passenger",
+        role_index: 0,
+        change_id: "crew:passenger:1.seat_offset",
+    }]);
+    assert.equal(passenger.text, willys);
+    assert.ok(passenger.warnings.some((text) => text.indexOf("loop-generated") !== -1));
+    assert.deepEqual(passenger.skipped_ids, ["crew:passenger:1.seat_offset"]);
+
+    const m12_path = "code/engine/object_defs/vehicles/0_not_finished/american_m12_gmc/american_m12_gmc.ts";
+    const m12 = read_def(m12_path);
+    const second_loader = patch_source(m12, [{
+        file_path: m12_path,
+        kind: "crew",
+        field: "seat_offset",
+        assignment: "role.seat_offset",
+        value_text: "[70, 1]",
+        role_name: "loader",
+        role_index: 1,
+        change_id: "crew:loader:5.seat_offset",
+    }]);
+    assert.match(second_loader.text, /role\.seat_offset = \[52, 8\];/);
+    assert.match(second_loader.text, /role\.seat_offset = \[70, 1\];/);
+});
+
+test("vehicle overrides and multi-rotor indexes patch the parent file", () => {
+    const ba64 = read_def("code/engine/object_defs/vehicles/soviet/soviet_ba64/soviet_ba_64.ts");
+    assert.equal(vehicle_overrides_part_offset(ba64, "ba_64_turret", "turret", 0), true);
+    const patched_ba64 = patch_source(ba64, [{
+        file_path: "soviet_ba_64.ts",
+        kind: "turret",
+        field: "position_offset",
+        assignment: "z.ai.position_offset",
+        value_text: "[21, 0.5]",
+        part_identity: "ba_64_turret",
+        part_index: 0,
+        change_id: "turret:ba_64_turret:0.position_offset",
+    }]);
+    assert.match(patched_ba64.text, /py_get\(z\.ai\.turrets, 0\)\.ai\.position_offset = \[21, 0\.5\];/);
+
+    const fa223 = read_def("code/engine/object_defs/vehicles/german/german_fa223/german_fa_223_drache.ts");
+    const patched_rotor = patch_source(fa223, [{
+        file_path: "german_fa_223_drache.ts",
+        kind: "rotor",
+        field: "position_offset",
+        assignment: "z.ai.position_offset",
+        value_text: "[-48, 176]",
+        part_identity: "fa_223_rotor",
+        part_index: 1,
+        change_id: "rotor:fa_223_rotor:1.position_offset",
+    }]);
+    assert.match(patched_rotor.text, /left_rotor\.ai\.position_offset = \[\(-\(50\)\), \(-\(180\)\)\];/);
+    assert.match(patched_rotor.text, /right_rotor\.ai\.position_offset = \[-48, 176\];/);
+});
+
+test("partial save keeps skipped edits in the pending baseline", () => {
+    const baseline = [{
+        id: "crew:driver:0",
+        kind: "crew",
+        label: "crew driver",
+        identity: "american_willys_mb",
+        role_name: "driver",
+        role_index: 0,
+        part_index: null,
+        bound_index: null,
+        image_rotation_offset: null,
+        position_offset: null,
+        local_offset: [0, 0] as [number, number],
+        rotation_angle: 0,
+        bound_radius: null,
+        config_attr: null,
+    }, {
+        id: "crew:passenger:1",
+        kind: "crew",
+        label: "crew passenger",
+        identity: "american_willys_mb",
+        role_name: "passenger",
+        role_index: 0,
+        part_index: null,
+        bound_index: null,
+        image_rotation_offset: null,
+        position_offset: null,
+        local_offset: [0, 0] as [number, number],
+        rotation_angle: 0,
+        bound_radius: null,
+        config_attr: null,
+    }];
+    const current = [{
+        ...baseline[0],
+        local_offset: [4, 6] as [number, number],
+    }, {
+        ...baseline[1],
+        local_offset: [1, 2] as [number, number],
+    }];
+    const next = baseline_after_saved_changes(baseline, current, ["crew:driver:0.seat_offset"]);
+    const pending = collect_pending_changes(next, current);
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].id, "crew:passenger:1.seat_offset");
+    assert.deepEqual(next[0].local_offset, [4, 6]);
+    assert.deepEqual(next[1].local_offset, [0, 0]);
+});
+
+test("spin preview does not create pending crew seat_rotation changes", () => {
+    const tool = new ImageTool([1200, 900]);
+    assert.equal(tool.load_object_def("american_37mm_m3"), true);
+    const driver = tool.image_objects.find((obj: any) => obj.kind === "crew" && obj.role_name === "driver");
+    assert.ok(driver);
+    const original = driver.rotation_angle;
+    tool.select_part(driver.part_id);
+    tool.spin_playing = true;
+    tool.time_passed_seconds = 0.5;
+    tool.apply_spin_preview();
+    tool.set_preview_spin(33);
+    assert.equal(driver.rotation_angle, original);
+    assert.equal(tool.pending_changes().some((change: any) => change.field === "seat_rotation"), false);
+    assert.notEqual(driver.preview_spin, 0);
 });
