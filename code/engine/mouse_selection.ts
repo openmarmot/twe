@@ -17,6 +17,9 @@ export const DIRECT_HIT_SLOP_PX = 1.5;
 export const STRATEGIC_MAP_MAX_DISTANCE = 75;
 const ALPHA_MIN = 8;
 const SMALL_UNIT_SOURCE_EXTENT_PX = 48;
+const VEHICLE_HALO_MIN_PX = 4;
+const VEHICLE_HALO_MAX_PX = 10;
+const VEHICLE_HALO_FRACTION = 0.25;
 
 export type SelectionSpriteLookup = {
     scale: number;
@@ -38,15 +41,69 @@ export function is_tactical_click_target(obj: any, player: any): boolean {
     ) {
         return false;
     }
-    if (
-        obj.is_turret
-        || obj.is_ground_texture
-        || obj.is_particle_effect
-        || obj.no_save
-    ) {
+    if (obj.is_ground_texture || obj.is_particle_effect) {
+        return false;
+    }
+    // Turrets and rotors are no_save, but a click on a barrel or rotor
+    // should still resolve to the parent vehicle.
+    if (obj.no_save && !obj.is_turret && !obj.is_rotor) {
         return false;
     }
     return true;
+}
+
+export function is_selection_overlay(obj: any): boolean {
+    return !!(obj && (obj.is_hit_marker || obj.is_map_pointer));
+}
+
+export function mounted_vehicle_of(obj: any): any {
+    if (obj == null || !obj.is_human || obj.ai == null) {
+        return null;
+    }
+    const memory = obj.ai.memory;
+    if (memory == null) {
+        return null;
+    }
+    const in_crew_task = (
+        memory["current_task"] === "task_vehicle_crew"
+        || (
+            typeof obj.ai.in_vehicle === "function"
+            && obj.ai.in_vehicle()
+        )
+    );
+    if (!in_crew_task) {
+        return null;
+    }
+    const task = memory["task_vehicle_crew"];
+    if (task == null || task["vehicle_role"] == null) {
+        return null;
+    }
+    return task["vehicle_role"].vehicle || null;
+}
+
+export function attached_vehicle_of(obj: any): any {
+    if (obj == null || obj.ai == null) {
+        return null;
+    }
+    if (obj.is_turret || obj.is_rotor) {
+        return obj.ai.vehicle || null;
+    }
+    return null;
+}
+
+export function resolve_selection_target(obj: any): any {
+    if (obj == null) {
+        return null;
+    }
+    const mounted = mounted_vehicle_of(obj);
+    if (mounted != null) {
+        return mounted;
+    }
+    const attached = attached_vehicle_of(obj);
+    if (attached != null) {
+        return attached;
+    }
+    return obj;
 }
 
 function object_scale(obj: any, world_scale: number): number {
@@ -307,20 +364,53 @@ export function distance_to_visible_body(
     return Infinity;
 }
 
-function is_small_forgive_unit(
+function rendered_extent_px(
     obj: any,
     lookup: SelectionSpriteLookup
-): boolean {
+): number {
+    const metrics = visible_metrics(obj, lookup);
+    if (metrics == null) {
+        if (Array.isArray(obj.image_size) && obj.image_size.length >= 2) {
+            return Math.max(obj.image_size[0], obj.image_size[1]);
+        }
+        return 0;
+    }
+    return Math.max(metrics.bounds[2], metrics.bounds[3]) * metrics.scale;
+}
+
+function vehicle_halo_px(
+    obj: any,
+    lookup: SelectionSpriteLookup
+): number {
+    const extent = rendered_extent_px(obj, lookup);
+    const halo = extent * VEHICLE_HALO_FRACTION;
+    if (halo < VEHICLE_HALO_MIN_PX) {
+        return VEHICLE_HALO_MIN_PX;
+    }
+    if (halo > VEHICLE_HALO_MAX_PX) {
+        return VEHICLE_HALO_MAX_PX;
+    }
+    return halo;
+}
+
+function forgive_radius_px(
+    obj: any,
+    lookup: SelectionSpriteLookup
+): number {
+    if (obj.is_vehicle) {
+        return vehicle_halo_px(obj, lookup);
+    }
     if (obj.is_human) {
-        return true;
+        return SMALL_UNIT_FORGIVE_PX;
     }
     const source_size = source_size_of(obj, lookup);
-    if (source_size == null) {
-        return false;
+    if (
+        source_size != null
+        && Math.max(source_size[0], source_size[1]) <= SMALL_UNIT_SOURCE_EXTENT_PX
+    ) {
+        return SMALL_UNIT_FORGIVE_PX;
     }
-    // Use source pixels, not on-screen size, so a zoomed-out tank does not
-    // grow a 12px halo that recreates the old oversized vehicle grab.
-    return Math.max(source_size[0], source_size[1]) <= SMALL_UNIT_SOURCE_EXTENT_PX;
+    return 0;
 }
 
 function draw_rank(obj: any, index: number): number {
@@ -337,7 +427,7 @@ function distance_to_center(obj: any, mouse: number[]): number {
     return Math.sqrt(dx * dx + dy * dy);
 }
 
-function better_candidate(
+function better_drawn(
     current: { obj: any; rank: number; dist: number } | null,
     next: { obj: any; rank: number; dist: number }
 ): { obj: any; rank: number; dist: number } {
@@ -353,55 +443,95 @@ function better_candidate(
     return current;
 }
 
-export function pick_clicked_object(
+function better_nearest(
+    current: { obj: any; rank: number; dist: number } | null,
+    next: { obj: any; rank: number; dist: number }
+): { obj: any; rank: number; dist: number } {
+    if (current == null) {
+        return next;
+    }
+    if (next.dist < current.dist) {
+        return next;
+    }
+    if (next.dist === current.dist && next.rank > current.rank) {
+        return next;
+    }
+    return current;
+}
+
+function pick_direct_hit(
     candidates: any[],
     mouse: number[],
-    lookup: SelectionSpriteLookup
+    lookup: SelectionSpriteLookup,
+    include_overlays: boolean
 ): any {
-    // Pass 1: cursor is on a visible body. Highest draw order wins.
-    let best_direct: { obj: any; rank: number; dist: number } | null = null;
+    let best: { obj: any; rank: number; dist: number } | null = null;
     for (let i = 0; i < candidates.length; i++) {
         const obj = candidates[i];
         if (obj == null || obj.screen_coords == null) {
             continue;
         }
+        if (is_selection_overlay(obj) !== include_overlays) {
+            continue;
+        }
         if (!hits_visible_body(obj, mouse, lookup)) {
             continue;
         }
-        best_direct = better_candidate(best_direct, {
+        best = better_drawn(best, {
             obj: obj,
             rank: draw_rank(obj, i),
             dist: distance_to_center(obj, mouse),
         });
     }
-    if (best_direct !== null) {
-        return best_direct.obj;
+    return best;
+}
+
+export function pick_clicked_object(
+    candidates: any[],
+    mouse: number[],
+    lookup: SelectionSpriteLookup
+): any {
+    // Pass 1: cursor is on a visible unit body. Highest draw order wins.
+    // Overlays such as hit markers and map pointers wait until no unit is hit.
+    const unit_hit = pick_direct_hit(candidates, mouse, lookup, false);
+    if (unit_hit !== null) {
+        return resolve_selection_target(unit_hit.obj);
     }
 
-    // Pass 2: nothing visible under the cursor. Small units get a modest
-    // screen-space halo so infantry stays easy to click. This never
-    // overrides a direct hit from pass 1.
+    // Pass 2: nothing visible under the cursor. Small units and vehicles
+    // get a modest screen-space halo. Prefer the nearest candidate so a
+    // rifle 2px away beats a soldier 7px away.
     let best_forgive: { obj: any; rank: number; dist: number } | null = null;
     for (let i = 0; i < candidates.length; i++) {
         const obj = candidates[i];
         if (obj == null || obj.screen_coords == null) {
             continue;
         }
-        if (!is_small_forgive_unit(obj, lookup)) {
+        if (is_selection_overlay(obj)) {
+            continue;
+        }
+        const radius = forgive_radius_px(obj, lookup);
+        if (radius <= 0) {
             continue;
         }
         const dist = distance_to_visible_body(obj, mouse, lookup);
-        if (dist > SMALL_UNIT_FORGIVE_PX) {
+        if (dist > radius) {
             continue;
         }
-        best_forgive = better_candidate(best_forgive, {
+        best_forgive = better_nearest(best_forgive, {
             obj: obj,
             rank: draw_rank(obj, i),
             dist: dist,
         });
     }
     if (best_forgive !== null) {
-        return best_forgive.obj;
+        return resolve_selection_target(best_forgive.obj);
+    }
+
+    // Pass 3: overlays remain inspectable on empty ground.
+    const overlay_hit = pick_direct_hit(candidates, mouse, lookup, true);
+    if (overlay_hit !== null) {
+        return overlay_hit.obj;
     }
     return null;
 }
