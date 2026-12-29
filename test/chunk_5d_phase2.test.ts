@@ -36,6 +36,8 @@ test("tool pygame is the canvas shim, callable the way Python calls it", () => {
 
     const rect = pygame.Rect(10, 20, 30, 40);
     assert.ok(rect instanceof shim.Rect);
+    assert.equal(rect.collidepoint([12, 22]), true);
+    assert.equal(rect.collidepoint(40, 20), false);
     rect.height = 80;
     assert.equal(rect.x, 10);
     assert.equal(rect.y, 20);
