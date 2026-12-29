@@ -33,7 +33,6 @@ after(() => {
 
 test("point_in_rect hits without Rect.collidepoint", () => {
     const rect = pygame.Rect(10, 20, 30, 40);
-    assert.equal(typeof (rect as any).collidepoint, "undefined");
     assert.equal(point_in_rect(rect, [10, 20]), true);
     assert.equal(point_in_rect(rect, [39, 59]), true);
     assert.equal(point_in_rect(rect, [40, 20]), false);

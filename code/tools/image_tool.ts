@@ -209,6 +209,8 @@ export class ImageTool {
     spin_playing: boolean;
     spin_speed: number;
     loaded_world: any;
+    last_error: string;
+    last_error_logged: string;
     _unfinished_ids: Set<string> | null;
 
     constructor(screen_size: any) {
@@ -262,8 +264,8 @@ export class ImageTool {
         this.color_ok = [150, 214, 150];
         this.hud_lines = [];
 
-        // draw collision circles
-        this.draw_collision = true;
+        // hitbox overlay. off by default so the hull art stays readable
+        this.draw_collision = false;
         this.collision_radius = 50;
 
         // guides: 'selected', 'all', or 'off'
@@ -272,8 +274,10 @@ export class ImageTool {
         // click sets image_rotation_offset instead of moving the object
         this.pivot_set_mode = false;
 
-        // layers that can be hidden without dropping them from the list
-        this.show_bound_circles = true;
+        // layers that can be hidden without dropping them from the list.
+        // tracks and smoke sprites stay on; their handles draw only when
+        // that part is selected. bounding circles start hidden.
+        this.show_bound_circles = false;
         this.show_tracks = true;
         this.show_smoke = true;
 
@@ -324,6 +328,8 @@ export class ImageTool {
         this.spin_playing = false;
         this.spin_speed = 45;
         this.loaded_world = null;
+        this.last_error = "";
+        this.last_error_logged = "";
         this._unfinished_ids = null;
 
         // load all images. object_defs is the source of truth (typically
@@ -625,6 +631,9 @@ export class ImageTool {
         pygame.draw.line(this.screen, color, [blit_x, pivot_y], [blit_x + obj.image_size[0], pivot_y], 1);
         pygame.draw.rect(this.screen, color, [blit_x, blit_y, obj.image_size[0], obj.image_size[1]], 1);
         pygame.draw.circle(this.screen, color, [py_int(pivot_x), py_int(pivot_y)], 4, 1);
+        // many sprites are square canvases with transparent padding. the box
+        // is the full image, not the opaque pixels.
+        this.small_font.render_to(this.screen, [blit_x + 4, blit_y + 4], "image bounds", color);
     }
 
     draw_marker(obj: any): void {
@@ -829,6 +838,7 @@ export class ImageTool {
             }
             this.selected_object = picked;
             this.selection_index = this.image_objects.indexOf(picked);
+            this.clear_tool_error();
             const world = this.get_mouse_world_coords();
             this.drag_object = picked;
             this.drag_grab = [
@@ -872,25 +882,29 @@ export class ImageTool {
         const events = pygame.event.get();
         for (let i = 0; i < events.length; i++) {
             const event = events[i];
-            if (event.type === pygame.QUIT) {
-                this.quit = true;
-            } else if (event.type === pygame.KEYDOWN) {
-                this.handle_key(event);
-            } else if (event.type === pygame.MOUSEBUTTONDOWN) {
-                this.handle_mouse_down(event);
-            } else if (event.type === pygame.MOUSEBUTTONUP) {
-                this.handle_mouse_up(event);
-            } else if (event.type === pygame.MOUSEMOTION) {
-                this.handle_mouse_motion();
-            } else if (event.type === pygame.MOUSEWHEEL) {
-                if (!this.pointer_on_canvas(event.pos || pygame.mouse.get_pos())) {
-                    continue;
+            try {
+                if (event.type === pygame.QUIT) {
+                    this.quit = true;
+                } else if (event.type === pygame.KEYDOWN) {
+                    this.handle_key(event);
+                } else if (event.type === pygame.MOUSEBUTTONDOWN) {
+                    this.handle_mouse_down(event);
+                } else if (event.type === pygame.MOUSEBUTTONUP) {
+                    this.handle_mouse_up(event);
+                } else if (event.type === pygame.MOUSEMOTION) {
+                    this.handle_mouse_motion();
+                } else if (event.type === pygame.MOUSEWHEEL) {
+                    if (!this.pointer_on_canvas(event.pos || pygame.mouse.get_pos())) {
+                        continue;
+                    }
+                    if (event.y > 0) {
+                        this.zoom_in();
+                    } else if (event.y < 0) {
+                        this.zoom_out();
+                    }
                 }
-                if (event.y > 0) {
-                    this.zoom_in();
-                } else if (event.y < 0) {
-                    this.zoom_out();
-                }
+            } catch (err) {
+                this.report_tool_error(err);
             }
         }
     }
@@ -1188,7 +1202,7 @@ export class ImageTool {
             const offset = circle[0];
             const radius = circle[1];
             const image_name = this.ensure_bound_circle_image(radius);
-            const label = this.unique_label("bound r" + String(py_int(radius)), used_labels);
+            const label = this.unique_label("bound #" + String(i + 1) + " r" + String(py_int(radius)), used_labels);
             const circle_obj = this.add_image_object(
                 [image_name],
                 "bound_circle",
@@ -1485,11 +1499,12 @@ export class ImageTool {
             }
         }
 
-        for (let i = 0; i < drawn.length; i++) {
-            const obj = drawn[i];
-            if (obj.kind === "smoke" || obj.kind === "track") {
-                this.draw_marker(obj);
-            }
+        // handles for smoke and tracks only on the selected part. the
+        // sprites themselves stay visible when those layers are on.
+        if (this.selected_object !== null
+            && (this.selected_object.kind === "smoke" || this.selected_object.kind === "track")
+            && this.layer_visible(this.selected_object)) {
+            this.draw_marker(this.selected_object);
         }
 
         if (this.selected_object !== null && this.selected_object.kind !== "smoke" && this.selected_object.kind !== "track") {
@@ -1719,23 +1734,50 @@ export class ImageTool {
         }
     }
 
+    report_tool_error(err: any): void {
+        const message = err && err.message ? String(err.message) : String(err);
+        this.last_error = message;
+        if (message === this.last_error_logged) {
+            return;
+        }
+        this.last_error_logged = message;
+        this.log_activity("error: " + message, "warn");
+        console.log("image tool error", err);
+    }
+
+    clear_tool_error(): void {
+        this.last_error = "";
+        this.last_error_logged = "";
+    }
+
     update(): void {
         // any misc updating that needs to be done
-        this.time_passed = this.clock.tick(this.max_fps);
-        this.time_passed_seconds = this.time_passed / 1000.0;
-        this.elapsed += this.time_passed_seconds;
+        try {
+            this.time_passed = this.clock.tick(this.max_fps);
+            this.time_passed_seconds = this.time_passed / 1000.0;
+            this.elapsed += this.time_passed_seconds;
 
-        this.handleInput();
-        const keys = pygame.key.get_pressed();
-        this.space_held = !!keys[pygame.K_SPACE];
-        this.apply_held_nudge();
-        this.apply_spin_preview();
-        this.sync_attached();
-        if (!this.studio_mode) {
-            this.build_hud();
-        }
-        if (this.studio_host && typeof this.studio_host.refresh === "function") {
-            this.studio_host.refresh();
+            this.handleInput();
+            const keys = pygame.key.get_pressed();
+            this.space_held = !!keys[pygame.K_SPACE];
+            this.apply_held_nudge();
+            this.apply_spin_preview();
+            this.sync_attached();
+            if (!this.studio_mode) {
+                this.build_hud();
+            }
+            if (this.studio_host && typeof this.studio_host.refresh === "function") {
+                this.studio_host.refresh();
+            }
+        } catch (err) {
+            this.report_tool_error(err);
+            if (this.studio_host && typeof this.studio_host.refresh === "function") {
+                try {
+                    this.studio_host.refresh();
+                } catch (_refresh_err) {
+                    // keep the frame loop alive even if the panel refresh fails
+                }
+            }
         }
     }
 
@@ -1956,6 +1998,15 @@ export class ImageTool {
         }
         this.selected_object = obj;
         this.selection_index = this.image_objects.indexOf(obj);
+        if (obj.kind === "bound_circle") {
+            this.show_bound_circles = true;
+        } else if (obj.kind === "track") {
+            this.show_tracks = true;
+        } else if (obj.kind === "smoke") {
+            this.show_smoke = true;
+        } else if (obj.kind === "crew") {
+            this.show_crew = true;
+        }
     }
 
     apply_part_state(state: PartState): void {
@@ -2520,8 +2571,12 @@ export function main(argv?: string[]): void {
     // Node blocks here, same as the Python `while image_tool.quit is False`.
     // The browser runs that body once per frame (see pump_frames).
     pump_frames(() => {
-        image_tool.update();
-        image_tool.render();
+        try {
+            image_tool.update();
+            image_tool.render();
+        } catch (err) {
+            image_tool.report_tool_error(err);
+        }
         return image_tool.quit === false;
     });
 }
