@@ -210,6 +210,7 @@ export class ImageTool {
     spin_speed: number;
     loaded_world: any;
     last_error: string;
+    last_error_logged: string;
     _unfinished_ids: Set<string> | null;
 
     constructor(screen_size: any) {
@@ -328,6 +329,7 @@ export class ImageTool {
         this.spin_speed = 45;
         this.loaded_world = null;
         this.last_error = "";
+        this.last_error_logged = "";
         this._unfinished_ids = null;
 
         // load all images. object_defs is the source of truth (typically
@@ -836,6 +838,7 @@ export class ImageTool {
             }
             this.selected_object = picked;
             this.selection_index = this.image_objects.indexOf(picked);
+            this.clear_tool_error();
             const world = this.get_mouse_world_coords();
             this.drag_object = picked;
             this.drag_grab = [
@@ -1734,8 +1737,17 @@ export class ImageTool {
     report_tool_error(err: any): void {
         const message = err && err.message ? String(err.message) : String(err);
         this.last_error = message;
+        if (message === this.last_error_logged) {
+            return;
+        }
+        this.last_error_logged = message;
         this.log_activity("error: " + message, "warn");
         console.log("image tool error", err);
+    }
+
+    clear_tool_error(): void {
+        this.last_error = "";
+        this.last_error_logged = "";
     }
 
     update(): void {
@@ -2551,9 +2563,6 @@ export function main(argv?: string[]): void {
     }
 
     if (browser) {
-        (globalThis as any).__TWE_TOOL_ERROR = (err: any) => {
-            image_tool.report_tool_error(err);
-        };
         import("./image_tool_studio.js").then((studio) => {
             studio.mount_studio(image_tool);
         });

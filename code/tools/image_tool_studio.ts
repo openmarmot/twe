@@ -118,10 +118,10 @@ body.image-tool-studio canvas {
 #image-tool-panel .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #image-tool-panel .grow { flex: 1; min-width: 0; }
 #image-tool-panel .muted { color: var(--muted); font-size: 12px; }
-#image-tool-panel .parts { max-height: 132px; overflow: auto; }
+#image-tool-panel .parts { max-height: 108px; overflow: auto; }
 #image-tool-panel select.vehicle-list {
   width: 100%;
-  max-height: 8.4rem;
+  max-height: 7.2rem;
   overflow: auto;
 }
 #image-tool-panel .part, #image-tool-panel .change {
@@ -165,6 +165,28 @@ body.image-tool-studio canvas {
   opacity: 0.62;
 }
 #image-tool-panel .error { color: var(--red); }
+#image-tool-error {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #4a1f24;
+  border: 1px solid var(--red);
+  color: #ffd4d4;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+#image-tool-error.open { display: flex; gap: 8px; align-items: flex-start; }
+#image-tool-error .grow { flex: 1; }
+#image-tool-panel .picker-summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#image-tool-panel .picker-body.collapsed { display: none; }
+#image-tool-panel .view-row button { padding: 3px 6px; font-size: 12px; }
 #image-tool-panel input[type="number"] {
   width: 4.6rem;
   flex: 0 0 4.6rem;
@@ -308,6 +330,7 @@ export function mount_studio(tool: any): void {
         filter: "all",
         query: "",
         catalog: null,
+        picker_open: false,
         repo: null,
         file_cache: {},
         copied_until: 0,
@@ -507,6 +530,7 @@ export function mount_studio(tool: any): void {
                 text: obj.kind + " · " + obj.label,
                 onClick: () => {
                     tool.select_part(obj.part_id);
+                    tool.clear_tool_error();
                     refresh(true);
                 },
             });
@@ -534,10 +558,12 @@ export function mount_studio(tool: any): void {
         const can_nudge = obj.kind !== "base" || obj.def_position_offset;
         const x_input = number_input(pair[0], (n) => {
             tool.set_selected_pair(obj.kind === "base" ? "position_offset" : "offset", n, Number(y_input.value));
+            tool.clear_tool_error();
             refresh(true);
         });
         const y_input = number_input(pair[1], (n) => {
             tool.set_selected_pair(obj.kind === "base" ? "position_offset" : "offset", Number(x_input.value), n);
+            tool.clear_tool_error();
             refresh(true);
         });
         if (can_nudge) {
@@ -553,11 +579,11 @@ export function mount_studio(tool: any): void {
                 const step = nudges[i];
                 nudge_row.appendChild(el("button", {
                     text: "X−" + step,
-                    onClick: () => { tool.nudge_selected_offset(-step, 0); refresh(true); },
+                    onClick: () => { tool.nudge_selected_offset(-step, 0); tool.clear_tool_error(); refresh(true); },
                 }));
                 nudge_row.appendChild(el("button", {
                     text: "X+" + step,
-                    onClick: () => { tool.nudge_selected_offset(step, 0); refresh(true); },
+                    onClick: () => { tool.nudge_selected_offset(step, 0); tool.clear_tool_error(); refresh(true); },
                 }));
             }
             ui.inspector.appendChild(nudge_row);
@@ -566,11 +592,11 @@ export function mount_studio(tool: any): void {
                 const step = nudges[i];
                 nudge_row_y.appendChild(el("button", {
                     text: "Y−" + step,
-                    onClick: () => { tool.nudge_selected_offset(0, -step); refresh(true); },
+                    onClick: () => { tool.nudge_selected_offset(0, -step); tool.clear_tool_error(); refresh(true); },
                 }));
                 nudge_row_y.appendChild(el("button", {
                     text: "Y+" + step,
-                    onClick: () => { tool.nudge_selected_offset(0, step); refresh(true); },
+                    onClick: () => { tool.nudge_selected_offset(0, step); tool.clear_tool_error(); refresh(true); },
                 }));
             }
             ui.inspector.appendChild(nudge_row_y);
@@ -638,10 +664,16 @@ export function mount_studio(tool: any): void {
 
     function render_log(): void {
         ui.log.textContent = tool.activity_log.slice(-12).join("\n");
-        if (tool.last_error && tool.elapsed < tool.notice_until) {
-            ui.status.textContent = "error: " + tool.last_error;
-            ui.status.classList.add("error");
-        } else if (tool.notice && tool.elapsed < tool.notice_until) {
+        if (ui.error_banner) {
+            if (tool.last_error) {
+                ui.error_banner.classList.add("open");
+                ui.error_text.textContent = tool.last_error;
+            } else {
+                ui.error_banner.classList.remove("open");
+                ui.error_text.textContent = "";
+            }
+        }
+        if (tool.notice && tool.elapsed < tool.notice_until) {
             ui.status.classList.remove("error");
             ui.status.textContent = tool.notice;
         } else if (tool.pivot_set_mode) {
@@ -650,6 +682,9 @@ export function mount_studio(tool: any): void {
         } else {
             ui.status.classList.remove("error");
             ui.status.textContent = tool.object_name + " · zoom " + ts_number(tool.scale);
+        }
+        if (ui.picker_current) {
+            ui.picker_current.textContent = tool.object_name + "  (" + tool.object_type + ")";
         }
     }
 
@@ -850,20 +885,53 @@ export function mount_studio(tool: any): void {
         return true;
     }
 
+    function set_picker_open(open: boolean): void {
+        state.picker_open = open;
+        if (ui.picker_body) {
+            ui.picker_body.classList.toggle("collapsed", !open);
+        }
+        if (ui.picker_toggle) {
+            ui.picker_toggle.textContent = open ? "Hide list" : "Change";
+        }
+    }
+
     function build(): void {
         panel.innerHTML = "";
+        ui.error_banner = el("div", { id: "image-tool-error" });
+        ui.error_text = el("div", { className: "grow", text: "" });
+        ui.error_banner.appendChild(ui.error_text);
+        ui.error_banner.appendChild(el("button", {
+            text: "Dismiss",
+            onClick: () => {
+                tool.clear_tool_error();
+                refresh(true);
+            },
+        }));
+        panel.appendChild(ui.error_banner);
         panel.appendChild(el("h1", { text: "IMAGE TOOL STUDIO" }));
         ui.status = el("div", { className: "muted", text: "loading" });
         panel.appendChild(ui.status);
 
         panel.appendChild(el("h2", { text: "Vehicle / object" }));
         const picker_card = el("div", { className: "card" });
+        const summary = el("div", { className: "picker-summary" });
+        ui.picker_current = el("div", { className: "grow", text: tool.object_name || tool.object_type });
+        ui.picker_toggle = el("button", {
+            text: "Change",
+            onClick: () => {
+                set_picker_open(!state.picker_open);
+            },
+        });
+        summary.appendChild(ui.picker_current);
+        summary.appendChild(ui.picker_toggle);
+        picker_card.appendChild(summary);
+        ui.picker_body = el("div", { className: "picker-body collapsed" });
         ui.object_search = el("input", { className: "grow", type: "search", placeholder: "Search vehicles" });
         ui.object_search.addEventListener("input", () => {
             state.query = ui.object_search.value;
             render_picker();
         });
-        picker_card.appendChild(ui.object_search);
+        ui.picker_body.appendChild(ui.object_search);
         const filters = el("div", { className: "row filters" });
         ui.filter_buttons = {};
         ["all", "active", "wip"].forEach((name) => {
@@ -876,7 +944,7 @@ export function mount_studio(tool: any): void {
             ui.filter_buttons[name] = btn;
             filters.appendChild(btn);
         });
-        picker_card.appendChild(filters);
+        ui.picker_body.appendChild(filters);
         ui.object_list = el("select", { size: "6", className: "grow vehicle-list" });
         ui.object_list.style.width = "100%";
         ui.object_list.addEventListener("change", () => {
@@ -885,9 +953,11 @@ export function mount_studio(tool: any): void {
                 return;
             }
             switch_object(identity);
+            set_picker_open(false);
             refresh(true);
         });
-        picker_card.appendChild(ui.object_list);
+        ui.picker_body.appendChild(ui.object_list);
+        picker_card.appendChild(ui.picker_body);
         panel.appendChild(picker_card);
 
         panel.appendChild(el("h2", { text: "View" }));

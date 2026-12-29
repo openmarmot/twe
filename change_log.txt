@@ -1,13 +1,11 @@
 TWE Project : Change Log
 
 -------------------------------
-December 29 2026
+December 28 2026
 - image tool studio panel scrolls on laptop screens, view toggles show on/off state, and smoke/track handles draw only for the selected part
 - image tool canvas clicks no longer crash on Rect.collidepoint; a handler error stays on screen and the frame loop keeps running
 - image tool smoke and other part offsets update from the inspector, pending undo, and canvas picking
-
--------------------------------
-December 28 2026
+- image tool studio keeps parts and inspector on screen at laptop sizes, and repeated tool errors stay in a dismissible banner without flooding the log
 - image tool is a side-by-side studio with on-screen TypeScript offsets, pending-change undo, and optional File System Access saves
 - image tool studio patches non-role crew variables, vehicle turret/rotor overrides, and partial saves without dropping skipped edits
 - formatted game_data.ts names, projectile_data, squad_data, and scenario_data as one row per line so a single-row edit stays a one-line diff

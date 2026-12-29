@@ -104,9 +104,15 @@ test("a click handler exception is reported and does not stop later updates", ()
     pygame.event.post(new pygame.event.Event(pygame.MOUSEBUTTONDOWN, { button: 1, pos: [100, 100] }));
     tool.handleInput();
     assert.match(String(tool.last_error), /pick failed/);
+    const logged = tool.activity_log.filter((line: string) => line.indexOf("pick failed") !== -1).length;
+    tool.report_tool_error(new Error("pick failed"));
+    tool.report_tool_error(new Error("pick failed"));
+    assert.equal(tool.activity_log.filter((line: string) => line.indexOf("pick failed") !== -1).length, logged);
     tool.pick_object = original_pick;
     tool.nudge_selected_offset(5, 0);
+    tool.clear_tool_error();
     assert.equal(smoke.local_offset[0], -35);
+    assert.equal(tool.last_error, "");
     tool.update();
     tool.render();
     pygame.key.set_repeat(0);

@@ -31,19 +31,6 @@ export function pump_frames(step: () => boolean): void {
         let keep = false;
         try {
             keep = step();
-        } catch (err) {
-            // A bad click or draw must not freeze the studio. The tool
-            // reports the error on screen; keep pumping frames.
-            keep = true;
-            if (typeof root.__TWE_TOOL_ERROR === "function") {
-                try {
-                    root.__TWE_TOOL_ERROR(err);
-                } catch (_report_err) {
-                    console.log("tool frame error", err);
-                }
-            } else {
-                console.log("tool frame error", err);
-            }
         } finally {
             if (root.document.body) {
                 root.document.body.setAttribute("data-twe-frame", "1");
