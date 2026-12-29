@@ -14,7 +14,12 @@ import { file_system_access_supported } from "./image_tool_patcher.js";
 import {
     GAME_DATA_PATH,
     GameDataPatch,
+    SQUAD_FIELDS,
+    PROJECTILE_FIELDS,
     apply_row_updates,
+    changed_field_summary,
+    disk_fields_match,
+    find_table_row,
 } from "./game_data_patcher.js";
 
 const G: any = globalThis;
@@ -141,6 +146,21 @@ body.data-tool-studio canvas {
   font-size: 12px;
   white-space: pre-wrap;
 }
+#data-tool-error {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #4a1f24;
+  border: 1px solid var(--red);
+  color: #ffd4d4;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+#data-tool-error.open { display: flex; gap: 8px; align-items: flex-start; }
+#data-tool-error .grow { flex: 1; white-space: pre-wrap; }
 #data-tool-panel .copied { color: var(--green); }
 #data-tool-panel input[type="number"] {
   width: 5.4rem;
@@ -170,7 +190,23 @@ body.data-tool-studio canvas {
   padding: 8px;
   overflow: auto;
   font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
+#data-tool-panel table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+#data-tool-panel table.data-table th,
+#data-tool-panel table.data-table td {
+  text-align: left;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+#data-tool-panel table.data-table tr.active { background: var(--card-alt); }
+#data-tool-panel select { width: 100%; }
 #data-tool-modal .del { color: #ff8d8d; }
 #data-tool-modal .add { color: #8ee0a8; }
 `;
@@ -351,6 +387,34 @@ export function ensure_studio_shell(title: string): { host: any; panel: any } {
     return { host: host, panel: panel };
 }
 
+export function mount_error_banner(panel: any, tool: any, refresh: () => void): any {
+    const banner = el("div", { id: "data-tool-error" });
+    const text = el("div", { className: "grow", text: "" });
+    banner.appendChild(text);
+    banner.appendChild(el("button", {
+        text: "Dismiss",
+        onClick: () => {
+            tool.clear_tool_error();
+            refresh();
+        },
+    }));
+    panel.insertBefore(banner, panel.firstChild);
+    return { banner: banner, text: text };
+}
+
+export function render_error_banner(ui: any, tool: any): void {
+    if (!ui.error_banner) {
+        return;
+    }
+    if (tool.last_error) {
+        ui.error_banner.classList.add("open");
+        ui.error_text.textContent = tool.last_error;
+    } else {
+        ui.error_banner.classList.remove("open");
+        ui.error_text.textContent = "";
+    }
+}
+
 export function resize_studio_canvas(tool: any, host: any): void {
     const canvas = host.querySelector("canvas");
     const panel_el = G.document.getElementById("data-tool-panel");
@@ -371,13 +435,41 @@ export function show_save_modal(modal: any, body: any, patch: GameDataPatch): vo
     }
     body.appendChild(el("h3", { text: patch.file_path }));
     const pre = el("pre");
+    let pending_del = "";
     for (let h = 0; h < patch.hunks.length; h++) {
         const line = patch.hunks[h];
-        const prefix = line.kind === "del" ? "- " : line.kind === "add" ? "+ " : "  ";
+        if (line.kind === "del") {
+            pending_del = line.text;
+            continue;
+        }
+        if (line.kind === "add" && pending_del) {
+            const fields = changed_field_summary(pending_del, line.text);
+            if (fields.length) {
+                for (let i = 0; i < fields.length; i++) {
+                    pre.appendChild(el("div", { className: "add", text: fields[i] }));
+                }
+            } else {
+                pre.appendChild(el("div", { className: "del", text: "- " + pending_del.trim() }));
+                pre.appendChild(el("div", { className: "add", text: "+ " + line.text.trim() }));
+            }
+            pending_del = "";
+            continue;
+        }
+        if (pending_del) {
+            pre.appendChild(el("div", { className: "del", text: "- " + pending_del.trim() }));
+            pending_del = "";
+        }
+        if (line.kind === "equal") {
+            continue;
+        }
+        const prefix = line.kind === "del" ? "- " : "+ ";
         pre.appendChild(el("div", {
-            className: line.kind === "del" ? "del" : line.kind === "add" ? "add" : "",
-            text: prefix + line.text,
+            className: line.kind === "del" ? "del" : "add",
+            text: prefix + line.text.trim(),
         }));
+    }
+    if (pending_del) {
+        pre.appendChild(el("div", { className: "del", text: "- " + pending_del.trim() }));
     }
     body.appendChild(pre);
     modal.classList.add("open");
@@ -397,41 +489,46 @@ export async function connect_repo_folder(state: any, log: (message: string, kin
     }
 }
 
+export async function read_repo_game_data(state: any): Promise<string | null> {
+    if (!state.repo) {
+        return null;
+    }
+    return await read_handle_text(state.repo, GAME_DATA_PATH);
+}
+
 export async function source_for_game_data(state: any): Promise<string | null> {
-    if (state.file_cache && state.file_cache[GAME_DATA_PATH]) {
-        return state.file_cache[GAME_DATA_PATH];
-    }
-    if (state.repo) {
-        const text = await read_handle_text(state.repo, GAME_DATA_PATH);
-        if (text != null) {
-            state.file_cache[GAME_DATA_PATH] = text;
-            return text;
-        }
-    }
-    const served = read_served_text(GAME_DATA_PATH);
-    if (served != null) {
-        if (!state.file_cache) {
-            state.file_cache = {};
-        }
-        state.file_cache[GAME_DATA_PATH] = served;
-    }
-    return served;
+    // Saves must re-read the connected folder. The site-served copy is
+    // never a write source.
+    return await read_repo_game_data(state);
 }
 
 export async function write_game_data(state: any, text: string): Promise<void> {
     await write_handle_text(state.repo, GAME_DATA_PATH, text);
-    if (!state.file_cache) {
-        state.file_cache = {};
+}
+
+export function baseline_conflicts(source: string, table: string, updates: any[], fields: string[]): string[] {
+    const conflicts = [];
+    for (let i = 0; i < updates.length; i++) {
+        const update = updates[i];
+        const found = find_table_row(source, table, update.original_name);
+        if (found === null) {
+            conflicts.push(update.original_name + " is missing on disk");
+            continue;
+        }
+        if (update.baseline && disk_fields_match(found.row, update.baseline, fields) === false) {
+            conflicts.push(update.original_name + " on disk no longer matches the loaded row");
+        }
     }
-    state.file_cache[GAME_DATA_PATH] = text;
+    return conflicts;
 }
 
 export function build_patch_from_rows(
     source: string,
     table: string,
-    updates: { original_name: string; row: any }[],
+    updates: any[],
 ): GameDataPatch {
-    return apply_row_updates(source, table, updates);
+    const fields = table === "squad_data" ? SQUAD_FIELDS : PROJECTILE_FIELDS;
+    return apply_row_updates(source, table, updates, fields);
 }
 
 export { file_system_access_supported, GAME_DATA_PATH };

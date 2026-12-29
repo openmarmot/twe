@@ -29,6 +29,7 @@ import { pygame, pump_frames } from "../ts_compat/tools_pygame.js";
 import * as sqlite3 from "../ts_compat/tools_db.js";
 import {
     SQUAD_FIELDS,
+    attach_source_lines,
     clone_row,
     collect_row_changes,
     snippet_for_rows,
@@ -1169,7 +1170,9 @@ export class SquadReview {
     baseline: any;
     activity_log: string[];
     last_error: string;
+    last_error_logged: string;
     studio_host: any;
+    dirty: boolean;
 
     constructor(rows: any[], visible: boolean) {
         pygame.init();
@@ -1188,7 +1191,10 @@ export class SquadReview {
         this.snapshot_baseline();
         this.activity_log = [];
         this.last_error = "";
+        this.last_error_logged = "";
         this.studio_host = null;
+        this.dirty = true;
+        this.prepare_identities();
 
         this.filter_text = "";
         this.filter_faction = "all";
@@ -1469,6 +1475,7 @@ export class SquadReview {
     }
 
     handle_event(event: any): void {
+        this.dirty = true;
         if (event.type === pygame.QUIT) {
             this.quit = true;
             return;
@@ -2235,13 +2242,46 @@ export class SquadReview {
         if (this.studio_host && typeof this.studio_host.refresh === "function") {
             this.studio_host.refresh();
         }
+        this.dirty = false;
+    }
+
+    prepare_identities(): void {
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            row["loaded_name"] = row["name"];
+            if (typeof row["members"] !== "string") {
+                row["members_disk"] = Array.isArray(row["members"]) ? row["members"].join(",") : String(row["members_text"] || "");
+            } else {
+                row["members_disk"] = row["members"];
+            }
+        }
+        try {
+            const source = fs.readFileSync(database_path(), "utf8");
+            attach_source_lines(this.rows, source, "squad_data");
+            for (let i = 0; i < this.rows.length; i++) {
+                const row = this.rows[i];
+                if (row["source_line"]) {
+                    const parsed = JSON.parse(row["source_line"].trim().replace(/,$/, ""));
+                    if (typeof parsed.members === "string") {
+                        row["members_disk"] = parsed.members;
+                    }
+                }
+            }
+        } catch (_err) {
+            // source lines are optional for Node --check
+        }
+        this.snapshot_baseline();
+    }
+
+    mark_dirty(): void {
+        this.dirty = true;
     }
 
     snapshot_baseline(): void {
         this.baseline = {};
         for (let i = 0; i < this.rows.length; i++) {
             const row = this.rows[i];
-            this.baseline[row["key"]] = clone_row(row, SQUAD_FIELDS);
+            this.baseline[row["loaded_name"] || row["key"]] = clone_row(row, SQUAD_FIELDS);
         }
     }
 
@@ -2254,53 +2294,69 @@ export class SquadReview {
     }
 
     report_error(err: any): void {
-        const text = err && err.stack ? String(err.stack) : String(err);
-        this.last_error = text;
-        this.log_activity("error: " + String(err && err.message ? err.message : err), "warn");
-        console.log(text);
+        const message = String(err && err.message ? err.message : err);
+        const text = err && err.stack ? String(err.stack) : message;
+        this.last_error = message;
+        if (message !== this.last_error_logged) {
+            this.last_error_logged = message;
+            this.log_activity("error: " + message, "warn");
+            console.log(text);
+        }
+        this.dirty = true;
+    }
+
+    clear_tool_error(): void {
+        this.last_error = "";
+        this.last_error_logged = "";
+        this.dirty = true;
     }
 
     pending_changes(): any[] {
         const current: any = {};
         for (let i = 0; i < this.rows.length; i++) {
             const row = this.rows[i];
-            current[row["key"]] = clone_row(row, SQUAD_FIELDS);
+            current[row["loaded_name"] || row["key"]] = clone_row(row, SQUAD_FIELDS);
         }
-        // renamed rows keep the loaded key on the baseline entry
-        const baseline: any = {};
-        const keys = Object.keys(this.baseline);
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            const was = this.baseline[key];
-            const now_key = this.current_key_for_baseline(key);
-            baseline[now_key] = was;
-            if (current[now_key] === undefined && this.by_name[now_key]) {
-                current[now_key] = clone_row(this.by_name[now_key], SQUAD_FIELDS);
+        return collect_row_changes("squad_data", this.baseline, current, SQUAD_FIELDS, (row) => row["name"]);
+    }
+
+    row_by_loaded(loaded_name: string): any {
+        for (let i = 0; i < this.rows.length; i++) {
+            if ((this.rows[i]["loaded_name"] || this.rows[i]["name"]) === loaded_name) {
+                return this.rows[i];
             }
         }
-        return collect_row_changes("squad_data", baseline, current, SQUAD_FIELDS, (row) => row["name"]);
+        return this.by_name[loaded_name] || null;
     }
 
     current_key_for_baseline(loaded_name: string): string {
-        if (this.by_name[loaded_name]) {
-            return loaded_name;
+        const row = this.row_by_loaded(loaded_name);
+        return row ? row["name"] : loaded_name;
+    }
+
+    rebuild_by_name(): void {
+        this.by_name = {};
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            row["key"] = row["name"];
+            this.by_name[row["name"]] = row;
         }
-        const names = Object.keys(this.by_name);
-        for (let i = 0; i < names.length; i++) {
-            const row = this.by_name[names[i]];
-            if (row["loaded_name"] === loaded_name) {
-                return names[i];
+    }
+
+    remap_name(from_name: string, to_name: string): void {
+        if (this.focus_name === from_name) {
+            this.focus_name = to_name;
+        }
+        for (let i = 0; i < this.compared.length; i++) {
+            if (this.compared[i] === from_name) {
+                this.compared[i] = to_name;
             }
         }
-        return loaded_name;
     }
 
     refresh_row(row: any): void {
-        const members = split_members(row["members_text"] !== undefined ? row["members_text"] : row["members"]);
-        if (typeof row["members"] === "string") {
-            row["members"] = split_members(row["members"]);
-        }
-        const groups = member_groups(Array.isArray(row["members"]) ? row["members"] : members, this.object_index);
+        const members = split_members(row["members_disk"] !== undefined ? row["members_disk"] : row["members"]);
+        const groups = member_groups(members, this.object_index);
         let soldiers = 0;
         let vehicles = 0;
         let missing = 0;
@@ -2314,53 +2370,81 @@ export class SquadReview {
                 missing += groups[g]["count"];
             }
         }
-        row["members"] = Array.isArray(row["members"]) ? row["members"] : members;
-        row["members_text"] = row["members"].join(", ");
+        row["members"] = members;
+        row["members_text"] = members.join(", ");
         row["groups"] = groups;
         row["soldiers"] = soldiers;
         row["vehicles"] = vehicles;
         row["missing"] = missing;
         row["size"] = soldiers + vehicles + missing;
         row["category"] = category_for_type(row["type"] || "");
-        row["cost"] = Number(row["cost"]) || 0;
-        row["chance_1944"] = Number(row["chance_1944"]) || 0;
-        row["chance_1945"] = Number(row["chance_1945"]) || 0;
         row["key"] = row["name"];
     }
 
-    set_field(name: string, field: string, value: any): void {
-        const row = this.by_name[name];
+    parse_number(value: any): number | null {
+        if (value === null || value === undefined) {
+            return null;
+        }
+        const text = String(value).trim();
+        if (text === "") {
+            return null;
+        }
+        const number = Number(text);
+        if (!Number.isFinite(number)) {
+            return null;
+        }
+        return number;
+    }
+
+    set_field(name: string, field: string, value: any, silent: boolean = false): boolean {
+        const row = this.by_name[name] || this.row_by_loaded(name);
         if (!row) {
-            return;
+            return false;
         }
         if (SQUAD_FIELDS.indexOf(field) === -1) {
-            return;
+            return false;
         }
-        if (field === "cost" || field === "chance_1944" || field === "chance_1945") {
-            row[field] = Number(value);
+        if (field === "name") {
+            const next = String(value == null ? "" : value).trim();
+            if (next === "") {
+                this.log_activity("name cannot be empty", "warn");
+                return false;
+            }
+            if (next !== row["name"] && this.by_name[next]) {
+                this.log_activity("a squad named " + next + " already exists", "warn");
+                return false;
+            }
+            const previous = row["name"];
+            row["name"] = next;
+            this.rebuild_by_name();
+            this.remap_name(previous, next);
+        } else if (field === "cost" || field === "chance_1944" || field === "chance_1945") {
+            const number = this.parse_number(value);
+            if (number === null) {
+                this.log_activity(field + " must be a number", "warn");
+                return false;
+            }
+            if ((field === "chance_1944" || field === "chance_1945") && (number < 0 || number > 100)) {
+                const baseline = this.baseline[row["loaded_name"]];
+                if (!baseline || baseline[field] !== number) {
+                    this.log_activity(field + " must stay between 0 and 100", "warn");
+                    return false;
+                }
+            }
+            row[field] = number;
         } else if (field === "members") {
+            row["members_disk"] = String(value);
             row["members"] = split_members(value);
             row["members_text"] = row["members"].join(", ");
         } else {
             row[field] = value;
         }
-        if (field === "name" && value !== name) {
-            if (!row["loaded_name"]) {
-                row["loaded_name"] = name;
-            }
-            delete this.by_name[name];
-            this.by_name[value] = row;
-            if (this.focus_name === name) {
-                this.focus_name = value;
-            }
-            for (let i = 0; i < this.compared.length; i++) {
-                if (this.compared[i] === name) {
-                    this.compared[i] = value;
-                }
-            }
-        }
         this.refresh_row(row);
-        this.log_activity("edited " + row["name"] + " " + field);
+        this.dirty = true;
+        if (!silent) {
+            this.log_activity("edited " + row["name"] + " " + field);
+        }
+        return true;
     }
 
     undo_change(change_id: string): void {
@@ -2369,42 +2453,66 @@ export class SquadReview {
             if (changes[i].id !== change_id) {
                 continue;
             }
-            const loaded = changes[i].row_name;
-            const key = this.current_key_for_baseline(loaded);
-            this.set_field(key, changes[i].field, changes[i].original);
+            const row = this.row_by_loaded(changes[i].row_name);
+            if (!row) {
+                return;
+            }
+            this.set_field(row["name"], changes[i].field, changes[i].original, true);
             this.log_activity("undid " + changes[i].summary);
             return;
         }
     }
 
     undo_all(): void {
+        const kept_focus = this.focus_name && this.by_name[this.focus_name]
+            ? (this.by_name[this.focus_name]["loaded_name"] || this.focus_name)
+            : this.focus_name;
+        const kept_compared = [];
+        for (let i = 0; i < this.compared.length; i++) {
+            const row = this.by_name[this.compared[i]];
+            kept_compared.push(row ? (row["loaded_name"] || row["name"]) : this.compared[i]);
+        }
         const keys = Object.keys(this.baseline);
         for (let i = 0; i < keys.length; i++) {
             const loaded = keys[i];
-            const key = this.current_key_for_baseline(loaded);
-            const row = this.by_name[key];
+            const row = this.row_by_loaded(loaded);
             const was = this.baseline[loaded];
             if (!row || !was) {
                 continue;
             }
-            const fields = SQUAD_FIELDS;
-            for (let f = 0; f < fields.length; f++) {
-                row[fields[f]] = was[fields[f]];
-            }
-            if (row["name"] !== key) {
-                delete this.by_name[key];
-                this.by_name[row["name"]] = row;
+            for (let f = 0; f < SQUAD_FIELDS.length; f++) {
+                const field = SQUAD_FIELDS[f];
+                if (field === "members") {
+                    row["members_disk"] = was["members"];
+                } else {
+                    row[field] = was[field];
+                }
             }
             this.refresh_row(row);
         }
+        this.rebuild_by_name();
+        this.focus_name = kept_focus && this.by_name[kept_focus] ? kept_focus : this.focus_name;
+        this.compared = [];
+        for (let i = 0; i < kept_compared.length; i++) {
+            if (this.by_name[kept_compared[i]]) {
+                this.compared.push(kept_compared[i]);
+            }
+        }
+        this.dirty = true;
         this.log_activity("undid all squad edits");
     }
 
     commit_saved(): void {
-        this.snapshot_baseline();
+        try {
+            const source = fs.readFileSync(database_path(), "utf8");
+            attach_source_lines(this.rows, source, "squad_data");
+        } catch (_err) {
+            // keep the previous source lines if the file cannot be re-read
+        }
         for (let i = 0; i < this.rows.length; i++) {
             this.rows[i]["loaded_name"] = this.rows[i]["name"];
         }
+        this.snapshot_baseline();
     }
 
     current_snippet(): string {
@@ -2419,25 +2527,34 @@ export class SquadReview {
         return snippet_for_rows(rows, SQUAD_FIELDS);
     }
 
-    row_updates(): { original_name: string; row: any }[] {
+    row_updates(): { original_name: string; fields: any; baseline: any }[] {
         const updates = [];
         const keys = Object.keys(this.baseline);
         for (let i = 0; i < keys.length; i++) {
             const loaded = keys[i];
-            const key = this.current_key_for_baseline(loaded);
-            const row = this.by_name[key];
+            const row = this.row_by_loaded(loaded);
             if (!row) {
                 continue;
             }
             const now = clone_row(row, SQUAD_FIELDS);
-            if (JSON.stringify(now) !== JSON.stringify(this.baseline[loaded])) {
-                updates.push({ original_name: loaded, row: now });
+            const fields: any = {};
+            let changed = false;
+            for (let f = 0; f < SQUAD_FIELDS.length; f++) {
+                const field = SQUAD_FIELDS[f];
+                if (JSON.stringify(now[field]) !== JSON.stringify(this.baseline[loaded][field])) {
+                    fields[field] = now[field];
+                    changed = true;
+                }
+            }
+            if (changed) {
+                updates.push({ original_name: loaded, fields: fields, baseline: this.baseline[loaded] });
             }
         }
         return updates;
     }
 
     resize_screen(width: number, height: number): void {
+        this.dirty = true;
         this.screen_w = Math.max(320, width | 0);
         this.screen_h = Math.max(240, height | 0);
         if (this.clock !== null) {
@@ -2452,6 +2569,9 @@ export class SquadReview {
         const h = this.screen.get_height();
         this.screen.fill([24, 28, 32]);
         const row = this.focus_name ? this.by_name[this.focus_name] : null;
+        if (this.focus_name && row == null) {
+            this.focus_name = null;
+        }
         this.blit(this.font_title, row ? row["name"] : "squad data", [16, 14], [232, 236, 240]);
         if (this.last_error) {
             this.blit(this.font_small, "error on screen — see the log", [16, 40], [232, 84, 84]);
@@ -2707,7 +2827,11 @@ export function main(argv?: string[]): void {
                     tool.report_error(err);
                 }
             }
-            tool.render();
+            if (!tool.studio || tool.dirty) {
+                tool.render();
+            } else if (tool.studio_host && typeof tool.studio_host.refresh === "function") {
+                tool.studio_host.refresh();
+            }
             if (tool.clock) {
                 tool.clock.tick(30);
             }

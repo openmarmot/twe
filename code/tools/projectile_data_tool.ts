@@ -28,6 +28,7 @@ import { pygame, pump_frames } from "../ts_compat/tools_pygame.js";
 import * as sqlite3 from "../ts_compat/tools_db.js";
 import {
     PROJECTILE_FIELDS,
+    attach_source_lines,
     clone_row,
     collect_row_changes,
     snippet_for_rows,
@@ -394,7 +395,9 @@ export class ProjectileReview {
     baseline: any;
     activity_log: string[];
     last_error: string;
+    last_error_logged: string;
     studio_host: any;
+    dirty: boolean;
 
     constructor(rows: any[], visible: boolean) {
         pygame.init();
@@ -412,7 +415,10 @@ export class ProjectileReview {
         this.snapshot_baseline();
         this.activity_log = [];
         this.last_error = "";
+        this.last_error_logged = "";
         this.studio_host = null;
+        this.dirty = true;
+        this.prepare_identities();
 
         this.filter_text = "";
         this.filter_use = "all";
@@ -700,6 +706,7 @@ export class ProjectileReview {
     }
 
     handle_event(event: any): void {
+        this.dirty = true;
         if (event.type === pygame.QUIT) {
             this.quit = true;
             return;
@@ -1253,6 +1260,9 @@ export class ProjectileReview {
         let peak = 0;
         for (let i = 0; i < this.plotted.length; i++) {
             const name = this.plotted[i];
+            if (!this.by_name[name] || !this.by_name[name]["pen"]) {
+                continue;
+            }
             const pen = this.by_name[name]["pen"];
             for (let p = 0; p < pen.length; p++) {
                 const value = pen[p];
@@ -1512,13 +1522,31 @@ export class ProjectileReview {
         if (this.studio_host && typeof this.studio_host.refresh === "function") {
             this.studio_host.refresh();
         }
+        this.dirty = false;
+    }
+
+    prepare_identities(): void {
+        for (let i = 0; i < this.rows.length; i++) {
+            this.rows[i]["loaded_name"] = this.rows[i]["name"];
+        }
+        try {
+            const source = fs.readFileSync(database_path(), "utf8");
+            attach_source_lines(this.rows, source, "projectile_data");
+        } catch (_err) {
+            // source lines are optional for Node --check
+        }
+        this.snapshot_baseline();
+    }
+
+    mark_dirty(): void {
+        this.dirty = true;
     }
 
     snapshot_baseline(): void {
         this.baseline = {};
         for (let i = 0; i < this.rows.length; i++) {
             const row = this.rows[i];
-            this.baseline[row["name"]] = clone_row(row, PROJECTILE_FIELDS);
+            this.baseline[row["loaded_name"] || row["name"]] = clone_row(row, PROJECTILE_FIELDS);
         }
     }
 
@@ -1531,39 +1559,62 @@ export class ProjectileReview {
     }
 
     report_error(err: any): void {
-        const text = err && err.stack ? String(err.stack) : String(err);
-        this.last_error = text;
-        this.log_activity("error: " + String(err && err.message ? err.message : err), "warn");
-        console.log(text);
+        const message = String(err && err.message ? err.message : err);
+        const text = err && err.stack ? String(err.stack) : message;
+        this.last_error = message;
+        if (message !== this.last_error_logged) {
+            this.last_error_logged = message;
+            this.log_activity("error: " + message, "warn");
+            console.log(text);
+        }
+        this.dirty = true;
+    }
+
+    clear_tool_error(): void {
+        this.last_error = "";
+        this.last_error_logged = "";
+        this.dirty = true;
     }
 
     pending_changes(): any[] {
         const current: any = {};
-        const baseline: any = {};
-        const keys = Object.keys(this.baseline);
-        for (let i = 0; i < keys.length; i++) {
-            const loaded = keys[i];
-            const key = this.current_key_for_baseline(loaded);
-            baseline[key] = this.baseline[loaded];
-            if (this.by_name[key]) {
-                current[key] = clone_row(this.by_name[key], PROJECTILE_FIELDS);
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            current[row["loaded_name"] || row["name"]] = clone_row(row, PROJECTILE_FIELDS);
+        }
+        return collect_row_changes("projectile_data", this.baseline, current, PROJECTILE_FIELDS, (row) => row["name"]);
+    }
+
+    row_by_loaded(loaded_name: string): any {
+        for (let i = 0; i < this.rows.length; i++) {
+            if ((this.rows[i]["loaded_name"] || this.rows[i]["name"]) === loaded_name) {
+                return this.rows[i];
             }
         }
-        return collect_row_changes("projectile_data", baseline, current, PROJECTILE_FIELDS, (row) => row["name"]);
+        return this.by_name[loaded_name] || null;
     }
 
     current_key_for_baseline(loaded_name: string): string {
-        if (this.by_name[loaded_name]) {
-            return loaded_name;
+        const row = this.row_by_loaded(loaded_name);
+        return row ? row["name"] : loaded_name;
+    }
+
+    rebuild_by_name(): void {
+        this.by_name = {};
+        for (let i = 0; i < this.rows.length; i++) {
+            this.by_name[this.rows[i]["name"]] = this.rows[i];
         }
-        const names = Object.keys(this.by_name);
-        for (let i = 0; i < names.length; i++) {
-            const row = this.by_name[names[i]];
-            if (row["loaded_name"] === loaded_name) {
-                return names[i];
+    }
+
+    remap_name(from_name: string, to_name: string): void {
+        if (this.focus_name === from_name) {
+            this.focus_name = to_name;
+        }
+        for (let i = 0; i < this.plotted.length; i++) {
+            if (this.plotted[i] === from_name) {
+                this.plotted[i] = to_name;
             }
         }
-        return loaded_name;
     }
 
     refresh_row(row: any): void {
@@ -1574,7 +1625,7 @@ export class ProjectileReview {
             if (value === null || value === undefined || value === "") {
                 value = 0;
             }
-            pen.push(Number(value) || 0);
+            pen.push(Number(value));
             row[String(distance)] = pen[pen.length - 1];
         }
         row["pen"] = pen;
@@ -1585,37 +1636,67 @@ export class ProjectileReview {
             }
         }
         row["last_positive"] = last;
-        row["diameter_value"] = Number(row["diameter"]) || 0;
+        row["diameter_value"] = Number(row["diameter"]);
     }
 
-    set_field(name: string, field: string, value: any): void {
-        const row = this.by_name[name];
+    parse_number(value: any): number | null {
+        if (value === null || value === undefined) {
+            return null;
+        }
+        const text = String(value).trim();
+        if (text === "") {
+            return null;
+        }
+        const number = Number(text);
+        if (!Number.isFinite(number)) {
+            return null;
+        }
+        return number;
+    }
+
+    is_string_field(field: string): boolean {
+        return field === "name" || field === "projectile_material" || field === "case_material"
+            || field === "contact_effect" || field === "use" || field === "notes";
+    }
+
+    set_field(name: string, field: string, value: any, silent: boolean = false): boolean {
+        const row = this.by_name[name] || this.row_by_loaded(name);
         if (!row) {
-            return;
+            return false;
         }
         if (PROJECTILE_FIELDS.indexOf(field) === -1) {
-            return;
+            return false;
         }
-        const numeric = field === "name" || field === "projectile_material" || field === "case_material"
-            || field === "contact_effect" || field === "use" || field === "notes";
-        row[field] = numeric ? value : Number(value);
-        if (field === "name" && value !== name) {
-            if (!row["loaded_name"]) {
-                row["loaded_name"] = name;
+        if (field === "name") {
+            const next = String(value == null ? "" : value).trim();
+            if (next === "") {
+                this.log_activity("name cannot be empty", "warn");
+                return false;
             }
-            delete this.by_name[name];
-            this.by_name[value] = row;
-            if (this.focus_name === name) {
-                this.focus_name = value;
+            if (next !== row["name"] && this.by_name[next]) {
+                this.log_activity("a round named " + next + " already exists", "warn");
+                return false;
             }
-            for (let i = 0; i < this.plotted.length; i++) {
-                if (this.plotted[i] === name) {
-                    this.plotted[i] = value;
-                }
+            const previous = row["name"];
+            row["name"] = next;
+            this.rebuild_by_name();
+            this.remap_name(previous, next);
+        } else if (this.is_string_field(field)) {
+            row[field] = value;
+        } else {
+            const number = this.parse_number(value);
+            if (number === null) {
+                this.log_activity(field + " must be a number", "warn");
+                return false;
             }
+            row[field] = number;
         }
         this.refresh_row(row);
-        this.log_activity("edited " + row["name"] + " " + field);
+        this.dirty = true;
+        if (!silent) {
+            this.log_activity("edited " + row["name"] + " " + field);
+        }
+        return true;
     }
 
     undo_change(change_id: string): void {
@@ -1624,20 +1705,29 @@ export class ProjectileReview {
             if (changes[i].id !== change_id) {
                 continue;
             }
-            const loaded = changes[i].row_name;
-            const key = this.current_key_for_baseline(loaded);
-            this.set_field(key, changes[i].field, changes[i].original);
+            const row = this.row_by_loaded(changes[i].row_name);
+            if (!row) {
+                return;
+            }
+            this.set_field(row["name"], changes[i].field, changes[i].original, true);
             this.log_activity("undid " + changes[i].summary);
             return;
         }
     }
 
     undo_all(): void {
+        const kept_focus = this.focus_name && this.by_name[this.focus_name]
+            ? (this.by_name[this.focus_name]["loaded_name"] || this.focus_name)
+            : this.focus_name;
+        const kept_plotted = [];
+        for (let i = 0; i < this.plotted.length; i++) {
+            const row = this.by_name[this.plotted[i]];
+            kept_plotted.push(row ? (row["loaded_name"] || row["name"]) : this.plotted[i]);
+        }
         const keys = Object.keys(this.baseline);
         for (let i = 0; i < keys.length; i++) {
             const loaded = keys[i];
-            const key = this.current_key_for_baseline(loaded);
-            const row = this.by_name[key];
+            const row = this.row_by_loaded(loaded);
             const was = this.baseline[loaded];
             if (!row || !was) {
                 continue;
@@ -1645,20 +1735,34 @@ export class ProjectileReview {
             for (let f = 0; f < PROJECTILE_FIELDS.length; f++) {
                 row[PROJECTILE_FIELDS[f]] = was[PROJECTILE_FIELDS[f]];
             }
-            if (row["name"] !== key) {
-                delete this.by_name[key];
-                this.by_name[row["name"]] = row;
-            }
             this.refresh_row(row);
         }
+        this.rebuild_by_name();
+        this.focus_name = kept_focus && this.by_name[kept_focus] ? kept_focus : null;
+        this.plotted = [];
+        for (let i = 0; i < kept_plotted.length; i++) {
+            if (this.by_name[kept_plotted[i]]) {
+                this.plotted.push(kept_plotted[i]);
+            }
+        }
+        if (this.focus_name && this.plotted.indexOf(this.focus_name) === -1 && this.by_name[this.focus_name]) {
+            this.plotted.push(this.focus_name);
+        }
+        this.dirty = true;
         this.log_activity("undid all projectile edits");
     }
 
     commit_saved(): void {
-        this.snapshot_baseline();
+        try {
+            const source = fs.readFileSync(database_path(), "utf8");
+            attach_source_lines(this.rows, source, "projectile_data");
+        } catch (_err) {
+            // keep the previous source lines if the file cannot be re-read
+        }
         for (let i = 0; i < this.rows.length; i++) {
             this.rows[i]["loaded_name"] = this.rows[i]["name"];
         }
+        this.snapshot_baseline();
     }
 
     current_snippet(): string {
@@ -1673,25 +1777,34 @@ export class ProjectileReview {
         return snippet_for_rows(rows, PROJECTILE_FIELDS);
     }
 
-    row_updates(): { original_name: string; row: any }[] {
+    row_updates(): { original_name: string; fields: any; baseline: any }[] {
         const updates = [];
         const keys = Object.keys(this.baseline);
         for (let i = 0; i < keys.length; i++) {
             const loaded = keys[i];
-            const key = this.current_key_for_baseline(loaded);
-            const row = this.by_name[key];
+            const row = this.row_by_loaded(loaded);
             if (!row) {
                 continue;
             }
             const now = clone_row(row, PROJECTILE_FIELDS);
-            if (JSON.stringify(now) !== JSON.stringify(this.baseline[loaded])) {
-                updates.push({ original_name: loaded, row: now });
+            const fields: any = {};
+            let changed = false;
+            for (let f = 0; f < PROJECTILE_FIELDS.length; f++) {
+                const field = PROJECTILE_FIELDS[f];
+                if (JSON.stringify(now[field]) !== JSON.stringify(this.baseline[loaded][field])) {
+                    fields[field] = now[field];
+                    changed = true;
+                }
+            }
+            if (changed) {
+                updates.push({ original_name: loaded, fields: fields, baseline: this.baseline[loaded] });
             }
         }
         return updates;
     }
 
     resize_screen(width: number, height: number): void {
+        this.dirty = true;
         this.screen_w = Math.max(320, width | 0);
         this.screen_h = Math.max(240, height | 0);
         if (this.clock !== null) {
@@ -1777,7 +1890,11 @@ export class ProjectileReview {
 
         let peak = 0;
         for (let i = 0; i < this.plotted.length; i++) {
-            const pen = this.by_name[this.plotted[i]]["pen"];
+            const plotted_row = this.by_name[this.plotted[i]];
+            if (!plotted_row || !plotted_row["pen"]) {
+                continue;
+            }
+            const pen = plotted_row["pen"];
             for (let p = 0; p < pen.length; p++) {
                 if (pen[p] > peak) {
                     peak = pen[p];
@@ -1825,6 +1942,9 @@ export class ProjectileReview {
             for (let n = 0; n < this.plotted.length; n++) {
                 const name = this.plotted[n];
                 const plotted_row = this.by_name[name];
+                if (!plotted_row || !plotted_row["pen"]) {
+                    continue;
+                }
                 const end = series_end(plotted_row["pen"]);
                 const points = [];
                 for (let index = 0; index < end + 1; index++) {
@@ -1938,7 +2058,11 @@ export function main(argv?: string[]): void {
                     tool.report_error(err);
                 }
             }
-            tool.render();
+            if (!tool.studio || tool.dirty) {
+                tool.render();
+            } else if (tool.studio_host && typeof tool.studio_host.refresh === "function") {
+                tool.studio_host.refresh();
+            }
             if (tool.clock) {
                 tool.clock.tick(30);
             }

@@ -10,15 +10,18 @@
 import { PROJECTILE_FIELDS } from "./game_data_patcher.js";
 import { ProjectileReview, RANGE_COLUMNS, format_diameter } from "./projectile_data_tool.js";
 import {
+    baseline_conflicts,
     build_patch_from_rows,
     connect_repo_folder,
     copy_text,
     el,
     ensure_studio_shell,
     file_system_access_supported,
+    mount_error_banner,
+    read_repo_game_data,
+    render_error_banner,
     resize_studio_canvas,
     show_save_modal,
-    source_for_game_data,
     sync_tool_url,
     write_game_data,
 } from "./data_tool_studio.js";
@@ -69,6 +72,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             }
             render_pending();
             render_output();
+            render_table();
             render_log();
             if (tool.focus_name) {
                 sync_tool_url("projectile_data_tool", tool.focus_name);
@@ -101,6 +105,10 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
 
     function render_list(): void {
         ui.list.innerHTML = "";
+        ui.list.style.display = tool.mode === "table" ? "none" : "block";
+        if (ui.table_wrap) {
+            ui.table_wrap.style.display = tool.mode === "table" ? "block" : "none";
+        }
         const rows = tool.filtered_rows();
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
@@ -135,8 +143,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
     }
 
     function field_input(row: any, field: string): any {
-        const stringy = field === "name" || field === "projectile_material" || field === "case_material"
-            || field === "contact_effect" || field === "use" || field === "notes";
+        const stringy = field === "name" || field === "notes";
         const input = el("input", {
             type: stringy ? "text" : "number",
             value: String(row[field] == null ? "" : row[field]),
@@ -145,10 +152,93 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             input.style.width = "100%";
         }
         input.addEventListener("change", () => {
-            tool.set_field(row["name"], field, input.value);
+            const ok = tool.set_field(row["name"], field, input.value);
+            if (!ok) {
+                input.value = String(row[field] == null ? "" : row[field]);
+            }
+            tool.mark_dirty();
             refresh(true);
         });
         return input;
+    }
+
+    function field_select(row: any, field: string, values: string[]): any {
+        const select = el("select");
+        const options = values.slice();
+        if (options.indexOf(row[field]) === -1 && row[field]) {
+            options.push(row[field]);
+        }
+        for (let i = 0; i < options.length; i++) {
+            const option = el("option", { value: options[i], text: options[i] });
+            if (options[i] === row[field]) {
+                option.selected = true;
+            }
+            select.appendChild(option);
+        }
+        select.addEventListener("change", () => {
+            tool.set_field(row["name"], field, select.value);
+            tool.mark_dirty();
+            refresh(true);
+        });
+        return select;
+    }
+
+    function unique_values(key: string): string[] {
+        const seen: any = {};
+        const out = [];
+        for (let i = 0; i < tool.rows.length; i++) {
+            const value = tool.rows[i][key];
+            if (value !== null && value !== undefined && value !== "" && !seen[value]) {
+                seen[value] = true;
+                out.push(String(value));
+            }
+        }
+        return out.sort();
+    }
+
+    function render_table(): void {
+        if (!ui.table_wrap) {
+            return;
+        }
+        ui.table_wrap.innerHTML = "";
+        if (tool.mode !== "table") {
+            return;
+        }
+        const table = el("table", { className: "data-table" });
+        const headers = [["name", "name"], ["diameter", "mm"], ["use", "use"], ["0", "pen0"]];
+        const head = el("tr");
+        for (let i = 0; i < headers.length; i++) {
+            const key = headers[i][0];
+            const label = headers[i][1] + (tool.sort_column === key ? (tool.sort_reverse ? " ↓" : " ↑") : "");
+            const th = el("th", { text: label });
+            th.addEventListener("click", () => {
+                tool.set_sort(key);
+                tool.mark_dirty();
+                refresh(true);
+            });
+            head.appendChild(th);
+        }
+        table.appendChild(head);
+        const rows = tool.filtered_rows();
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const tr = el("tr", { className: row["name"] === tool.focus_name ? "active" : "" });
+            tr.appendChild(el("td", { text: row["name"] }));
+            tr.appendChild(el("td", { text: format_diameter(row["diameter_value"]) }));
+            tr.appendChild(el("td", { text: row["use"] }));
+            tr.appendChild(el("td", { text: String(row["pen"] ? row["pen"][0] : row["0"]) }));
+            tr.addEventListener("click", (ev: any) => {
+                if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
+                    tool.plot_toggle(row["name"]);
+                } else {
+                    tool.plot_only(row["name"]);
+                }
+                tool.mark_dirty();
+                refresh(true);
+            });
+            table.appendChild(tr);
+        }
+        ui.table_wrap.appendChild(table);
     }
 
     function render_inspector(): void {
@@ -159,13 +249,15 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             return;
         }
         ui.inspector.appendChild(el("div", { text: row["name"] }));
-        const simple = ["name", "diameter", "use", "projectile_material", "case_material", "grain_weight", "velocity", "contact_effect", "notes"];
-        for (let i = 0; i < simple.length; i++) {
-            ui.inspector.appendChild(el("div", { className: "row" }, [
-                el("label", { text: simple[i] }),
-                field_input(row, simple[i]),
-            ]));
-        }
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "name" }), field_input(row, "name")]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "diameter" }), field_input(row, "diameter")]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "use" }), field_select(row, "use", unique_values("use"))]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "projectile_material" }), field_select(row, "projectile_material", unique_values("projectile_material"))]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "case_material" }), field_select(row, "case_material", unique_values("case_material"))]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "grain_weight" }), field_input(row, "grain_weight")]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "velocity" }), field_input(row, "velocity")]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "contact_effect" }), field_select(row, "contact_effect", unique_values("contact_effect"))]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "notes" }), field_input(row, "notes")]));
         const pens = el("div", { className: "row" });
         for (let i = 0; i < RANGE_COLUMNS.length; i++) {
             const key = String(RANGE_COLUMNS[i]);
@@ -225,8 +317,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
     function render_log(): void {
         ui.log.textContent = tool.activity_log.slice(-12).join("\n");
         ui.status.textContent = tool.status || (tool.focus_name || "projectile data");
-        ui.error.textContent = tool.last_error || "";
-        ui.error.style.display = tool.last_error ? "block" : "none";
+        render_error_banner(ui, tool);
     }
 
     async function prepare_save(): Promise<void> {
@@ -241,14 +332,27 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             refresh(true);
             return;
         }
-        const source = await source_for_game_data(state);
+        const source = await read_repo_game_data(state);
         if (source == null) {
-            tool.log_activity("could not read code/data/game_data.ts", "warn");
+            tool.log_activity("could not read code/data/game_data.ts from the connected folder", "warn");
+            refresh(true);
+            return;
+        }
+        const conflicts = baseline_conflicts(source, "projectile_data", updates, PROJECTILE_FIELDS);
+        if (conflicts.length) {
+            tool.log_activity(conflicts.join("; "), "warn");
             refresh(true);
             return;
         }
         const patch = build_patch_from_rows(source, "projectile_data", updates);
+        if (patch.warnings.length) {
+            tool.log_activity(patch.warnings.join("; "), "warn");
+            refresh(true);
+            return;
+        }
         state.pending_patch = patch;
+        state.pending_updates = updates;
+        state.pending_source = source;
         show_save_modal(ui.modal, ui.modal_body, patch);
     }
 
@@ -258,6 +362,25 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             return;
         }
         try {
+            const source = await read_repo_game_data(state);
+            if (source == null) {
+                tool.log_activity("could not re-read code/data/game_data.ts before writing", "warn");
+                refresh(true);
+                return;
+            }
+            if (source !== state.pending_source) {
+                tool.log_activity("game_data.ts changed on disk after the diff was prepared; save cancelled", "warn");
+                ui.modal.classList.remove("open");
+                refresh(true);
+                return;
+            }
+            const conflicts = baseline_conflicts(source, "projectile_data", state.pending_updates || [], PROJECTILE_FIELDS);
+            if (conflicts.length) {
+                tool.log_activity(conflicts.join("; "), "warn");
+                ui.modal.classList.remove("open");
+                refresh(true);
+                return;
+            }
             await write_game_data(state, patch.new_text);
             tool.commit_saved();
             tool.log_activity("saved projectile_data rows to game_data.ts");
@@ -337,6 +460,9 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         picker.appendChild(modes);
         ui.list = el("div", { className: "list" });
         picker.appendChild(ui.list);
+        ui.table_wrap = el("div", { className: "list" });
+        ui.table_wrap.style.maxHeight = "280px";
+        picker.appendChild(ui.table_wrap);
         panel.appendChild(picker);
 
         panel.appendChild(el("h2", { text: "Inspector" }));
@@ -409,6 +535,9 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
     }
 
     build();
+    const banner = mount_error_banner(panel, tool, () => refresh(true));
+    ui.error_banner = banner.banner;
+    ui.error_text = banner.text;
     resize_studio_canvas(tool, host);
     tool.studio_host = { refresh: () => refresh(false) };
     tool.log_activity("projectile studio ready");

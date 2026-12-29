@@ -9,15 +9,18 @@
 import { CATEGORY_ORDER, SquadReview } from "./squad_data_tool.js";
 import { SQUAD_FIELDS } from "./game_data_patcher.js";
 import {
+    baseline_conflicts,
     build_patch_from_rows,
     connect_repo_folder,
     copy_text,
     el,
     ensure_studio_shell,
     file_system_access_supported,
+    mount_error_banner,
+    read_repo_game_data,
+    render_error_banner,
     resize_studio_canvas,
     show_save_modal,
-    source_for_game_data,
     sync_tool_url,
     write_game_data,
 } from "./data_tool_studio.js";
@@ -67,6 +70,7 @@ export function mount_squad_studio(tool: SquadReview): void {
             }
             render_pending();
             render_output();
+            render_table();
             render_log();
             if (tool.focus_name) {
                 sync_tool_url("squad_data_tool", tool.focus_name);
@@ -98,6 +102,10 @@ export function mount_squad_studio(tool: SquadReview): void {
 
     function render_list(): void {
         ui.list.innerHTML = "";
+        ui.list.style.display = tool.mode === "table" ? "none" : "block";
+        if (ui.table_wrap) {
+            ui.table_wrap.style.display = tool.mode === "table" ? "block" : "none";
+        }
         const rows = tool.filtered_rows();
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
@@ -134,14 +142,110 @@ export function mount_squad_studio(tool: SquadReview): void {
             value: String(row[field] == null ? "" : row[field]),
         });
         if (field === "members") {
-            input.value = row["members_text"] || "";
+            input.value = row["members_disk"] || row["members_text"] || "";
             input.style.width = "100%";
         }
         input.addEventListener("change", () => {
-            tool.set_field(row["name"], field, input.value);
+            const previous = input.value;
+            const ok = tool.set_field(row["name"], field, input.value);
+            if (!ok) {
+                input.value = field === "members" ? (row["members_disk"] || "") : String(row[field] == null ? "" : row[field]);
+                void previous;
+            }
+            tool.mark_dirty();
             refresh(true);
         });
         return input;
+    }
+
+    function field_select(row: any, field: string, values: string[]): any {
+        const select = el("select");
+        const options = values.slice();
+        if (options.indexOf(row[field]) === -1 && row[field]) {
+            options.push(row[field]);
+        }
+        for (let i = 0; i < options.length; i++) {
+            const option = el("option", { value: options[i], text: options[i] });
+            if (options[i] === row[field]) {
+                option.selected = true;
+            }
+            select.appendChild(option);
+        }
+        select.addEventListener("change", () => {
+            tool.set_field(row["name"], field, select.value);
+            tool.mark_dirty();
+            refresh(true);
+        });
+        return select;
+    }
+
+    function unique_values(key: string): string[] {
+        const seen: any = {};
+        const out = [];
+        for (let i = 0; i < tool.rows.length; i++) {
+            const value = tool.rows[i][key];
+            if (value && !seen[value]) {
+                seen[value] = true;
+                out.push(value);
+            }
+        }
+        return out.sort();
+    }
+
+    function render_table(): void {
+        if (!ui.table_wrap) {
+            return;
+        }
+        ui.table_wrap.innerHTML = "";
+        if (tool.mode !== "table") {
+            return;
+        }
+        const table = el("table", { className: "data-table" });
+        const headers = [
+            ["name", "name"],
+            ["faction", "faction"],
+            ["type", "type"],
+            ["cost", "cost"],
+            ["chance_1944", "1944"],
+            ["chance_1945", "1945"],
+            ["members_text", "members"],
+        ];
+        const head = el("tr");
+        for (let i = 0; i < headers.length; i++) {
+            const key = headers[i][0];
+            const label = headers[i][1] + (tool.sort_column === key ? (tool.sort_reverse ? " ↓" : " ↑") : "");
+            const th = el("th", { text: label });
+            th.addEventListener("click", () => {
+                tool.set_sort(key);
+                tool.mark_dirty();
+                refresh(true);
+            });
+            head.appendChild(th);
+        }
+        table.appendChild(head);
+        const rows = tool.filtered_rows();
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            const tr = el("tr", { className: row["key"] === tool.focus_name ? "active" : "" });
+            tr.appendChild(el("td", { text: row["name"] }));
+            tr.appendChild(el("td", { text: row["faction"] }));
+            tr.appendChild(el("td", { text: row["type"] }));
+            tr.appendChild(el("td", { text: String(row["cost"]) }));
+            tr.appendChild(el("td", { text: String(row["chance_1944"]) }));
+            tr.appendChild(el("td", { text: String(row["chance_1945"]) }));
+            tr.appendChild(el("td", { text: row["members_text"] }));
+            tr.addEventListener("click", (ev: any) => {
+                if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
+                    tool.show_toggle(row["key"]);
+                } else {
+                    tool.show_only(row["key"]);
+                }
+                tool.mark_dirty();
+                refresh(true);
+            });
+            table.appendChild(tr);
+        }
+        ui.table_wrap.appendChild(table);
     }
 
     function render_inspector(): void {
@@ -152,21 +256,42 @@ export function mount_squad_studio(tool: SquadReview): void {
             return;
         }
         ui.inspector.appendChild(el("div", { text: row["name"] }));
-        const fields: any[] = [
-            ["name", "text"],
-            ["faction", "text"],
-            ["type", "text"],
-            ["cost", "number"],
-            ["chance_1944", "number"],
-            ["chance_1945", "number"],
-            ["members", "text"],
-        ];
-        for (let i = 0; i < fields.length; i++) {
-            const field = fields[i][0];
+        ui.inspector.appendChild(el("div", { className: "row" }, [
+            el("label", { text: "name" }),
+            field_input(row, "name", "text"),
+        ]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [
+            el("label", { text: "faction" }),
+            field_select(row, "faction", unique_values("faction")),
+        ]));
+        ui.inspector.appendChild(el("div", { className: "row" }, [
+            el("label", { text: "type" }),
+            field_select(row, "type", unique_values("type")),
+        ]));
+        const number_fields = ["cost", "chance_1944", "chance_1945"];
+        for (let i = 0; i < number_fields.length; i++) {
             ui.inspector.appendChild(el("div", { className: "row" }, [
-                el("label", { text: field }),
-                field_input(row, field, fields[i][1]),
+                el("label", { text: number_fields[i] }),
+                field_input(row, number_fields[i], "number"),
             ]));
+        }
+        ui.inspector.appendChild(el("div", { className: "row" }, [
+            el("label", { text: "members" }),
+            field_input(row, "members", "text"),
+        ]));
+        ui.inspector.appendChild(el("div", {
+            className: "muted",
+            text: "budget " + (row["category"] || "other"),
+        }));
+        if (row["scenarios"] && row["scenarios"].length) {
+            const bits = [];
+            for (let i = 0; i < row["scenarios"].length; i++) {
+                const use = row["scenarios"][i];
+                bits.push(use["scenario"] + (use["year"] ? " " + use["year"] : "") + " x" + String(use["count"]));
+            }
+            ui.inspector.appendChild(el("div", { className: "muted", text: "scenarios: " + bits.join(", ") }));
+        } else {
+            ui.inspector.appendChild(el("div", { className: "muted", text: "scenarios: none. it can still be rolled into a quick battle" }));
         }
         const bits = [];
         if (row["soldiers"]) {
@@ -224,8 +349,7 @@ export function mount_squad_studio(tool: SquadReview): void {
     function render_log(): void {
         ui.log.textContent = tool.activity_log.slice(-12).join("\n");
         ui.status.textContent = tool.status || (tool.focus_name || "squad data");
-        ui.error.textContent = tool.last_error || "";
-        ui.error.style.display = tool.last_error ? "block" : "none";
+        render_error_banner(ui, tool);
     }
 
     async function prepare_save(): Promise<void> {
@@ -240,14 +364,27 @@ export function mount_squad_studio(tool: SquadReview): void {
             refresh(true);
             return;
         }
-        const source = await source_for_game_data(state);
+        const source = await read_repo_game_data(state);
         if (source == null) {
-            tool.log_activity("could not read code/data/game_data.ts", "warn");
+            tool.log_activity("could not read code/data/game_data.ts from the connected folder", "warn");
+            refresh(true);
+            return;
+        }
+        const conflicts = baseline_conflicts(source, "squad_data", updates, SQUAD_FIELDS);
+        if (conflicts.length) {
+            tool.log_activity(conflicts.join("; "), "warn");
             refresh(true);
             return;
         }
         const patch = build_patch_from_rows(source, "squad_data", updates);
+        if (patch.warnings.length) {
+            tool.log_activity(patch.warnings.join("; "), "warn");
+            refresh(true);
+            return;
+        }
         state.pending_patch = patch;
+        state.pending_updates = updates;
+        state.pending_source = source;
         show_save_modal(ui.modal, ui.modal_body, patch);
     }
 
@@ -257,6 +394,25 @@ export function mount_squad_studio(tool: SquadReview): void {
             return;
         }
         try {
+            const source = await read_repo_game_data(state);
+            if (source == null) {
+                tool.log_activity("could not re-read code/data/game_data.ts before writing", "warn");
+                refresh(true);
+                return;
+            }
+            if (source !== state.pending_source) {
+                tool.log_activity("game_data.ts changed on disk after the diff was prepared; save cancelled", "warn");
+                ui.modal.classList.remove("open");
+                refresh(true);
+                return;
+            }
+            const conflicts = baseline_conflicts(source, "squad_data", state.pending_updates || [], SQUAD_FIELDS);
+            if (conflicts.length) {
+                tool.log_activity(conflicts.join("; "), "warn");
+                ui.modal.classList.remove("open");
+                refresh(true);
+                return;
+            }
             await write_game_data(state, patch.new_text);
             tool.commit_saved();
             tool.log_activity("saved squad_data rows to game_data.ts");
@@ -333,6 +489,9 @@ export function mount_squad_studio(tool: SquadReview): void {
         picker.appendChild(modes);
         ui.list = el("div", { className: "list" });
         picker.appendChild(ui.list);
+        ui.table_wrap = el("div", { className: "list" });
+        ui.table_wrap.style.maxHeight = "280px";
+        picker.appendChild(ui.table_wrap);
         panel.appendChild(picker);
 
         panel.appendChild(el("h2", { text: "Inspector" }));
@@ -405,6 +564,9 @@ export function mount_squad_studio(tool: SquadReview): void {
     }
 
     build();
+    const banner = mount_error_banner(panel, tool, () => refresh(true));
+    ui.error_banner = banner.banner;
+    ui.error_text = banner.text;
     resize_studio_canvas(tool, host);
     tool.studio_host = { refresh: () => refresh(false) };
     tool.log_activity("squad studio ready");
