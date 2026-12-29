@@ -52,24 +52,72 @@ body.data-tool-studio #twe {
   display: flex;
   width: 100%;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 body.data-tool-studio canvas {
   margin: 0;
   flex: 1 1 auto;
+  min-width: 0;
   width: auto !important;
   height: 100% !important;
   background: #2a2e32;
 }
+body.data-tool-studio.table-mode canvas {
+  display: none !important;
+}
+#data-tool-main {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  background: #181c20;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+body.data-tool-studio.table-mode #data-tool-main {
+  display: block;
+}
+#data-tool-main table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+#data-tool-main table.data-table th,
+#data-tool-main table.data-table td {
+  text-align: left;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+#data-tool-main table.data-table th {
+  position: sticky;
+  top: 0;
+  background: #14181c;
+  cursor: pointer;
+  color: var(--label);
+}
+#data-tool-main table.data-table tr.active td {
+  background: #345c80;
+  color: #fff;
+}
+#data-tool-main table.data-table tbody tr { cursor: pointer; }
+#data-tool-main table.data-table tbody tr:hover td { background: #1c2228; }
 #data-tool-panel {
-  width: 420px;
-  min-width: 320px;
-  max-width: 46vw;
+  flex: 0 0 380px;
+  width: 380px;
+  min-width: 380px;
+  max-width: 380px;
   height: 100%;
   overflow: auto;
   background: var(--header);
   border-left: 1px solid var(--border);
   box-sizing: border-box;
-  padding: 12px 12px 20px;
+  padding: 8px 10px 16px;
 }
 #data-tool-panel h1 {
   font-size: 15px;
@@ -106,25 +154,47 @@ body.data-tool-studio canvas {
 #data-tool-panel button.active, #data-tool-panel .filters button.active {
   background: var(--tab);
   border-color: var(--amber);
+  color: #fff;
+}
+#data-tool-panel .filters button {
+  padding: 2px 6px;
+  font-size: 11px;
 }
 #data-tool-panel .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #data-tool-panel .grow { flex: 1; min-width: 0; }
 #data-tool-panel .muted { color: var(--muted); font-size: 12px; }
 #data-tool-panel .list {
-  max-height: 220px;
+  max-height: 132px;
   overflow: auto;
 }
 #data-tool-panel .item, #data-tool-panel .change {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  padding: 4px 6px;
+  padding: 3px 6px;
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
+  white-space: nowrap;
 }
-#data-tool-panel .item.active, #data-tool-panel .item:hover { background: var(--card-alt); }
+#data-tool-panel .item span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#data-tool-panel .item:hover { background: var(--card-alt); }
+#data-tool-panel .item.active {
+  background: #345c80;
+  color: #fff;
+  outline: 1px solid var(--amber);
+}
+#data-tool-panel .item.active .muted { color: #d5e4f2; }
 #data-tool-panel .item.marked { box-shadow: inset 3px 0 0 var(--amber); }
+#data-tool-panel .field-error {
+  color: #ffd4d4;
+  font-size: 11px;
+  width: 100%;
+}
 #data-tool-panel .change { cursor: default; background: var(--card-alt); margin-bottom: 4px; }
 #data-tool-panel textarea.snippet {
   width: 100%;
@@ -418,12 +488,68 @@ export function render_error_banner(ui: any, tool: any): void {
 export function resize_studio_canvas(tool: any, host: any): void {
     const canvas = host.querySelector("canvas");
     const panel_el = G.document.getElementById("data-tool-panel");
-    const width = Math.max(320, G.innerWidth - (panel_el ? panel_el.offsetWidth : 420));
+    const width = Math.max(320, G.innerWidth - (panel_el ? panel_el.offsetWidth : 380));
     const height = Math.max(240, G.innerHeight);
     tool.resize_screen(width, height);
     if (canvas) {
         canvas.style.width = width + "px";
         canvas.style.height = height + "px";
+    }
+    const main = G.document.getElementById("data-tool-main");
+    if (main) {
+        main.style.width = width + "px";
+    }
+}
+
+export function ensure_main_table(): any {
+    const host = G.document.getElementById("twe") || G.document.body;
+    let main = G.document.getElementById("data-tool-main");
+    if (!main) {
+        main = G.document.createElement("div");
+        main.id = "data-tool-main";
+        const panel = G.document.getElementById("data-tool-panel");
+        if (panel) {
+            host.insertBefore(main, panel);
+        } else {
+            host.appendChild(main);
+        }
+    }
+    return main;
+}
+
+export function set_table_mode(on: boolean): void {
+    G.document.body.classList.toggle("table-mode", !!on);
+}
+
+export function scroll_row_into_view(container: any, item: any): void {
+    if (!container || !item) {
+        return;
+    }
+    const box = container.getBoundingClientRect();
+    const row = item.getBoundingClientRect();
+    if (row.top < box.top) {
+        container.scrollTop -= box.top - row.top;
+    } else if (row.bottom > box.bottom) {
+        container.scrollTop += row.bottom - box.bottom;
+    }
+}
+
+export function redraw_tool(tool: any): void {
+    if (tool && typeof tool.mark_dirty === "function") {
+        tool.mark_dirty();
+    }
+    if (tool && typeof tool.render === "function") {
+        tool.render();
+    }
+}
+
+export function notice_problem(tool: any, message: string): void {
+    tool.last_error = message;
+    if (typeof tool.log_activity === "function") {
+        tool.log_activity(message, "warn");
+    }
+    if (typeof tool.mark_dirty === "function") {
+        tool.mark_dirty();
     }
 }
 

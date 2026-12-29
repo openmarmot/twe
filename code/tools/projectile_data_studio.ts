@@ -15,12 +15,17 @@ import {
     connect_repo_folder,
     copy_text,
     el,
+    ensure_main_table,
     ensure_studio_shell,
     file_system_access_supported,
     mount_error_banner,
+    notice_problem,
     read_repo_game_data,
+    redraw_tool,
     render_error_banner,
     resize_studio_canvas,
+    scroll_row_into_view,
+    set_table_mode,
     show_save_modal,
     sync_tool_url,
     write_game_data,
@@ -67,7 +72,8 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             render_list();
             const active = G.document.activeElement;
             const typing = !!(active && ui.inspector.contains(active) && /^(input|textarea|select)$/i.test(active.tagName || ""));
-            if (!typing) {
+            if (!typing || state.force_inspector) {
+                state.force_inspector = false;
                 render_inspector();
             }
             render_pending();
@@ -101,14 +107,12 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         ui.armor_btn.textContent = tool.armor_guides ? "Armor lines on" : "Armor lines off";
         ui.count.textContent = String(tool.filtered_rows().length) + " of " + String(tool.rows.length) + " shown"
             + (tool.plotted.length ? " · " + String(tool.plotted.length) + " plotted" : "");
+        set_table_mode(tool.mode === "table");
     }
 
     function render_list(): void {
         ui.list.innerHTML = "";
         ui.list.style.display = tool.mode === "table" ? "none" : "block";
-        if (ui.table_wrap) {
-            ui.table_wrap.style.display = tool.mode === "table" ? "block" : "none";
-        }
         const rows = tool.filtered_rows();
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
@@ -128,13 +132,12 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
                 } else {
                     tool.plot_only(row["name"]);
                 }
+                redraw_tool(tool);
                 refresh(true);
             });
             ui.list.appendChild(item);
             if (row["name"] === tool.focus_name) {
-                const list_top = ui.list.getBoundingClientRect().top;
-                const item_top = item.getBoundingClientRect().top;
-                ui.list.scrollTop += item_top - list_top - 8;
+                scroll_row_into_view(ui.list, item);
             }
         }
         if (!rows.length) {
@@ -151,13 +154,19 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         if (field === "notes" || field === "name") {
             input.style.width = "100%";
         }
-        input.addEventListener("change", () => {
+        const apply = () => {
             const ok = tool.set_field(row["name"], field, input.value);
             if (!ok) {
                 input.value = String(row[field] == null ? "" : row[field]);
+            } else if (field === "name") {
+                state.force_inspector = true;
             }
-            tool.mark_dirty();
+            redraw_tool(tool);
             refresh(true);
+        };
+        input.addEventListener("change", apply);
+        input.addEventListener("paste", () => {
+            G.setTimeout(apply, 0);
         });
         return input;
     }
@@ -177,7 +186,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         }
         select.addEventListener("change", () => {
             tool.set_field(row["name"], field, select.value);
-            tool.mark_dirty();
+            redraw_tool(tool);
             refresh(true);
         });
         return select;
@@ -197,15 +206,23 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
     }
 
     function render_table(): void {
-        if (!ui.table_wrap) {
-            return;
-        }
-        ui.table_wrap.innerHTML = "";
+        const main = ensure_main_table();
+        main.innerHTML = "";
         if (tool.mode !== "table") {
             return;
         }
         const table = el("table", { className: "data-table" });
-        const headers = [["name", "name"], ["diameter", "mm"], ["use", "use"], ["0", "pen0"]];
+        const headers = [
+            ["name", "name"],
+            ["diameter", "mm"],
+            ["use", "use"],
+            ["contact_effect", "effect"],
+            ["0", "0"],
+            ["500", "500"],
+            ["1000", "1000"],
+            ["2000", "2000"],
+            ["5000", "5000"],
+        ];
         const head = el("tr");
         for (let i = 0; i < headers.length; i++) {
             const key = headers[i][0];
@@ -213,32 +230,46 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             const th = el("th", { text: label });
             th.addEventListener("click", () => {
                 tool.set_sort(key);
-                tool.mark_dirty();
+                redraw_tool(tool);
                 refresh(true);
             });
             head.appendChild(th);
         }
-        table.appendChild(head);
+        table.appendChild(el("thead")).appendChild(head);
+        const body = el("tbody");
         const rows = tool.filtered_rows();
+        let selected_row = null;
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
             const tr = el("tr", { className: row["name"] === tool.focus_name ? "active" : "" });
             tr.appendChild(el("td", { text: row["name"] }));
             tr.appendChild(el("td", { text: format_diameter(row["diameter_value"]) }));
             tr.appendChild(el("td", { text: row["use"] }));
-            tr.appendChild(el("td", { text: String(row["pen"] ? row["pen"][0] : row["0"]) }));
+            tr.appendChild(el("td", { text: row["contact_effect"] }));
+            tr.appendChild(el("td", { text: String(row["0"]) }));
+            tr.appendChild(el("td", { text: String(row["500"]) }));
+            tr.appendChild(el("td", { text: String(row["1000"]) }));
+            tr.appendChild(el("td", { text: String(row["2000"]) }));
+            tr.appendChild(el("td", { text: String(row["5000"]) }));
             tr.addEventListener("click", (ev: any) => {
                 if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
                     tool.plot_toggle(row["name"]);
                 } else {
                     tool.plot_only(row["name"]);
                 }
-                tool.mark_dirty();
+                redraw_tool(tool);
                 refresh(true);
             });
-            table.appendChild(tr);
+            body.appendChild(tr);
+            if (row["name"] === tool.focus_name) {
+                selected_row = tr;
+            }
         }
-        ui.table_wrap.appendChild(table);
+        table.appendChild(body);
+        main.appendChild(table);
+        if (selected_row) {
+            scroll_row_into_view(main, selected_row);
+        }
     }
 
     function render_inspector(): void {
@@ -248,7 +279,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             ui.inspector.appendChild(el("div", { className: "muted", text: "nothing selected" }));
             return;
         }
-        ui.inspector.appendChild(el("div", { text: row["name"] }));
+        ui.inspector.appendChild(el("div", { className: "inspector-title", text: row["name"] }));
         ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "name" }), field_input(row, "name")]));
         ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "diameter" }), field_input(row, "diameter")]));
         ui.inspector.appendChild(el("div", { className: "row" }, [el("label", { text: "use" }), field_select(row, "use", unique_values("use"))]));
@@ -284,6 +315,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             className: tool.plotted.indexOf(row["name"]) !== -1 ? "active" : "",
             onClick: () => {
                 tool.plot_toggle(row["name"]);
+                redraw_tool(tool);
                 refresh(true);
             },
         }));
@@ -299,6 +331,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             const undo = el("button", { text: "Undo" });
             undo.addEventListener("click", () => {
                 tool.undo_change(change.id);
+                redraw_tool(tool);
                 refresh(true);
             });
             ui.pending.appendChild(el("div", { className: "change" }, [
@@ -340,13 +373,13 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         }
         const conflicts = baseline_conflicts(source, "projectile_data", updates, PROJECTILE_FIELDS);
         if (conflicts.length) {
-            tool.log_activity(conflicts.join("; "), "warn");
+            notice_problem(tool, conflicts.join("; "));
             refresh(true);
             return;
         }
         const patch = build_patch_from_rows(source, "projectile_data", updates);
         if (patch.warnings.length) {
-            tool.log_activity(patch.warnings.join("; "), "warn");
+            notice_problem(tool, patch.warnings.join("; "));
             refresh(true);
             return;
         }
@@ -369,14 +402,14 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
                 return;
             }
             if (source !== state.pending_source) {
-                tool.log_activity("game_data.ts changed on disk after the diff was prepared; save cancelled", "warn");
+                notice_problem(tool, "game_data.ts changed on disk after the diff was prepared; save cancelled");
                 ui.modal.classList.remove("open");
                 refresh(true);
                 return;
             }
             const conflicts = baseline_conflicts(source, "projectile_data", state.pending_updates || [], PROJECTILE_FIELDS);
             if (conflicts.length) {
-                tool.log_activity(conflicts.join("; "), "warn");
+                notice_problem(tool, conflicts.join("; "));
                 ui.modal.classList.remove("open");
                 refresh(true);
                 return;
@@ -400,6 +433,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             btn.addEventListener("click", () => {
                 apply(value);
                 tool.scroll = 0;
+                redraw_tool(tool);
                 refresh(true);
             });
             map[value] = btn;
@@ -424,6 +458,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         ui.search.addEventListener("input", () => {
             tool.filter_text = ui.search.value;
             tool.scroll = 0;
+            redraw_tool(tool);
             refresh(true);
         });
         picker.appendChild(ui.search);
@@ -446,6 +481,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             text: "Armor lines on",
             onClick: () => {
                 tool.armor_guides = !tool.armor_guides;
+                redraw_tool(tool);
                 refresh(true);
             },
         });
@@ -454,15 +490,13 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             text: "Plot shown",
             onClick: () => {
                 tool.plot_visible();
+                redraw_tool(tool);
                 refresh(true);
             },
         }));
         picker.appendChild(modes);
         ui.list = el("div", { className: "list" });
         picker.appendChild(ui.list);
-        ui.table_wrap = el("div", { className: "list" });
-        ui.table_wrap.style.maxHeight = "280px";
-        picker.appendChild(ui.table_wrap);
         panel.appendChild(picker);
 
         panel.appendChild(el("h2", { text: "Inspector" }));
@@ -479,6 +513,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             text: "Undo All",
             onClick: () => {
                 tool.undo_all();
+                redraw_tool(tool);
                 refresh(true);
             },
         });
@@ -542,6 +577,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
     tool.studio_host = { refresh: () => refresh(false) };
     tool.log_activity("projectile studio ready");
     refresh(true);
+    ensure_main_table();
     G.addEventListener("resize", () => resize_studio_canvas(tool, host));
     void PROJECTILE_FIELDS;
 }

@@ -2407,11 +2407,13 @@ export class SquadReview {
         if (field === "name") {
             const next = String(value == null ? "" : value).trim();
             if (next === "") {
-                this.log_activity("name cannot be empty", "warn");
+                this.last_error = "name cannot be empty";
+                this.log_activity(this.last_error, "warn");
                 return false;
             }
             if (next !== row["name"] && this.by_name[next]) {
-                this.log_activity("a squad named " + next + " already exists", "warn");
+                this.last_error = "a squad named " + next + " already exists";
+                this.log_activity(this.last_error, "warn");
                 return false;
             }
             const previous = row["name"];
@@ -2421,13 +2423,15 @@ export class SquadReview {
         } else if (field === "cost" || field === "chance_1944" || field === "chance_1945") {
             const number = this.parse_number(value);
             if (number === null) {
-                this.log_activity(field + " must be a number", "warn");
+                this.last_error = field + " must be a number";
+                this.log_activity(this.last_error, "warn");
                 return false;
             }
             if ((field === "chance_1944" || field === "chance_1945") && (number < 0 || number > 100)) {
                 const baseline = this.baseline[row["loaded_name"]];
                 if (!baseline || baseline[field] !== number) {
-                    this.log_activity(field + " must stay between 0 and 100", "warn");
+                    this.last_error = field + " must stay between 0 and 100";
+                    this.log_activity(this.last_error, "warn");
                     return false;
                 }
             }

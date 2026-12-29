@@ -14,12 +14,17 @@ import {
     connect_repo_folder,
     copy_text,
     el,
+    ensure_main_table,
     ensure_studio_shell,
     file_system_access_supported,
     mount_error_banner,
+    notice_problem,
     read_repo_game_data,
+    redraw_tool,
     render_error_banner,
     resize_studio_canvas,
+    scroll_row_into_view,
+    set_table_mode,
     show_save_modal,
     sync_tool_url,
     write_game_data,
@@ -65,7 +70,8 @@ export function mount_squad_studio(tool: SquadReview): void {
             render_list();
             const active = G.document.activeElement;
             const typing = !!(active && ui.inspector.contains(active) && /^(input|textarea|select)$/i.test(active.tagName || ""));
-            if (!typing) {
+            if (!typing || state.force_inspector) {
+                state.force_inspector = false;
                 render_inspector();
             }
             render_pending();
@@ -89,8 +95,12 @@ export function mount_squad_studio(tool: SquadReview): void {
         set_active(ui.category_buttons, tool.filter_category);
         set_active(ui.year_buttons, tool.filter_year);
         set_active(ui.mode_buttons, tool.mode);
+        if (ui.category_select && G.document.activeElement !== ui.category_select) {
+            ui.category_select.value = tool.filter_category;
+        }
         ui.count.textContent = String(tool.filtered_rows().length) + " of " + String(tool.rows.length) + " shown"
-            + (tool.compared.length ? " · " + String(tool.compared.length) + " compared" : "");
+            + (tool.compared.length > 1 ? " · " + String(tool.compared.length) + " compared" : "");
+        set_table_mode(tool.mode === "table");
     }
 
     function set_active(map: any, value: string): void {
@@ -103,9 +113,6 @@ export function mount_squad_studio(tool: SquadReview): void {
     function render_list(): void {
         ui.list.innerHTML = "";
         ui.list.style.display = tool.mode === "table" ? "none" : "block";
-        if (ui.table_wrap) {
-            ui.table_wrap.style.display = tool.mode === "table" ? "block" : "none";
-        }
         const rows = tool.filtered_rows();
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
@@ -122,13 +129,12 @@ export function mount_squad_studio(tool: SquadReview): void {
                 } else {
                     tool.show_only(row["key"]);
                 }
+                redraw_tool(tool);
                 refresh(true);
             });
             ui.list.appendChild(item);
             if (row["key"] === tool.focus_name) {
-                const list_top = ui.list.getBoundingClientRect().top;
-                const item_top = item.getBoundingClientRect().top;
-                ui.list.scrollTop += item_top - list_top - 8;
+                scroll_row_into_view(ui.list, item);
             }
         }
         if (!rows.length) {
@@ -145,15 +151,19 @@ export function mount_squad_studio(tool: SquadReview): void {
             input.value = row["members_disk"] || row["members_text"] || "";
             input.style.width = "100%";
         }
-        input.addEventListener("change", () => {
-            const previous = input.value;
+        const apply = () => {
             const ok = tool.set_field(row["name"], field, input.value);
             if (!ok) {
                 input.value = field === "members" ? (row["members_disk"] || "") : String(row[field] == null ? "" : row[field]);
-                void previous;
+            } else if (field === "name") {
+                state.force_inspector = true;
             }
-            tool.mark_dirty();
+            redraw_tool(tool);
             refresh(true);
+        };
+        input.addEventListener("change", apply);
+        input.addEventListener("paste", () => {
+            G.setTimeout(apply, 0);
         });
         return input;
     }
@@ -173,7 +183,7 @@ export function mount_squad_studio(tool: SquadReview): void {
         }
         select.addEventListener("change", () => {
             tool.set_field(row["name"], field, select.value);
-            tool.mark_dirty();
+            redraw_tool(tool);
             refresh(true);
         });
         return select;
@@ -193,10 +203,8 @@ export function mount_squad_studio(tool: SquadReview): void {
     }
 
     function render_table(): void {
-        if (!ui.table_wrap) {
-            return;
-        }
-        ui.table_wrap.innerHTML = "";
+        const main = ensure_main_table();
+        main.innerHTML = "";
         if (tool.mode !== "table") {
             return;
         }
@@ -217,13 +225,15 @@ export function mount_squad_studio(tool: SquadReview): void {
             const th = el("th", { text: label });
             th.addEventListener("click", () => {
                 tool.set_sort(key);
-                tool.mark_dirty();
+                redraw_tool(tool);
                 refresh(true);
             });
             head.appendChild(th);
         }
-        table.appendChild(head);
+        table.appendChild(el("thead")).appendChild(head);
+        const body = el("tbody");
         const rows = tool.filtered_rows();
+        let selected_row = null;
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
             const tr = el("tr", { className: row["key"] === tool.focus_name ? "active" : "" });
@@ -240,12 +250,19 @@ export function mount_squad_studio(tool: SquadReview): void {
                 } else {
                     tool.show_only(row["key"]);
                 }
-                tool.mark_dirty();
+                redraw_tool(tool);
                 refresh(true);
             });
-            table.appendChild(tr);
+            body.appendChild(tr);
+            if (row["key"] === tool.focus_name) {
+                selected_row = tr;
+            }
         }
-        ui.table_wrap.appendChild(table);
+        table.appendChild(body);
+        main.appendChild(table);
+        if (selected_row) {
+            scroll_row_into_view(main, selected_row);
+        }
     }
 
     function render_inspector(): void {
@@ -255,7 +272,7 @@ export function mount_squad_studio(tool: SquadReview): void {
             ui.inspector.appendChild(el("div", { className: "muted", text: "nothing selected" }));
             return;
         }
-        ui.inspector.appendChild(el("div", { text: row["name"] }));
+        ui.inspector.appendChild(el("div", { className: "inspector-title", text: row["name"] }));
         ui.inspector.appendChild(el("div", { className: "row" }, [
             el("label", { text: "name" }),
             field_input(row, "name", "text"),
@@ -315,6 +332,7 @@ export function mount_squad_studio(tool: SquadReview): void {
             className: tool.compared.indexOf(row["key"]) !== -1 ? "active" : "",
             onClick: () => {
                 tool.show_toggle(row["key"]);
+                redraw_tool(tool);
                 refresh(true);
             },
         });
@@ -331,6 +349,7 @@ export function mount_squad_studio(tool: SquadReview): void {
             const undo = el("button", { text: "Undo" });
             undo.addEventListener("click", () => {
                 tool.undo_change(change.id);
+                redraw_tool(tool);
                 refresh(true);
             });
             ui.pending.appendChild(el("div", { className: "change" }, [
@@ -372,13 +391,13 @@ export function mount_squad_studio(tool: SquadReview): void {
         }
         const conflicts = baseline_conflicts(source, "squad_data", updates, SQUAD_FIELDS);
         if (conflicts.length) {
-            tool.log_activity(conflicts.join("; "), "warn");
+            notice_problem(tool, conflicts.join("; "));
             refresh(true);
             return;
         }
         const patch = build_patch_from_rows(source, "squad_data", updates);
         if (patch.warnings.length) {
-            tool.log_activity(patch.warnings.join("; "), "warn");
+            notice_problem(tool, patch.warnings.join("; "));
             refresh(true);
             return;
         }
@@ -401,14 +420,14 @@ export function mount_squad_studio(tool: SquadReview): void {
                 return;
             }
             if (source !== state.pending_source) {
-                tool.log_activity("game_data.ts changed on disk after the diff was prepared; save cancelled", "warn");
+                notice_problem(tool, "game_data.ts changed on disk after the diff was prepared; save cancelled");
                 ui.modal.classList.remove("open");
                 refresh(true);
                 return;
             }
             const conflicts = baseline_conflicts(source, "squad_data", state.pending_updates || [], SQUAD_FIELDS);
             if (conflicts.length) {
-                tool.log_activity(conflicts.join("; "), "warn");
+                notice_problem(tool, conflicts.join("; "));
                 ui.modal.classList.remove("open");
                 refresh(true);
                 return;
@@ -432,6 +451,7 @@ export function mount_squad_studio(tool: SquadReview): void {
             btn.addEventListener("click", () => {
                 apply(value);
                 tool.scroll = 0;
+                redraw_tool(tool);
                 refresh(true);
             });
             map[value] = btn;
@@ -457,6 +477,7 @@ export function mount_squad_studio(tool: SquadReview): void {
         ui.search.addEventListener("input", () => {
             tool.filter_text = ui.search.value;
             tool.scroll = 0;
+            redraw_tool(tool);
             refresh(true);
         });
         picker.appendChild(ui.search);
@@ -470,11 +491,18 @@ export function mount_squad_studio(tool: SquadReview): void {
             tool.filter_year = value;
         });
         picker.appendChild(years);
-        const categories = el("div", { className: "row filters" });
-        ui.category_buttons = add_filter_buttons(categories, CATEGORY_ORDER, () => tool.filter_category, (value) => {
-            tool.filter_category = value;
+        ui.category_select = el("select");
+        for (let i = 0; i < CATEGORY_ORDER.length; i++) {
+            ui.category_select.appendChild(el("option", { value: CATEGORY_ORDER[i], text: CATEGORY_ORDER[i] }));
+        }
+        ui.category_select.addEventListener("change", () => {
+            tool.filter_category = ui.category_select.value;
+            tool.scroll = 0;
+            redraw_tool(tool);
+            refresh(true);
         });
-        picker.appendChild(categories);
+        picker.appendChild(ui.category_select);
+        ui.category_buttons = {};
         const modes = el("div", { className: "row filters" });
         ui.mode_buttons = add_filter_buttons(modes, ["roster", "table"], () => tool.mode, (value) => {
             tool.mode = value;
@@ -483,15 +511,13 @@ export function mount_squad_studio(tool: SquadReview): void {
             text: "Compare shown",
             onClick: () => {
                 tool.compare_visible();
+                redraw_tool(tool);
                 refresh(true);
             },
         }));
         picker.appendChild(modes);
         ui.list = el("div", { className: "list" });
         picker.appendChild(ui.list);
-        ui.table_wrap = el("div", { className: "list" });
-        ui.table_wrap.style.maxHeight = "280px";
-        picker.appendChild(ui.table_wrap);
         panel.appendChild(picker);
 
         panel.appendChild(el("h2", { text: "Inspector" }));
@@ -508,6 +534,7 @@ export function mount_squad_studio(tool: SquadReview): void {
             text: "Undo All",
             onClick: () => {
                 tool.undo_all();
+                redraw_tool(tool);
                 refresh(true);
             },
         });
@@ -571,6 +598,7 @@ export function mount_squad_studio(tool: SquadReview): void {
     tool.studio_host = { refresh: () => refresh(false) };
     tool.log_activity("squad studio ready");
     refresh(true);
+    ensure_main_table();
     G.addEventListener("resize", () => resize_studio_canvas(tool, host));
     void SQUAD_FIELDS;
 }

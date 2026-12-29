@@ -1670,11 +1670,13 @@ export class ProjectileReview {
         if (field === "name") {
             const next = String(value == null ? "" : value).trim();
             if (next === "") {
-                this.log_activity("name cannot be empty", "warn");
+                this.last_error = "name cannot be empty";
+                this.log_activity(this.last_error, "warn");
                 return false;
             }
             if (next !== row["name"] && this.by_name[next]) {
-                this.log_activity("a round named " + next + " already exists", "warn");
+                this.last_error = "a round named " + next + " already exists";
+                this.log_activity(this.last_error, "warn");
                 return false;
             }
             const previous = row["name"];
@@ -1686,7 +1688,8 @@ export class ProjectileReview {
         } else {
             const number = this.parse_number(value);
             if (number === null) {
-                this.log_activity(field + " must be a number", "warn");
+                this.last_error = field + " must be a number";
+                this.log_activity(this.last_error, "warn");
                 return false;
             }
             row[field] = number;
