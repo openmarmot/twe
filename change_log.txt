@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 29 2026
+- README lists the Soviet M4A2 Sherman, corrects Sd.kfz.251/21 and Zis 5 Truck, and notes that master is the TypeScript game
 - German Panzer VI Ausf E camo1 squad now fields german_panzer_vi_ausf_e_camo1
 - projectile tool studio plots rounds with a plain click and removes them with a second click, marks plotted rounds in their curve colors, inspects from chart legend or plotted chips, and can clear every plotted round at once
 - projectile plot colors stay with each round after another curve is removed, list text stays readable on the dark studio, and table mode can unplot a round from the inspector or a chip ×
