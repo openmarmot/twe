@@ -2,6 +2,7 @@ TWE Project : Change Log
 
 -------------------------------
 December 28 2026
+- image tool is a side-by-side studio with on-screen TypeScript offsets, pending-change undo, and optional File System Access saves
 - normalized newly added 0_not_finished kinetic AP penetration tables onto the finished-cannon game-unit columns (1000 = 500 m, 2000 = 1000 m); HEAT stays flat and pre-existing finished rows are unchanged
 - added 37 mm Gun M3, 40 mm Bofors M1, and 152 mm ML-20 with placeholder sprites in 0_not_finished; the M3 uses the existing 37 mm M51B1/M63 rounds, the ML-20 uses OF-540/BR-540, the Bofors 40 mm Mk II HE-T and M81A1 AP-T are in, and the guns stay out of squads until the art is finished
 - added Flakzwilling 43, Il-2M3, and Pe-2 with placeholder sprites in 0_not_finished; the twin 3.7 cm Flak 43, VYa-23, Berezin UB, ShKAS, AM-38F, and M-105PF are in, and the vehicles stay out of squads until the art is finished

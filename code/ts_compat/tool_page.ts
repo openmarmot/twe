@@ -73,6 +73,7 @@ export async function run_tool(name: string): Promise<void> {
         return;
     }
     if (name === "image_tool") {
+        await load_definition_sources(list);
         const os_shim = await import("./os_shim.js");
         const pygame = await import("./pygame_shim.js");
         await os_shim.prepare_browser_assets();

@@ -17,6 +17,12 @@
       outline: none;
       border: none;
     }
+    body.image-tool-studio,
+    body.image-tool-studio #twe {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
     canvas,
     canvas:focus,
     canvas:focus-visible {
@@ -54,6 +60,7 @@
       var argv = ["twe"];
       if (tool === "image_tool") {
         argv.push(query.get("object") || "german_stug_iii_ausf_g");
+        document.body.classList.add("image-tool-studio");
       }
       window.process = {
         argv: argv,

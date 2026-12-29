@@ -12,7 +12,8 @@
  * smoke_offset, parented to that turret. A vehicle that leaves tracks
  * gets a tank_tracks sprite on tracks_left_offset and tracks_right_offset.
  *
- * Press 1 to print the lines to paste into the object def.
+ * Browser: play.html?tool=image_tool&object=... opens the side-by-side studio.
+ * Node: press 1 to print the TypeScript lines to paste into the object def.
  *
  * Usage (from code/tools, code/, or the repo root):
  *     node ts_build/code/tools/image_tool.js german_stug_iii_ausf_g
@@ -28,9 +29,20 @@ import { py_floordiv, py_int, py_mod } from "../ts_compat/python_semantics.js";
 import { py_bool, py_getattr, py_hasattr, py_in, py_min_key, py_round, py_sorted } from "../ts_compat/py_runtime.js";
 import { pygame, pump_frames } from "../ts_compat/tools_pygame.js";
 import { OBJECT_REGISTRY } from "../engine/object_registry.js";
+import { NOT_FINISHED_VEHICLES } from "../engine/object_defs/vehicles/register_vehicles.js";
 // Python imports world_builder inside load_object_def and main. The binding
 // is only read from those functions. Loading it registers the object defs.
 import * as world_builder from "../engine/world_builder.js";
+import {
+    PartState,
+    PendingChange,
+    clone_pair,
+    collect_pending_changes,
+    generate_snippet,
+    revert_all_parts,
+    ts_number,
+    ts_pair,
+} from "./image_tool_patcher.js";
 
 const REGISTER_RE = "(?:@)?register_object\\(\\s*[\"']([^\"']+)[\"']\\s*\\)";
 
@@ -185,6 +197,18 @@ export class ImageTool {
     view_adjust_minimum: number;
     view_adjust: number;
     view_adjustment: number;
+    studio_mode: boolean;
+    pan: number[];
+    pan_drag: any;
+    space_held: boolean;
+    show_grid: boolean;
+    show_crew: boolean;
+    baseline: PartState[];
+    activity_log: string[];
+    studio_host: any;
+    spin_playing: boolean;
+    spin_speed: number;
+    loaded_world: any;
 
     constructor(screen_size: any) {
         // called by World.__init__
@@ -287,6 +311,19 @@ export class ImageTool {
         this.view_adjust = this.view_adjust_minimum;
         this.view_adjustment = 400;
 
+        this.studio_mode = typeof (globalThis as any).document !== "undefined";
+        this.pan = [0, 0];
+        this.pan_drag = null;
+        this.space_held = false;
+        this.show_grid = true;
+        this.show_crew = true;
+        this.baseline = [];
+        this.activity_log = [];
+        this.studio_host = null;
+        this.spin_playing = false;
+        this.spin_speed = 45;
+        this.loaded_world = null;
+
         // load all images. object_defs is the source of truth (typically
         // an images/ folder next to each object). code/images is a
         // fallback for sprites that have not been moved yet.
@@ -311,6 +348,7 @@ export class ImageTool {
         obj.bound_radius = bound_radius;
         obj.role_name = role_name;
         obj.config_attr = config_attr;
+        obj.part_id = kind + ":" + label;
         if (def_position_offset !== null && def_position_offset !== undefined) {
             obj.def_position_offset = [def_position_offset[0], def_position_offset[1]];
         }
@@ -344,6 +382,8 @@ export class ImageTool {
                 offset,
                 config_attr,
             );
+            img.identity = turret.world_builder_identity || parent.identity || "";
+            img.part_id = "smoke:" + img.identity + ":" + name;
             this.warn_missing_images(img);
         }
     }
@@ -376,6 +416,8 @@ export class ImageTool {
                 offset,
                 config_attr,
             );
+            img.identity = vehicle.world_builder_identity || this.object_type;
+            img.part_id = "track:" + side;
             this.warn_missing_images(img);
         }
     }
@@ -481,32 +523,32 @@ export class ImageTool {
     }
 
     config_lines(obj: any): string[] {
-        // the def lines for the selected part
+        // the def lines for the selected part, as TypeScript
         const lines = [];
         if (py_bool(obj.config_attr) && obj.local_offset !== null) {
-            lines.push(obj.config_attr + " = " + this.format_pair(obj.local_offset));
+            lines.push(obj.config_attr + " = " + ts_pair(obj.local_offset) + ";");
             return lines;
         }
         if ((obj.kind === "turret" || obj.kind === "rotor") && obj.local_offset !== null) {
-            lines.push("z.ai.position_offset = " + this.format_pair(obj.local_offset));
+            lines.push("z.ai.position_offset = " + ts_pair(obj.local_offset) + ";");
         }
         if (obj.kind === "crew" && obj.local_offset !== null) {
-            lines.push("role.seat_offset = " + this.format_pair(obj.local_offset));
-            lines.push("role.seat_rotation = " + round_text(obj.rotation_angle, 1));
+            lines.push("role.seat_offset = " + ts_pair(obj.local_offset) + ";");
+            lines.push("role.seat_rotation = " + ts_number(obj.rotation_angle) + ";");
             return lines;
         }
         if (obj.kind === "bound_circle" && obj.local_offset !== null) {
             const radius = obj.bound_radius;
             lines.push(
-                "z.bounding_circles.append([" + this.format_pair(obj.local_offset) + ", " + String(radius) + "])"
+                "z.bounding_circles.push([" + ts_pair(obj.local_offset) + ", " + ts_number(radius) + "]);"
             );
             return lines;
         }
         if (py_in(PIVOT_KINDS, obj.kind)) {
-            lines.push("z.image_rotation_offset = " + this.format_pair(obj.image_rotation_offset));
+            lines.push("z.image_rotation_offset = " + ts_pair(obj.image_rotation_offset) + ";");
         }
         if (obj.kind === "base" && obj.def_position_offset !== null && obj === this.base_object) {
-            lines.push("z.ai.position_offset = " + this.format_pair(obj.def_position_offset));
+            lines.push("z.ai.position_offset = " + ts_pair(obj.def_position_offset) + ";");
         }
         return lines;
     }
@@ -674,10 +716,38 @@ export class ImageTool {
         return "[" + round_text(pair[0], 1) + ", " + round_text(pair[1], 1) + "]";
     }
 
+    typing_in_field(): boolean {
+        const doc = (globalThis as any).document;
+        if (!doc || !doc.activeElement) {
+            return false;
+        }
+        const tag = String(doc.activeElement.tagName || "").toLowerCase();
+        return tag === "input" || tag === "textarea" || tag === "select";
+    }
+
+    pointer_on_canvas(pos: number[]): boolean {
+        if (!pos) {
+            return false;
+        }
+        return pos[0] >= 0 && pos[1] >= 0 && pos[0] < this.screen_size[0] && pos[1] < this.screen_size[1];
+    }
+
     handle_key(event: any): void {
+        if (this.typing_in_field()) {
+            return;
+        }
         const key = event.key;
         if (key === pygame.K_ESCAPE) {
+            if (this.studio_mode) {
+                this.pivot_set_mode = false;
+                this.spin_playing = false;
+                return;
+            }
             this.quit = true;
+            return;
+        }
+        if (key === pygame.K_SPACE) {
+            this.space_held = true;
             return;
         }
         if (key === pygame.K_w || key === pygame.K_UP) {
@@ -735,6 +805,17 @@ export class ImageTool {
     }
 
     handle_mouse_down(event: any): void {
+        if (!this.pointer_on_canvas(event.pos)) {
+            return;
+        }
+        if (event.button === 2 || (event.button === 1 && this.space_held)) {
+            this.pan_drag = {
+                x: event.pos[0],
+                y: event.pos[1],
+                pan: [this.pan[0], this.pan[1]],
+            };
+            return;
+        }
         if (event.button === 1) {
             if (this.pivot_set_mode) {
                 this.set_selected_pivot(this.get_mouse_world_coords());
@@ -759,12 +840,21 @@ export class ImageTool {
     }
 
     handle_mouse_up(event: any): void {
-        if (event.button === 1) {
+        if (event.button === 1 || event.button === 2) {
             this.drag_object = null;
+            this.pan_drag = null;
         }
     }
 
     handle_mouse_motion(): void {
+        if (this.pan_drag !== null) {
+            const mouse = pygame.mouse.get_pos();
+            this.pan = [
+                this.pan_drag.pan[0] + (mouse[0] - this.pan_drag.x),
+                this.pan_drag.pan[1] + (mouse[1] - this.pan_drag.y),
+            ];
+            return;
+        }
         if (this.drag_object === null || this.pivot_set_mode) {
             return;
         }
@@ -791,6 +881,9 @@ export class ImageTool {
             } else if (event.type === pygame.MOUSEMOTION) {
                 this.handle_mouse_motion();
             } else if (event.type === pygame.MOUSEWHEEL) {
+                if (!this.pointer_on_canvas(event.pos || pygame.mouse.get_pos())) {
+                    continue;
+                }
                 if (event.y > 0) {
                     this.zoom_in();
                 } else if (event.y < 0) {
@@ -886,6 +979,9 @@ export class ImageTool {
         if (obj.kind === "smoke" && this.show_smoke === false) {
             return false;
         }
+        if (obj.kind === "crew" && this.show_crew === false) {
+            return false;
+        }
         return true;
     }
 
@@ -935,9 +1031,6 @@ export class ImageTool {
                 const size = image.get_size();
                 const w = size[0];
                 const h = size[1];
-                if (w !== h) {
-                    console.log("Alert: Image " + name + " is not square (width: " + w + ", height: " + h + ")");
-                }
                 this.images[name] = image;
                 loaded += 1;
             }
@@ -966,6 +1059,7 @@ export class ImageTool {
         this.object_type = object_type;
         this.object_name = wo.name || object_type;
         this.collision_radius = wo.collision_radius;
+        this.loaded_world = wo;
         pygame.display.set_caption("TWE Image Tool - " + this.object_name);
 
         const used_labels = new Set<string>();
@@ -982,6 +1076,8 @@ export class ImageTool {
             null,
             py_getattr(wo.ai, "position_offset", null, true),
         );
+        base.identity = wo.world_builder_identity || object_type;
+        base.part_id = "base:" + base.identity;
         this.base_object = base;
         this.warn_missing_images(base);
         this.add_tracks(wo, base, used_labels);
@@ -1004,6 +1100,8 @@ export class ImageTool {
                     null,
                     offset,
                 );
+                img.identity = turret.world_builder_identity || label;
+                img.part_id = "turret:" + img.identity + ":" + String(i);
                 turret_map.set(turret, img);
                 this.warn_missing_images(img);
                 this.add_turret_smoke(turret, img, used_labels);
@@ -1032,6 +1130,8 @@ export class ImageTool {
                     null,
                     offset,
                 );
+                img.identity = rotor.world_builder_identity || label;
+                img.part_id = "rotor:" + img.identity + ":" + String(i);
                 this.warn_missing_images(img);
             }
         }
@@ -1048,7 +1148,7 @@ export class ImageTool {
                     parent = turret_map.has(role.turret) ? turret_map.get(role.turret) : base;
                 }
                 const label = this.unique_label("crew " + role.role_name, used_labels);
-                this.add_image_object(
+                const crew = this.add_image_object(
                     [crew_image],
                     "crew",
                     label,
@@ -1061,6 +1161,8 @@ export class ImageTool {
                     null,
                     role.seat_offset,
                 );
+                crew.identity = wo.world_builder_identity || object_type;
+                crew.part_id = "crew:" + role.role_name + ":" + String(i);
             }
         }
 
@@ -1070,7 +1172,7 @@ export class ImageTool {
             const radius = circle[1];
             const image_name = this.ensure_bound_circle_image(radius);
             const label = this.unique_label("bound r" + String(py_int(radius)), used_labels);
-            this.add_image_object(
+            const circle_obj = this.add_image_object(
                 [image_name],
                 "bound_circle",
                 label,
@@ -1083,6 +1185,9 @@ export class ImageTool {
                 null,
                 offset,
             );
+            circle_obj.identity = wo.world_builder_identity || object_type;
+            circle_obj.bound_index = i;
+            circle_obj.part_id = "bound:" + String(i);
         }
 
         if (py_bool(this.image_objects)) {
@@ -1090,7 +1195,8 @@ export class ImageTool {
             this.selected_object = this.image_objects[0];
         }
 
-        console.log("loaded", object_type, "parts:", this.image_objects.length);
+        this.capture_baseline();
+        this.log_activity("loaded " + object_type + " · " + String(this.image_objects.length) + " parts");
         return true;
     }
 
@@ -1116,6 +1222,12 @@ export class ImageTool {
     notify(text: string): void {
         this.notice = text;
         this.notice_until = this.elapsed + 2.4;
+        if (this.studio_mode) {
+            this.activity_log.push(text);
+            if (this.activity_log.length > 40) {
+                this.activity_log.shift();
+            }
+        }
     }
 
     nudge_selected(dx: number, dy: number): void {
@@ -1123,11 +1235,39 @@ export class ImageTool {
         if (obj === null) {
             return;
         }
-        const step = (pygame.key.get_mods() & pygame.KMOD_SHIFT) ? 5 : 1;
+        const step = (pygame.key.get_mods() & pygame.KMOD_SHIFT) ? 0.1 : 1;
+        this.nudge_selected_by(dx * step, dy * step);
+    }
+
+    nudge_selected_by(dx: number, dy: number): void {
+        const obj = this.selected_object;
+        if (obj === null) {
+            return;
+        }
         this.place_object(obj, [
-            obj.world_coords[0] + dx * step,
-            obj.world_coords[1] + dy * step,
+            obj.world_coords[0] + dx,
+            obj.world_coords[1] + dy,
         ]);
+    }
+
+    nudge_selected_offset(dx: number, dy: number): void {
+        const obj = this.selected_object;
+        if (obj === null) {
+            return;
+        }
+        if (obj.kind === "base") {
+            if (obj.def_position_offset !== null) {
+                obj.def_position_offset = [
+                    obj.def_position_offset[0] + dx,
+                    obj.def_position_offset[1] + dy,
+                ];
+            }
+            return;
+        }
+        if (obj.local_offset === null) {
+            return;
+        }
+        this.set_selected_pair("offset", obj.local_offset[0] + dx, obj.local_offset[1] + dy);
     }
 
     offset_to_world(parent: any, offset: number[]): number[] {
@@ -1254,86 +1394,23 @@ export class ImageTool {
         return false;
     }
 
+    current_snippet(): string {
+        return generate_snippet(this.object_type, this.object_name, this.part_states());
+    }
+
     print_offsets(): void {
         if (this.selected_object === null && !py_bool(this.image_objects)) {
             return;
         }
-        console.log("----------------------------------");
-        console.log("object:", this.object_type, this.object_name);
+        const snippet = this.current_snippet();
+        if (!this.studio_mode) {
+            console.log(snippet);
+        }
         if (this.preview_rotated()) {
-            console.log("warning: set rotation to 0 before copying image_rotation_offset");
+            this.log_activity("warning: set rotation to 0 before copying image_rotation_offset", "warn");
         }
-        console.log("position offsets stay parent-relative while you preview a spin");
-        console.log("----------------------------------");
-
-        for (let i = 0; i < this.image_objects.length; i++) {
-            const obj = this.image_objects[i];
-            if (!py_in(PIVOT_KINDS, obj.kind)) {
-                continue;
-            }
-            console.log("[" + obj.kind + "]", obj.label, "(" + obj.image_list[obj.image_index] + ")");
-            console.log("z.image_rotation_offset = " + this.format_pair(obj.image_rotation_offset));
-            if (obj.kind === "base" && obj.def_position_offset !== null && obj === this.base_object) {
-                console.log("z.ai.position_offset = " + this.format_pair(obj.def_position_offset));
-            }
-            if ((obj.kind === "turret" || obj.kind === "rotor") && obj.local_offset !== null) {
-                console.log("z.ai.position_offset = " + this.format_pair(obj.local_offset));
-            }
-            for (let c = 0; c < this.image_objects.length; c++) {
-                const child = this.image_objects[c];
-                if (child.kind !== "smoke" || child.offset_parent !== obj) {
-                    continue;
-                }
-                if (child.local_offset === null || !py_bool(child.config_attr)) {
-                    continue;
-                }
-                console.log(child.config_attr + " = " + this.format_pair(child.local_offset));
-            }
-            console.log("");
-        }
-
-        for (let i = 0; i < this.image_objects.length; i++) {
-            const obj = this.image_objects[i];
-            if (obj.kind !== "crew" || obj.local_offset === null) {
-                continue;
-            }
-            console.log("[crew]", obj.role_name || obj.label);
-            console.log("role.seat_offset = " + this.format_pair(obj.local_offset));
-            console.log("role.seat_rotation = " + round_text(obj.rotation_angle, 1));
-            console.log("");
-        }
-
-        const tracks = [];
-        for (let i = 0; i < this.image_objects.length; i++) {
-            const obj = this.image_objects[i];
-            if (obj.kind === "track" && obj.local_offset !== null) {
-                tracks.push(obj);
-            }
-        }
-        if (py_bool(tracks)) {
-            console.log("[tracks]");
-            for (let i = 0; i < tracks.length; i++) {
-                console.log(tracks[i].config_attr + " = " + this.format_pair(tracks[i].local_offset));
-            }
-            console.log("");
-        }
-
-        for (let i = 0; i < this.image_objects.length; i++) {
-            const obj = this.image_objects[i];
-            if (obj.kind !== "bound_circle" || obj.local_offset === null) {
-                continue;
-            }
-            let radius = obj.bound_radius;
-            if (radius === null) {
-                const pieces = obj.image_list[obj.image_index].split("r");
-                radius = pieces[pieces.length - 1];
-            }
-            const pair = this.format_pair(obj.local_offset);
-            console.log("z.bounding_circles.append([" + pair + ", " + String(radius) + "])");
-        }
-
-        console.log("----------------------------------");
-        this.notify("printed offsets to the console");
+        this.notify("offsets ready to copy");
+        this.log_activity("snippet updated");
     }
 
     render(): void {
@@ -1344,6 +1421,9 @@ export class ImageTool {
         }
 
         this.screen.blit(this.background, [0, 0]);
+        if (this.show_grid) {
+            this.draw_grid();
+        }
         this.draw_origin();
 
         if (this.draw_collision && this.base_object !== null) {
@@ -1400,7 +1480,9 @@ export class ImageTool {
             );
         }
 
-        this.render_hud();
+        if (!this.studio_mode) {
+            this.render_hud();
+        }
 
         if (this.double_buffering) {
             pygame.display.flip();
@@ -1623,9 +1705,17 @@ export class ImageTool {
         this.elapsed += this.time_passed_seconds;
 
         this.handleInput();
+        const keys = pygame.key.get_pressed();
+        this.space_held = !!keys[pygame.K_SPACE];
         this.apply_held_nudge();
+        this.apply_spin_preview();
         this.sync_attached();
-        this.build_hud();
+        if (!this.studio_mode) {
+            this.build_hud();
+        }
+        if (this.studio_host && typeof this.studio_host.refresh === "function") {
+            this.studio_host.refresh();
+        }
     }
 
     update_image_blit_offset(wo: any, obj_scale: number, angle: number): void {
@@ -1713,7 +1803,7 @@ export class ImageTool {
         const player_x = 0 * this.scale;
         const player_y = 0 * this.scale;
 
-        const translate = [center_x - player_x, center_y - player_y];
+        const translate = [center_x - player_x + this.pan[0], center_y - player_y + this.pan[1]];
         return translate;
     }
 
@@ -1763,6 +1853,332 @@ export class ImageTool {
             }
         }
     }
+
+    log_activity(text: string, tone: string = "ok"): void {
+        const line = text;
+        this.activity_log.push(line);
+        if (this.activity_log.length > 40) {
+            this.activity_log.shift();
+        }
+        if (tone === "warn") {
+            this.notice = text;
+            this.notice_until = this.elapsed + 2.4;
+        }
+        if (!this.studio_mode) {
+            console.log(text);
+        }
+    }
+
+    draw_grid(): void {
+        const translation = this.get_translation();
+        const step = Math.max(8, 16 * this.scale);
+        const color = [62, 68, 74];
+        const start_x = py_mod(translation[0], step);
+        const start_y = py_mod(translation[1], step);
+        for (let x = start_x; x < this.screen_size[0]; x += step) {
+            pygame.draw.line(this.screen, color, [x, 0], [x, this.screen_size[1]], 1);
+        }
+        for (let y = start_y; y < this.screen_size[1]; y += step) {
+            pygame.draw.line(this.screen, color, [0, y], [this.screen_size[0], y], 1);
+        }
+    }
+
+    part_states(): PartState[] {
+        const out: PartState[] = [];
+        for (let i = 0; i < this.image_objects.length; i++) {
+            out.push(this.part_state_of(this.image_objects[i]));
+        }
+        return out;
+    }
+
+    part_state_of(obj: any): PartState {
+        return {
+            id: obj.part_id || (obj.kind + ":" + obj.label),
+            kind: obj.kind,
+            label: obj.label,
+            identity: obj.identity || this.object_type,
+            role_name: obj.role_name,
+            bound_index: obj.bound_index,
+            image_rotation_offset: clone_pair(obj.image_rotation_offset),
+            position_offset: clone_pair(obj.def_position_offset),
+            local_offset: clone_pair(obj.local_offset),
+            rotation_angle: obj.rotation_angle,
+            bound_radius: obj.bound_radius,
+            config_attr: obj.config_attr,
+        };
+    }
+
+    capture_baseline(): void {
+        this.baseline = this.part_states();
+    }
+
+    pending_changes(): PendingChange[] {
+        return collect_pending_changes(this.baseline, this.part_states());
+    }
+
+    find_part(part_id: string): any {
+        for (let i = 0; i < this.image_objects.length; i++) {
+            if (this.image_objects[i].part_id === part_id) {
+                return this.image_objects[i];
+            }
+        }
+        return null;
+    }
+
+    select_part(part_id: string): void {
+        const obj = this.find_part(part_id);
+        if (obj === null) {
+            return;
+        }
+        this.selected_object = obj;
+        this.selection_index = this.image_objects.indexOf(obj);
+    }
+
+    apply_part_state(state: PartState): void {
+        const obj = this.find_part(state.id);
+        if (obj === null) {
+            return;
+        }
+        if (state.image_rotation_offset) {
+            obj.image_rotation_offset = [state.image_rotation_offset[0], state.image_rotation_offset[1]];
+        }
+        if (state.position_offset && obj.kind === "base") {
+            obj.def_position_offset = [state.position_offset[0], state.position_offset[1]];
+        }
+        if (state.local_offset) {
+            obj.local_offset = [state.local_offset[0], state.local_offset[1]];
+            if (obj.offset_parent !== null) {
+                obj.world_coords = this.offset_to_world(obj.offset_parent, obj.local_offset);
+            }
+        }
+        if (state.rotation_angle != null) {
+            obj.rotation_angle = state.rotation_angle;
+        }
+        if (state.bound_radius != null && obj.kind === "bound_circle") {
+            obj.bound_radius = state.bound_radius;
+            const image_name = this.ensure_bound_circle_image(state.bound_radius);
+            obj.image_list = [image_name];
+        }
+        this.sync_attached();
+    }
+
+    undo_change(change_id: string): void {
+        const changes = this.pending_changes();
+        let change: PendingChange | null = null;
+        for (let i = 0; i < changes.length; i++) {
+            if (changes[i].id === change_id) {
+                change = changes[i];
+                break;
+            }
+        }
+        if (change === null) {
+            return;
+        }
+        let baseline_part: PartState | null = null;
+        for (let i = 0; i < this.baseline.length; i++) {
+            if (this.baseline[i].id === change.part_id) {
+                baseline_part = this.baseline[i];
+                break;
+            }
+        }
+        const obj = this.find_part(change.part_id);
+        if (obj === null || baseline_part === null) {
+            return;
+        }
+        if (change.field === "image_rotation_offset" && baseline_part.image_rotation_offset) {
+            const old = obj.image_rotation_offset;
+            const next = baseline_part.image_rotation_offset;
+            obj.world_coords = [
+                obj.world_coords[0] - old[0] + next[0],
+                obj.world_coords[1] - old[1] + next[1],
+            ];
+            obj.image_rotation_offset = [next[0], next[1]];
+            if (obj.offset_parent !== null) {
+                obj.local_offset = this.world_to_offset(obj);
+            }
+            this.capture_child_offsets(obj);
+        } else if (change.field === "position_offset") {
+            if (obj.kind === "base" && baseline_part.position_offset) {
+                obj.def_position_offset = [baseline_part.position_offset[0], baseline_part.position_offset[1]];
+            } else if (baseline_part.local_offset) {
+                obj.local_offset = [baseline_part.local_offset[0], baseline_part.local_offset[1]];
+            }
+        } else if (change.field === "seat_offset" || change.field === "offset") {
+            if (baseline_part.local_offset) {
+                obj.local_offset = [baseline_part.local_offset[0], baseline_part.local_offset[1]];
+            }
+        } else if (change.field === "seat_rotation") {
+            obj.rotation_angle = baseline_part.rotation_angle == null ? 0 : baseline_part.rotation_angle;
+        } else if (change.field === "radius") {
+            obj.bound_radius = baseline_part.bound_radius;
+            obj.image_list = [this.ensure_bound_circle_image(obj.bound_radius)];
+        }
+        this.sync_attached();
+        this.log_activity("undid " + change.summary);
+    }
+
+    undo_all(): void {
+        const restored = revert_all_parts(this.baseline);
+        for (let i = 0; i < restored.length; i++) {
+            this.apply_part_state(restored[i]);
+        }
+        this.sync_attached();
+        this.log_activity("reverted every pending change");
+    }
+
+    reset_selected_part(): void {
+        const obj = this.selected_object;
+        if (obj === null) {
+            return;
+        }
+        const changes = this.pending_changes();
+        for (let i = 0; i < changes.length; i++) {
+            if (changes[i].part_id === obj.part_id) {
+                this.undo_change(changes[i].id);
+            }
+        }
+    }
+
+    set_selected_pair(field: string, x: number, y: number): void {
+        const obj = this.selected_object;
+        if (obj === null) {
+            return;
+        }
+        if (field === "image_rotation_offset") {
+            this.set_selected_pivot_values(x, y);
+            return;
+        }
+        if (obj.kind === "base" && field === "position_offset") {
+            obj.def_position_offset = [x, y];
+            return;
+        }
+        if (obj.offset_parent !== null) {
+            obj.local_offset = [x, y];
+            obj.world_coords = this.offset_to_world(obj.offset_parent, obj.local_offset);
+            this.sync_attached();
+        }
+    }
+
+    set_selected_pivot_values(x: number, y: number): void {
+        const obj = this.selected_object;
+        if (obj === null || !py_in(PIVOT_KINDS, obj.kind)) {
+            this.notify("pivot is for the hull, turret, or rotor");
+            return;
+        }
+        if (this.facing(obj) !== 0) {
+            this.notify("set rotation to 0 first");
+            return;
+        }
+        const old = obj.image_rotation_offset;
+        obj.image_rotation_offset = [x, y];
+        obj.world_coords = [
+            obj.world_coords[0] - old[0] + x,
+            obj.world_coords[1] - old[1] + y,
+        ];
+        if (obj.offset_parent !== null) {
+            obj.local_offset = this.world_to_offset(obj);
+        }
+        this.capture_child_offsets(obj);
+        this.notify("pivot " + ts_pair(obj.image_rotation_offset));
+    }
+
+    set_selected_rotation(angle: number): void {
+        const obj = this.selected_object;
+        if (obj === null) {
+            return;
+        }
+        obj.rotation_angle = py_mod(angle, 360);
+    }
+
+    set_selected_radius(radius: number): void {
+        const obj = this.selected_object;
+        if (obj === null || obj.kind !== "bound_circle") {
+            return;
+        }
+        obj.bound_radius = radius;
+        obj.image_list = [this.ensure_bound_circle_image(radius)];
+    }
+
+    apply_spin_preview(): void {
+        if (!this.spin_playing || this.selected_object === null) {
+            return;
+        }
+        if (!py_in(ROTATE_KINDS, this.selected_object.kind)) {
+            return;
+        }
+        this.selected_object.rotation_angle = py_mod(
+            this.selected_object.rotation_angle + this.spin_speed * this.time_passed_seconds,
+            360,
+        );
+    }
+
+    fit_view(): void {
+        if (!py_bool(this.image_objects)) {
+            return;
+        }
+        let min_x = this.image_objects[0].world_coords[0];
+        let max_x = min_x;
+        let min_y = this.image_objects[0].world_coords[1];
+        let max_y = min_y;
+        for (let i = 0; i < this.image_objects.length; i++) {
+            const obj = this.image_objects[i];
+            min_x = Math.min(min_x, obj.world_coords[0] - 40);
+            max_x = Math.max(max_x, obj.world_coords[0] + 40);
+            min_y = Math.min(min_y, obj.world_coords[1] - 40);
+            max_y = Math.max(max_y, obj.world_coords[1] + 40);
+        }
+        const span_x = Math.max(40, max_x - min_x);
+        const span_y = Math.max(40, max_y - min_y);
+        const scale_x = (this.screen_size[0] * 0.82) / span_x;
+        const scale_y = (this.screen_size[1] * 0.82) / span_y;
+        this.scale = Math.max(this.scale_limit[0], Math.min(this.scale_limit[1], Math.min(scale_x, scale_y)));
+        this.pan = [0, 0];
+    }
+
+    reset_view(): void {
+        this.scale = 2.5;
+        this.pan = [0, 0];
+    }
+
+    resize_screen(width: number, height: number): void {
+        const w = Math.max(320, py_int(width));
+        const h = Math.max(240, py_int(height));
+        if (w === this.screen_size[0] && h === this.screen_size[1]) {
+            return;
+        }
+        this.screen_size = [w, h];
+        this.screen = pygame.display.set_mode(this.screen_size, pygame.DOUBLEBUF, 32);
+        this.background = pygame.surface.Surface(this.screen_size).convert();
+        this.background.fill(this.background_color);
+    }
+
+    vehicle_catalog(): any[] {
+        const identities = py_sorted(Object.keys(OBJECT_REGISTRY));
+        const catalog = [];
+        const world = new DummyWorld();
+        for (let i = 0; i < identities.length; i++) {
+            const identity = identities[i];
+            let spawned = null;
+            try {
+                spawned = world_builder.spawn_object(world, [0, 0], identity, false);
+            } catch (_err) {
+                spawned = null;
+            }
+            if (spawned == null) {
+                continue;
+            }
+            if (spawned.is_vehicle !== true && spawned.is_turret !== true && spawned.is_rotor !== true) {
+                continue;
+            }
+            catalog.push({
+                identity: identity,
+                name: spawned.name ? String(spawned.name) : identity,
+                wip: NOT_FINISHED_VEHICLES.indexOf(identity) !== -1,
+                is_vehicle: spawned.is_vehicle === true,
+            });
+        }
+        return catalog;
+    }
 }
 
 export class ImageObject {
@@ -1786,6 +2202,9 @@ export class ImageObject {
     def_position_offset: any;
     local_offset: any;
     config_attr: any;
+    part_id: string;
+    identity: string;
+    bound_index: any;
 
     constructor(image_list: any, rotation_angle: number) {
         this.image_list = image_list;
@@ -1810,6 +2229,9 @@ export class ImageObject {
         this.local_offset = null;
         // assignment printed by 1, for smoke and tracks
         this.config_attr = null;
+        this.part_id = "";
+        this.identity = "";
+        this.bound_index = null;
     }
 }
 
@@ -1904,10 +2326,17 @@ export function main(argv?: string[]): void {
         process.exit(1);
     }
 
-    const screen_size = [1200, 900];
+    const browser = typeof (globalThis as any).document !== "undefined";
+    const screen_size = browser ? [960, 800] : [1200, 900];
     const image_tool = new ImageTool(screen_size);
     if (!image_tool.load_object_def(object_type)) {
         process.exit(1);
+    }
+
+    if (browser) {
+        import("./image_tool_studio.js").then((studio) => {
+            studio.mount_studio(image_tool);
+        });
     }
 
     // Node blocks here, same as the Python `while image_tool.quit is False`.
