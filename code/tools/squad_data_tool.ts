@@ -27,6 +27,14 @@ import { dict_get, py_floordiv, py_int } from "../ts_compat/python_semantics.js"
 import { py_bool, py_eq, py_in, py_list_remove, py_sort_inplace, py_sorted, py_str, py_sum, PyError } from "../ts_compat/py_runtime.js";
 import { pygame, pump_frames } from "../ts_compat/tools_pygame.js";
 import * as sqlite3 from "../ts_compat/tools_db.js";
+import {
+    SQUAD_FIELDS,
+    attach_source_lines,
+    clone_row,
+    collect_row_changes,
+    snippet_for_rows,
+} from "./game_data_patcher.js";
+import { is_browser, point_in_rect, url_object_name } from "./data_tool_studio.js";
 
 // hide the pygame startup line. this has to be set before pygame is imported.
 // ESM evaluates imports first, so tools_pygame.ts sets the variable.
@@ -1155,6 +1163,16 @@ export class SquadReview {
     font_small: any;
     font_title: any;
     font_value: any;
+    studio: boolean;
+    screen_w: number;
+    screen_h: number;
+    object_index: any;
+    baseline: any;
+    activity_log: string[];
+    last_error: string;
+    last_error_logged: string;
+    studio_host: any;
+    dirty: boolean;
 
     constructor(rows: any[], visible: boolean) {
         pygame.init();
@@ -1165,6 +1183,18 @@ export class SquadReview {
             const row = rows[i];
             this.by_name[row["key"]] = row;
         }
+        this.studio = false;
+        this.screen_w = SCREEN_W;
+        this.screen_h = SCREEN_H;
+        this.object_index = load_object_index(object_defs_directory());
+        this.baseline = {};
+        this.snapshot_baseline();
+        this.activity_log = [];
+        this.last_error = "";
+        this.last_error_logged = "";
+        this.studio_host = null;
+        this.dirty = true;
+        this.prepare_identities();
 
         this.filter_text = "";
         this.filter_faction = "all";
@@ -1403,7 +1433,7 @@ export class SquadReview {
             const rect = this.hot[i][0];
             const action = this.hot[i][1];
             const payload = this.hot[i][2];
-            if (rect.collidepoint(pos)) {
+            if (point_in_rect(rect, pos)) {
                 return [action, payload];
             }
         }
@@ -1445,11 +1475,15 @@ export class SquadReview {
     }
 
     handle_event(event: any): void {
+        this.dirty = true;
         if (event.type === pygame.QUIT) {
             this.quit = true;
             return;
         }
         if (event.type === pygame.TEXTINPUT) {
+            if (this.studio) {
+                return;
+            }
             const mods = pygame.key.get_mods();
             if (mods & (pygame.KMOD_CTRL | pygame.KMOD_META)) {
                 return;
@@ -1491,6 +1525,9 @@ export class SquadReview {
                 this.status = "";
             }
         } else if (event.key === pygame.K_BACKSPACE) {
+            if (this.studio) {
+                return;
+            }
             this.filter_text = this.filter_text.slice(0, -1);
             this.scroll = 0;
         } else if (event.key === pygame.K_DOWN) {
@@ -2185,18 +2222,446 @@ export class SquadReview {
     render(): void {
         this.hot = [];
         this.clamp_scroll();
-        this.screen.fill(BG);
-        this.render_top();
-        if (this.mode === "table") {
-            this.render_table();
+        if (this.studio) {
+            this.render_studio();
         } else {
-            this.render_list();
-            this.render_side();
+            this.screen.fill(BG);
+            this.render_top();
+            if (this.mode === "table") {
+                this.render_table();
+            } else {
+                this.render_list();
+                this.render_side();
+            }
+            this.render_detail();
+            this.render_help();
         }
-        this.render_detail();
-        this.render_help();
         if (this.clock !== null) {
             pygame.display.flip();
+        }
+        if (this.studio_host && typeof this.studio_host.refresh === "function") {
+            this.studio_host.refresh();
+        }
+        this.dirty = false;
+    }
+
+    prepare_identities(): void {
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            row["loaded_name"] = row["name"];
+            if (typeof row["members"] !== "string") {
+                row["members_disk"] = Array.isArray(row["members"]) ? row["members"].join(",") : String(row["members_text"] || "");
+            } else {
+                row["members_disk"] = row["members"];
+            }
+        }
+        try {
+            const source = fs.readFileSync(database_path(), "utf8");
+            attach_source_lines(this.rows, source, "squad_data");
+            for (let i = 0; i < this.rows.length; i++) {
+                const row = this.rows[i];
+                if (row["source_line"]) {
+                    const parsed = JSON.parse(row["source_line"].trim().replace(/,$/, ""));
+                    if (typeof parsed.members === "string") {
+                        row["members_disk"] = parsed.members;
+                    }
+                }
+            }
+        } catch (_err) {
+            // source lines are optional for Node --check
+        }
+        this.snapshot_baseline();
+    }
+
+    mark_dirty(): void {
+        this.dirty = true;
+    }
+
+    snapshot_baseline(): void {
+        this.baseline = {};
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            this.baseline[row["loaded_name"] || row["key"]] = clone_row(row, SQUAD_FIELDS);
+        }
+    }
+
+    log_activity(message: string, _kind?: string): void {
+        this.activity_log.push(message);
+        if (this.activity_log.length > 40) {
+            this.activity_log = this.activity_log.slice(-40);
+        }
+        this.status = message;
+    }
+
+    report_error(err: any): void {
+        const message = String(err && err.message ? err.message : err);
+        const text = err && err.stack ? String(err.stack) : message;
+        this.last_error = message;
+        if (message !== this.last_error_logged) {
+            this.last_error_logged = message;
+            this.log_activity("error: " + message, "warn");
+            console.log(text);
+        }
+        this.dirty = true;
+    }
+
+    clear_tool_error(): void {
+        this.last_error = "";
+        this.last_error_logged = "";
+        this.dirty = true;
+    }
+
+    pending_changes(): any[] {
+        const current: any = {};
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            current[row["loaded_name"] || row["key"]] = clone_row(row, SQUAD_FIELDS);
+        }
+        return collect_row_changes("squad_data", this.baseline, current, SQUAD_FIELDS, (row) => row["name"]);
+    }
+
+    row_by_loaded(loaded_name: string): any {
+        for (let i = 0; i < this.rows.length; i++) {
+            if ((this.rows[i]["loaded_name"] || this.rows[i]["name"]) === loaded_name) {
+                return this.rows[i];
+            }
+        }
+        return this.by_name[loaded_name] || null;
+    }
+
+    current_key_for_baseline(loaded_name: string): string {
+        const row = this.row_by_loaded(loaded_name);
+        return row ? row["name"] : loaded_name;
+    }
+
+    rebuild_by_name(): void {
+        this.by_name = {};
+        for (let i = 0; i < this.rows.length; i++) {
+            const row = this.rows[i];
+            row["key"] = row["name"];
+            this.by_name[row["name"]] = row;
+        }
+    }
+
+    remap_name(from_name: string, to_name: string): void {
+        if (this.focus_name === from_name) {
+            this.focus_name = to_name;
+        }
+        for (let i = 0; i < this.compared.length; i++) {
+            if (this.compared[i] === from_name) {
+                this.compared[i] = to_name;
+            }
+        }
+    }
+
+    refresh_row(row: any): void {
+        const members = split_members(row["members_disk"] !== undefined ? row["members_disk"] : row["members"]);
+        const groups = member_groups(members, this.object_index);
+        let soldiers = 0;
+        let vehicles = 0;
+        let missing = 0;
+        for (let g = 0; g < groups.length; g++) {
+            const kind = groups[g]["info"]["kind"];
+            if (kind === "soldier") {
+                soldiers += groups[g]["count"];
+            } else if (kind === "vehicle") {
+                vehicles += groups[g]["count"];
+            } else if (kind === "missing") {
+                missing += groups[g]["count"];
+            }
+        }
+        row["members"] = members;
+        row["members_text"] = members.join(", ");
+        row["groups"] = groups;
+        row["soldiers"] = soldiers;
+        row["vehicles"] = vehicles;
+        row["missing"] = missing;
+        row["size"] = soldiers + vehicles + missing;
+        row["category"] = category_for_type(row["type"] || "");
+        row["key"] = row["name"];
+    }
+
+    parse_number(value: any): number | null {
+        if (value === null || value === undefined) {
+            return null;
+        }
+        const text = String(value).trim();
+        if (text === "") {
+            return null;
+        }
+        const number = Number(text);
+        if (!Number.isFinite(number)) {
+            return null;
+        }
+        return number;
+    }
+
+    set_field(name: string, field: string, value: any, silent: boolean = false): boolean {
+        const row = this.by_name[name] || this.row_by_loaded(name);
+        if (!row) {
+            return false;
+        }
+        if (SQUAD_FIELDS.indexOf(field) === -1) {
+            return false;
+        }
+        if (field === "name") {
+            const next = String(value == null ? "" : value).trim();
+            if (next === "") {
+                this.last_error = "name cannot be empty";
+                this.log_activity(this.last_error, "warn");
+                return false;
+            }
+            if (next !== row["name"] && this.by_name[next]) {
+                this.last_error = "a squad named " + next + " already exists";
+                this.log_activity(this.last_error, "warn");
+                return false;
+            }
+            const previous = row["name"];
+            row["name"] = next;
+            this.rebuild_by_name();
+            this.remap_name(previous, next);
+        } else if (field === "cost" || field === "chance_1944" || field === "chance_1945") {
+            const number = this.parse_number(value);
+            if (number === null) {
+                this.last_error = field + " must be a number";
+                this.log_activity(this.last_error, "warn");
+                return false;
+            }
+            if ((field === "chance_1944" || field === "chance_1945") && (number < 0 || number > 100)) {
+                const baseline = this.baseline[row["loaded_name"]];
+                if (!baseline || baseline[field] !== number) {
+                    this.last_error = field + " must stay between 0 and 100";
+                    this.log_activity(this.last_error, "warn");
+                    return false;
+                }
+            }
+            row[field] = number;
+        } else if (field === "members") {
+            row["members_disk"] = String(value);
+            row["members"] = split_members(value);
+            row["members_text"] = row["members"].join(", ");
+        } else {
+            row[field] = value;
+        }
+        this.refresh_row(row);
+        this.dirty = true;
+        if (!silent) {
+            this.log_activity("edited " + row["name"] + " " + field);
+        }
+        return true;
+    }
+
+    undo_change(change_id: string): void {
+        const changes = this.pending_changes();
+        for (let i = 0; i < changes.length; i++) {
+            if (changes[i].id !== change_id) {
+                continue;
+            }
+            const row = this.row_by_loaded(changes[i].row_name);
+            if (!row) {
+                return;
+            }
+            this.set_field(row["name"], changes[i].field, changes[i].original, true);
+            this.log_activity("undid " + changes[i].summary);
+            return;
+        }
+    }
+
+    undo_all(): void {
+        const kept_focus = this.focus_name && this.by_name[this.focus_name]
+            ? (this.by_name[this.focus_name]["loaded_name"] || this.focus_name)
+            : this.focus_name;
+        const kept_compared = [];
+        for (let i = 0; i < this.compared.length; i++) {
+            const row = this.by_name[this.compared[i]];
+            kept_compared.push(row ? (row["loaded_name"] || row["name"]) : this.compared[i]);
+        }
+        const keys = Object.keys(this.baseline);
+        for (let i = 0; i < keys.length; i++) {
+            const loaded = keys[i];
+            const row = this.row_by_loaded(loaded);
+            const was = this.baseline[loaded];
+            if (!row || !was) {
+                continue;
+            }
+            for (let f = 0; f < SQUAD_FIELDS.length; f++) {
+                const field = SQUAD_FIELDS[f];
+                if (field === "members") {
+                    row["members_disk"] = was["members"];
+                } else {
+                    row[field] = was[field];
+                }
+            }
+            this.refresh_row(row);
+        }
+        this.rebuild_by_name();
+        this.focus_name = kept_focus && this.by_name[kept_focus] ? kept_focus : this.focus_name;
+        this.compared = [];
+        for (let i = 0; i < kept_compared.length; i++) {
+            if (this.by_name[kept_compared[i]]) {
+                this.compared.push(kept_compared[i]);
+            }
+        }
+        this.dirty = true;
+        this.log_activity("undid all squad edits");
+    }
+
+    commit_saved(): void {
+        try {
+            const source = fs.readFileSync(database_path(), "utf8");
+            attach_source_lines(this.rows, source, "squad_data");
+        } catch (_err) {
+            // keep the previous source lines if the file cannot be re-read
+        }
+        for (let i = 0; i < this.rows.length; i++) {
+            this.rows[i]["loaded_name"] = this.rows[i]["name"];
+        }
+        this.snapshot_baseline();
+    }
+
+    current_snippet(): string {
+        const rows = [];
+        if (this.focus_name && this.by_name[this.focus_name]) {
+            rows.push(this.by_name[this.focus_name]);
+        } else {
+            for (let i = 0; i < this.rows.length; i++) {
+                rows.push(this.rows[i]);
+            }
+        }
+        return snippet_for_rows(rows, SQUAD_FIELDS);
+    }
+
+    row_updates(): { original_name: string; fields: any; baseline: any }[] {
+        const updates = [];
+        const keys = Object.keys(this.baseline);
+        for (let i = 0; i < keys.length; i++) {
+            const loaded = keys[i];
+            const row = this.row_by_loaded(loaded);
+            if (!row) {
+                continue;
+            }
+            const now = clone_row(row, SQUAD_FIELDS);
+            const fields: any = {};
+            let changed = false;
+            for (let f = 0; f < SQUAD_FIELDS.length; f++) {
+                const field = SQUAD_FIELDS[f];
+                if (JSON.stringify(now[field]) !== JSON.stringify(this.baseline[loaded][field])) {
+                    fields[field] = now[field];
+                    changed = true;
+                }
+            }
+            if (changed) {
+                updates.push({ original_name: loaded, fields: fields, baseline: this.baseline[loaded] });
+            }
+        }
+        return updates;
+    }
+
+    resize_screen(width: number, height: number): void {
+        this.dirty = true;
+        this.screen_w = Math.max(320, width | 0);
+        this.screen_h = Math.max(240, height | 0);
+        if (this.clock !== null) {
+            this.screen = pygame.display.set_mode([this.screen_w, this.screen_h]);
+        } else {
+            this.screen = pygame.Surface([this.screen_w, this.screen_h]);
+        }
+    }
+
+    render_studio(): void {
+        const w = this.screen.get_width();
+        const h = this.screen.get_height();
+        this.screen.fill([24, 28, 32]);
+        const row = this.focus_name ? this.by_name[this.focus_name] : null;
+        if (this.focus_name && row == null) {
+            this.focus_name = null;
+        }
+        this.blit(this.font_title, row ? row["name"] : "squad data", [16, 14], [232, 236, 240]);
+        if (this.last_error) {
+            this.blit(this.font_small, "error on screen — see the log", [16, 40], [232, 84, 84]);
+        }
+        if (this.mode === "table") {
+            this.render_studio_table(w, h);
+            return;
+        }
+        if (row === null) {
+            this.blit(this.font, "Select a squad in the side panel.", [16, 56], [148, 160, 172]);
+            return;
+        }
+        const stats = [
+            row["faction"],
+            row["type"],
+            "cost " + String(row["cost"]),
+            String(row["size"]) + " members",
+            String(row["chance_1944"]) + " in 1944",
+            String(row["chance_1945"]) + " in 1945",
+        ].join("    ");
+        this.blit(this.font, stats, [16, 44], [180, 190, 200]);
+        this.draw_bar(pygame.Rect(16, 72, Math.max(80, w - 220), 14), row["chance_1944"] / 100, [86, 140, 196]);
+        this.blit(this.font_small, "1944", [w - 190, 70], [148, 160, 172]);
+        this.draw_bar(pygame.Rect(16, 94, Math.max(80, w - 220), 14), row["chance_1945"] / 100, [196, 140, 86]);
+        this.blit(this.font_small, "1945", [w - 190, 92], [148, 160, 172]);
+
+        if (this.compared.length > 1) {
+            let y = 124;
+            for (let i = 0; i < this.compared.length; i++) {
+                const other = this.by_name[this.compared[i]];
+                if (!other) {
+                    continue;
+                }
+                const color = this.color_for(other["key"]) || [180, 190, 200];
+                this.blit(this.font_small, other["name"] + "  " + other["chance_1944"] + " / " + other["chance_1945"], [16, y], color);
+                y += 18;
+            }
+        }
+
+        let y = this.compared.length > 1 ? 124 + this.compared.length * 18 + 12 : 128;
+        this.blit(this.font, "roster", [16, y], [232, 236, 240]);
+        y += 24;
+        for (let g = 0; g < row["groups"].length; g++) {
+            if (y + 20 > h - 16) {
+                this.blit(this.font_small, "more members below the fold", [16, y], [148, 160, 172]);
+                break;
+            }
+            const group = row["groups"][g];
+            const info = group["info"];
+            const line = String(group["count"]) + "  " + info["display"] + "  ·  " + group["identity"]
+                + (info["gear"] ? "  ·  " + info["gear"] : "");
+            this.blit(this.font, fit_text(this.font, line, w - 32), [16, y], [220, 224, 228]);
+            y += 20;
+        }
+        if (row["notes"] && row["notes"].length) {
+            this.blit(this.font_small, fit_text(this.font_small, row["notes"].join("  "), w - 32), [16, h - 28], [148, 160, 172]);
+        }
+    }
+
+    render_studio_table(w: number, h: number): void {
+        const rows = this.filtered_rows();
+        let y = 48;
+        this.blit(this.font_small, "name", [16, y], [148, 160, 172]);
+        this.blit(this.font_small, "faction", [280, y], [148, 160, 172]);
+        this.blit(this.font_small, "type", [370, y], [148, 160, 172]);
+        this.blit(this.font_small, "cost", [520, y], [148, 160, 172]);
+        this.blit(this.font_small, "1944", [570, y], [148, 160, 172]);
+        this.blit(this.font_small, "1945", [620, y], [148, 160, 172]);
+        y += 20;
+        const visible = rows.slice(this.scroll);
+        for (let i = 0; i < visible.length; i++) {
+            if (y + 20 > h - 12) {
+                break;
+            }
+            const row = visible[i];
+            if (row["key"] === this.focus_name) {
+                pygame.draw.rect(this.screen, [52, 72, 96], pygame.Rect(8, y - 2, w - 16, 20));
+            }
+            const color = this.color_for(row["key"]) || [220, 224, 228];
+            this.blit(this.font_small, fit_text(this.font_small, row["name"], 250), [16, y], color);
+            this.blit(this.font_small, row["faction"], [280, y], [180, 190, 200]);
+            this.blit(this.font_small, fit_text(this.font_small, row["type"], 140), [370, y], [180, 190, 200]);
+            this.blit(this.font_small, String(row["cost"]), [520, y], [220, 224, 228]);
+            this.blit(this.font_small, String(row["chance_1944"]), [570, y], [220, 224, 228]);
+            this.blit(this.font_small, String(row["chance_1945"]), [620, y], [220, 224, 228]);
+            y += 20;
         }
     }
 }
@@ -2330,6 +2795,10 @@ export function main(argv?: string[]): void {
         visible = false;
     }
     const tool = new SquadReview(rows, visible || (check === false && shots === null));
+    const wanted = url_object_name();
+    if (wanted) {
+        select_squad(tool, wanted);
+    }
     if (shots !== null) {
         console.log("display " + pygame.display.get_driver());
         render_sample_views(tool, shots);
@@ -2341,16 +2810,37 @@ export function main(argv?: string[]): void {
         return;
     }
 
+    if (is_browser()) {
+        tool.studio = true;
+        import("./squad_data_studio.js").then((studio) => {
+            studio.mount_squad_studio(tool);
+        }).catch((err) => {
+            tool.report_error(err);
+        });
+    }
+
     // Node blocks here, same as the Python `while tool.quit is False`.
     // The browser runs that body once per frame (see pump_frames).
     pump_frames(() => {
-        const events = pygame.event.get();
-        for (let i = 0; i < events.length; i++) {
-            tool.handle_event(events[i]);
-        }
-        tool.render();
-        if (tool.clock) {
-            tool.clock.tick(30);
+        try {
+            const events = pygame.event.get();
+            for (let i = 0; i < events.length; i++) {
+                try {
+                    tool.handle_event(events[i]);
+                } catch (err) {
+                    tool.report_error(err);
+                }
+            }
+            if (!tool.studio || tool.dirty) {
+                tool.render();
+            } else if (tool.studio_host && typeof tool.studio_host.refresh === "function") {
+                tool.studio_host.refresh();
+            }
+            if (tool.clock) {
+                tool.clock.tick(30);
+            }
+        } catch (err) {
+            tool.report_error(err);
         }
         return tool.quit === false;
     });
