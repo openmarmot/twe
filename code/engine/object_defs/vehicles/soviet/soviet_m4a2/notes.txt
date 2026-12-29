@@ -4,3 +4,8 @@ Four-view plan (side, top, front, rear), OnWar.com:
 http://www.onwar.com/wwii/tanks/usa/us013m4a2p.html
 
 Use the top view and scale by width (8 pixels to a foot).
+
+# width
+(modelled this one) 8 ft 7 in (8.58 ft / 103 in)** for a standard VVSS M4A2 without sandshields,
+8 ft 9 in (8.75 ft / 105 in)** on the M4A2(76)W.
+With sandshields (or on late HVSS models), it's **9 ft 10 in (9.83 ft / 118 in)

@@ -42,7 +42,7 @@ function walk_defs(dir: string, out: string[]): void {
 }
 
 test("snippets are TypeScript and drop the non-square warning", () => {
-    const snippet = generate_snippet("american_m4a2", "M4A2", [
+    const snippet = generate_snippet("soviet_m4a2", "M4A2", [
         {
             id: "turret:m4a2_turret:0",
             kind: "turret",
@@ -61,7 +61,7 @@ test("snippets are TypeScript and drop the non-square warning", () => {
             id: "bound:0",
             kind: "bound_circle",
             label: "bound r34",
-            identity: "american_m4a2",
+            identity: "soviet_m4a2",
             role_name: null,
             bound_index: 0,
             image_rotation_offset: null,
@@ -80,8 +80,8 @@ test("snippets are TypeScript and drop the non-square warning", () => {
 });
 
 test("patcher updates existing offsets in real vehicle and turret files", () => {
-    const turret_path = "code/engine/object_defs/vehicles/0_not_finished/american_m4a2/m4a2_turret.ts";
-    const hull_mg_path = "code/engine/object_defs/vehicles/0_not_finished/american_m4a2/m4a2_hull_mg.ts";
+    const turret_path = "code/engine/object_defs/vehicles/soviet/soviet_m4a2/m4a2_turret.ts";
+    const hull_mg_path = "code/engine/object_defs/vehicles/soviet/soviet_m4a2/m4a2_hull_mg.ts";
     const gun_path = "code/engine/object_defs/vehicles/german/german_stug_iii/stug_iii_ausf_g_main_gun.ts";
     const vehicle_path = "code/engine/object_defs/vehicles/0_not_finished/american_37mm_m3/american_37mm_m3.ts";
     const stug_path = "code/engine/object_defs/vehicles/german/german_stug_iii/german_stug_iii_ausf_g.ts";
@@ -116,9 +116,9 @@ test("patcher updates existing offsets in real vehicle and turret files", () => 
         kind: "turret",
         field: "position_offset",
         assignment: "z.ai.position_offset",
-        value_text: "[-53.4, 13]",
+        value_text: "[-52.1, 12.4]",
     }]);
-    assert.match(patched_hull.text, /z\.ai\.position_offset = \[-53\.4, 13\];/);
+    assert.match(patched_hull.text, /z\.ai\.position_offset = \[-52\.1, 12\.4\];/);
 
     const gun = read_def(gun_path);
     const patched_gun = patch_source(gun, [{
@@ -178,11 +178,11 @@ test("patcher updates existing offsets in real vehicle and turret files", () => 
 });
 
 test("missing image_rotation_offset is inserted after position_offset", () => {
-    const turret_path = "code/engine/object_defs/vehicles/0_not_finished/american_m4a2/m4a2_turret.ts";
-    const turret = read_def(turret_path);
-    assert.equal(turret.indexOf("z.image_rotation_offset"), -1);
-    const patched = patch_source(turret, [{
-        file_path: turret_path,
+    const hull_mg_path = "code/engine/object_defs/vehicles/soviet/soviet_m4a2/m4a2_hull_mg.ts";
+    const hull_mg = read_def(hull_mg_path);
+    assert.equal(hull_mg.indexOf("z.image_rotation_offset"), -1);
+    const patched = patch_source(hull_mg, [{
+        file_path: hull_mg_path,
         kind: "turret",
         field: "image_rotation_offset",
         assignment: "z.image_rotation_offset",
@@ -192,7 +192,7 @@ test("missing image_rotation_offset is inserted after position_offset", () => {
     const pos = lines.findIndex((line) => line.indexOf("z.ai.position_offset") !== -1);
     assert.ok(pos >= 0);
     assert.equal(lines[pos + 1].trim(), "z.image_rotation_offset = [0, 23.2];");
-    assert.equal(unchanged_lines_identical(turret, patched.text, ["z.image_rotation_offset"]), true);
+    assert.equal(unchanged_lines_identical(hull_mg, patched.text, ["z.image_rotation_offset"]), true);
 });
 
 test("line diff marks only the edited assignment", () => {
@@ -209,14 +209,14 @@ test("object identities resolve to their register_object source files", () => {
     const files: string[] = [];
     walk_defs(path.join(root, "code", "engine", "object_defs"), files);
     const turret = resolve_object_file("m4a2_turret", files, (rel) => read_def(rel));
-    const hull = resolve_object_file("american_m4a2", files, (rel) => read_def(rel));
-    assert.equal(turret, "code/engine/object_defs/vehicles/0_not_finished/american_m4a2/m4a2_turret.ts");
-    assert.equal(hull, "code/engine/object_defs/vehicles/0_not_finished/american_m4a2/american_m4a2.ts");
+    const hull = resolve_object_file("soviet_m4a2", files, (rel) => read_def(rel));
+    assert.equal(turret, "code/engine/object_defs/vehicles/soviet/soviet_m4a2/m4a2_turret.ts");
+    assert.equal(hull, "code/engine/object_defs/vehicles/soviet/soviet_m4a2/soviet_m4a2.ts");
 });
 
 test("pending changes track each property and undo restores the loaded value", () => {
     const tool = new ImageTool([1200, 900]);
-    assert.equal(tool.load_object_def("american_m4a2"), true);
+    assert.equal(tool.load_object_def("soviet_m4a2"), true);
     assert.equal(tool.pending_changes().length, 0);
 
     const turret = tool.image_objects.find((obj: any) => obj.identity === "m4a2_turret");
@@ -231,10 +231,10 @@ test("pending changes track each property and undo restores the loaded value", (
     const circle_offset = circle.local_offset.slice();
 
     tool.select_part(turret.part_id);
-    tool.set_selected_pivot_values(0, 23.2);
+    tool.set_selected_pivot_values(0, 30);
     tool.select_part(hull_mg.part_id);
     tool.nudge_selected_offset(1.6, -3);
-    assert.deepEqual(hull_mg.local_offset, [-53.4, 13]);
+    assert.deepEqual(hull_mg.local_offset, [-51.8, 10]);
     tool.select_part(circle.part_id);
     tool.set_selected_pair("offset", -50, 1);
 
@@ -286,7 +286,7 @@ test("pure pending-change helpers revert one field without touching others", () 
 });
 
 test("save patches group edits by file and keep unrelated lines", () => {
-    const turret_path = "code/engine/object_defs/vehicles/0_not_finished/american_m4a2/m4a2_turret.ts";
+    const turret_path = "code/engine/object_defs/vehicles/soviet/soviet_m4a2/m4a2_turret.ts";
     const sources = { [turret_path]: read_def(turret_path) };
     const parts = [{
         id: "turret:m4a2_turret:0",
@@ -295,22 +295,22 @@ test("save patches group edits by file and keep unrelated lines", () => {
         identity: "m4a2_turret",
         role_name: null,
         bound_index: null,
-        image_rotation_offset: [0, 23.2] as [number, number],
+        image_rotation_offset: [1, 24] as [number, number],
         position_offset: null,
-        local_offset: [-12, 0] as [number, number],
+        local_offset: [-0.2, 0] as [number, number],
         rotation_angle: 0,
         bound_radius: null,
         config_attr: null,
     }];
     const baseline = [{
         ...parts[0],
-        image_rotation_offset: [0, 0] as [number, number],
+        image_rotation_offset: [0, 23.2] as [number, number],
     }];
     const pending = collect_pending_changes(baseline, parts);
     const edits = edits_from_pending(pending, parts, () => turret_path);
     const patches = apply_edits_to_files(sources, edits);
     assert.equal(patches.length, 1);
-    assert.match(patches[0].new_text, /z\.image_rotation_offset = \[0, 23\.2\];/);
+    assert.match(patches[0].new_text, /z\.image_rotation_offset = \[1, 24\];/);
     assert.equal(patches[0].old_text.indexOf("z.name = \"M4A2 Turret\""), patches[0].new_text.indexOf("z.name = \"M4A2 Turret\"") >= 0 ? patches[0].old_text.indexOf("z.name = \"M4A2 Turret\"") : -1);
     assert.ok(patches[0].new_text.indexOf("z.name = \"M4A2 Turret\"") !== -1);
 });
