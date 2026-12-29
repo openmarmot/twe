@@ -331,6 +331,8 @@ export function mount_studio(tool: any): void {
         query: "",
         catalog: null,
         picker_open: false,
+        parts_scroll: 0,
+        last_selection: -1,
         repo: null,
         file_cache: {},
         copied_until: 0,
@@ -521,8 +523,22 @@ export function mount_studio(tool: any): void {
         }
     }
 
+    function scroll_part_into_list(row: any): void {
+        const list = ui.parts;
+        const list_box = list.getBoundingClientRect();
+        const row_box = row.getBoundingClientRect();
+        if (row_box.top < list_box.top) {
+            list.scrollTop -= list_box.top - row_box.top;
+        } else if (row_box.bottom > list_box.bottom) {
+            list.scrollTop += row_box.bottom - list_box.bottom;
+        }
+    }
+
     function render_parts(): void {
+        const keep_scroll = ui.parts.scrollTop;
+        const selection_changed = state.last_selection !== tool.selection_index;
         ui.parts.innerHTML = "";
+        let active_row = null;
         for (let i = 0; i < tool.image_objects.length; i++) {
             const obj = tool.image_objects[i];
             const row = el("div", {
@@ -534,8 +550,17 @@ export function mount_studio(tool: any): void {
                     refresh(true);
                 },
             });
+            if (obj === tool.selected_object) {
+                active_row = row;
+            }
             ui.parts.appendChild(row);
         }
+        ui.parts.scrollTop = keep_scroll;
+        if (selection_changed && active_row) {
+            scroll_part_into_list(active_row);
+        }
+        state.parts_scroll = ui.parts.scrollTop;
+        state.last_selection = tool.selection_index;
     }
 
     function number_input(value: number, on_change: (n: number) => void): any {
@@ -1077,6 +1102,8 @@ export function mount_studio(tool: any): void {
     }
 
     build();
+    const opened_with_object = !!(G.location && new URLSearchParams(G.location.search).get("object"));
+    set_picker_open(!opened_with_object);
     render_picker();
     resize_canvas();
     tool.fit_view();
