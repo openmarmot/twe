@@ -5,6 +5,7 @@
  * Browser studio for projectile_data. HTML search, filters, list,
  * inspector, pending-change undo, copy, and optional File System Access
  * saves. The canvas keeps the penetration chart and hover readout.
+ * Click a list round to plot it, and click again to remove it.
  */
 
 import { PROJECTILE_FIELDS } from "./game_data_patcher.js";
@@ -32,6 +33,13 @@ import {
 } from "./data_tool_studio.js";
 
 const G: any = globalThis;
+
+function rgb_color(color: any): string {
+    if (!color) {
+        return "transparent";
+    }
+    return "rgb(" + String(color[0]) + "," + String(color[1]) + "," + String(color[2]) + ")";
+}
 
 export function mount_projectile_studio(tool: ProjectileReview): void {
     if (!G.document) {
@@ -80,9 +88,7 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             render_output();
             render_table();
             render_log();
-            if (tool.focus_name) {
-                sync_tool_url("projectile_data_tool", tool.focus_name);
-            }
+            sync_tool_url("projectile_data_tool", tool.focus_name);
         } catch (err) {
             tool.report_error(err);
             render_log();
@@ -107,7 +113,38 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         ui.armor_btn.textContent = tool.armor_guides ? "Armor lines on" : "Armor lines off";
         ui.count.textContent = String(tool.filtered_rows().length) + " of " + String(tool.rows.length) + " shown"
             + (tool.plotted.length ? " · " + String(tool.plotted.length) + " plotted" : "");
+        ui.clear_btn.disabled = tool.plotted.length === 0;
+        render_plotted_chips();
         set_table_mode(tool.mode === "table");
+    }
+
+    function render_plotted_chips(): void {
+        ui.plotted_chips.innerHTML = "";
+        if (!tool.plotted.length) {
+            ui.plotted_chips.appendChild(el("span", {
+                className: "muted",
+                text: "no rounds plotted",
+            }));
+            return;
+        }
+        for (let i = 0; i < tool.plotted.length; i++) {
+            const name = tool.plotted[i];
+            const color = tool.color_for(name);
+            const chip = el("span", {
+                className: "chip" + (name === tool.focus_name ? " active" : ""),
+                title: "Inspect " + name,
+            });
+            const swatch = el("span", { className: "swatch" });
+            swatch.style.background = rgb_color(color);
+            chip.appendChild(swatch);
+            chip.appendChild(el("span", { text: name }));
+            chip.addEventListener("click", () => {
+                tool.inspect_round(name);
+                redraw_tool(tool);
+                refresh(true);
+            });
+            ui.plotted_chips.appendChild(chip);
+        }
     }
 
     function render_list(): void {
@@ -116,22 +153,32 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         const rows = tool.filtered_rows();
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
+            const plotted = tool.plotted.indexOf(row["name"]) !== -1;
+            const color = tool.color_for(row["name"]);
             const item = el("div", {
                 className: "item"
                     + (row["name"] === tool.focus_name ? " active" : "")
-                    + (tool.plotted.indexOf(row["name"]) !== -1 ? " marked" : ""),
+                    + (plotted ? " plotted marked" : ""),
             });
-            item.appendChild(el("span", { text: row["name"] }));
+            if (color) {
+                item.style.boxShadow = "inset 3px 0 0 " + rgb_color(color);
+            }
+            const swatch = el("span", { className: "swatch" });
+            if (color) {
+                swatch.style.background = rgb_color(color);
+            }
+            item.appendChild(swatch);
+            const name_span = el("span", { className: "name", text: row["name"] });
+            if (color && row["name"] !== tool.focus_name) {
+                name_span.style.color = rgb_color(color);
+            }
+            item.appendChild(name_span);
             item.appendChild(el("span", {
                 className: "muted",
                 text: format_diameter(row["diameter_value"]) + " mm · " + row["use"],
             }));
-            item.addEventListener("click", (ev: any) => {
-                if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
-                    tool.plot_toggle(row["name"]);
-                } else {
-                    tool.plot_only(row["name"]);
-                }
+            item.addEventListener("click", () => {
+                tool.plot_toggle(row["name"]);
                 redraw_tool(tool);
                 refresh(true);
             });
@@ -241,8 +288,22 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
         let selected_row = null;
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
-            const tr = el("tr", { className: row["name"] === tool.focus_name ? "active" : "" });
-            tr.appendChild(el("td", { text: row["name"] }));
+            const plotted = tool.plotted.indexOf(row["name"]) !== -1;
+            const color = tool.color_for(row["name"]);
+            const tr = el("tr", {
+                className: [
+                    row["name"] === tool.focus_name ? "active" : "",
+                    plotted ? "marked" : "",
+                ].filter(Boolean).join(" "),
+            });
+            const name_cell = el("td", { text: row["name"] });
+            if (color) {
+                name_cell.style.boxShadow = "inset 3px 0 0 " + rgb_color(color);
+                if (row["name"] !== tool.focus_name) {
+                    name_cell.style.color = rgb_color(color);
+                }
+            }
+            tr.appendChild(name_cell);
             tr.appendChild(el("td", { text: format_diameter(row["diameter_value"]) }));
             tr.appendChild(el("td", { text: row["use"] }));
             tr.appendChild(el("td", { text: row["contact_effect"] }));
@@ -251,12 +312,8 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
             tr.appendChild(el("td", { text: String(row["1000"]) }));
             tr.appendChild(el("td", { text: String(row["2000"]) }));
             tr.appendChild(el("td", { text: String(row["5000"]) }));
-            tr.addEventListener("click", (ev: any) => {
-                if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
-                    tool.plot_toggle(row["name"]);
-                } else {
-                    tool.plot_only(row["name"]);
-                }
+            tr.addEventListener("click", () => {
+                tool.inspect_round(row["name"]);
                 redraw_tool(tool);
                 refresh(true);
             });
@@ -494,8 +551,23 @@ export function mount_projectile_studio(tool: ProjectileReview): void {
                 refresh(true);
             },
         }));
+        ui.clear_btn = el("button", {
+            text: "Clear plotted",
+            onClick: () => {
+                tool.plot_clear();
+                redraw_tool(tool);
+                refresh(true);
+            },
+        });
+        modes.appendChild(ui.clear_btn);
         picker.appendChild(modes);
-        ui.list = el("div", { className: "list" });
+        picker.appendChild(el("div", {
+            className: "plot-hint",
+            text: "Click a round to plot it. Click again to remove it. Click a plotted chip or chart legend to inspect.",
+        }));
+        ui.plotted_chips = el("div", { className: "row plotted-chips" });
+        picker.appendChild(ui.plotted_chips);
+        ui.list = el("div", { className: "list rounds" });
         picker.appendChild(ui.list);
         panel.appendChild(picker);
 

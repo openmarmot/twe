@@ -105,6 +105,9 @@ body.data-tool-studio.table-mode #data-tool-main {
   background: #345c80;
   color: #fff;
 }
+#data-tool-main table.data-table tr.marked td:first-child {
+  font-weight: 600;
+}
 #data-tool-main table.data-table tbody tr { cursor: pointer; }
 #data-tool-main table.data-table tbody tr:hover td { background: #1c2228; }
 #data-tool-panel {
@@ -167,6 +170,9 @@ body.data-tool-studio.table-mode #data-tool-main {
   max-height: 132px;
   overflow: auto;
 }
+#data-tool-panel .list.rounds {
+  max-height: 240px;
+}
 #data-tool-panel .item, #data-tool-panel .change {
   display: flex;
   justify-content: space-between;
@@ -181,6 +187,50 @@ body.data-tool-studio.table-mode #data-tool-main {
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+}
+#data-tool-panel .item span.swatch {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: transparent;
+  align-self: center;
+}
+#data-tool-panel .item span.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+#data-tool-panel .plotted-chips {
+  margin: 4px 0 2px;
+}
+#data-tool-panel .plotted-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 11px;
+  max-width: 100%;
+}
+#data-tool-panel .plotted-chips .chip .swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: 0 0 8px;
+}
+#data-tool-panel .plotted-chips .chip.active {
+  outline: 1px solid var(--amber);
+  background: #345c80;
+  color: #fff;
+}
+#data-tool-panel .plot-hint {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 4px 0 2px;
 }
 #data-tool-panel .item:hover { background: var(--card-alt); }
 #data-tool-panel .item.active {

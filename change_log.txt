@@ -1,6 +1,10 @@
 TWE Project : Change Log
 
 -------------------------------
+December 29 2026
+- projectile tool studio plots rounds with a plain click and removes them with a second click, marks plotted rounds in their curve colors, inspects from chart legend or plotted chips, and can clear every plotted round at once
+
+-------------------------------
 December 28 2026
 - mouse selection hits the visible sprite body and prefers the object drawn on top, so a soldier beside a vehicle is selectable and a dropped weapon under a hull does not steal the click
 - mouse selection sends clicks on mounted crew, turrets, barrels, and rotors to the parent vehicle, keeps hit markers and map pointers from covering units, and uses a nearest-candidate halo so zoomed-out vehicles stay clickable

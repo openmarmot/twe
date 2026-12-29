@@ -14,7 +14,8 @@
  * Usage (from the repo root, code/, or code/tools/):
  *     node ts_build/code/tools/projectile_data_tool.js
  *
- * click a round to plot it. shift-click or right-click adds it to the comparison.
+ * click a round to plot it. click again to remove it from the comparison.
+ * click a chart legend name to inspect a plotted round without removing it.
  */
 
 import fs from "node:fs";
@@ -593,9 +594,34 @@ export class ProjectileReview {
     }
 
     plot_toggle(name: string): void {
-        this.focus_name = name;
         if (py_in(this.plotted, name)) {
             py_list_remove(this.plotted, name);
+            if (this.focus_name === name) {
+                if (this.plotted.length) {
+                    this.focus_name = this.plotted[this.plotted.length - 1];
+                } else {
+                    this.focus_name = null;
+                }
+            }
+            this.status = "";
+            return;
+        }
+        if (this.plotted.length >= MAX_PLOT) {
+            this.status = "limit is " + String(MAX_PLOT) + " curves. remove one first";
+            this.focus_name = name;
+            return;
+        }
+        this.plotted.push(name);
+        this.focus_name = name;
+        this.status = "";
+    }
+
+    inspect_round(name: string): void {
+        if (!this.by_name[name]) {
+            return;
+        }
+        this.focus_name = name;
+        if (py_in(this.plotted, name)) {
             this.status = "";
             return;
         }
@@ -604,6 +630,12 @@ export class ProjectileReview {
             return;
         }
         this.plotted.push(name);
+        this.status = "";
+    }
+
+    plot_clear(): void {
+        this.plotted = [];
+        this.focus_name = null;
         this.status = "";
     }
 
@@ -1872,6 +1904,15 @@ export class ProjectileReview {
         const legend = legend_pair[0];
         const legend_h = legend_pair[1];
         const legend_top = 58;
+        if (this.plotted.length) {
+            const hint = "click a legend name to inspect";
+            this.blit(
+                this.font_small,
+                hint,
+                [w - 16 - text_width(this.font_small, hint), 16],
+                [148, 160, 172],
+            );
+        }
         for (let i = 0; i < legend.length; i++) {
             const name = legend[i][0];
             const label = legend[i][1];
@@ -1880,6 +1921,9 @@ export class ProjectileReview {
             const chip_w = legend[i][4];
             const color = this.color_for(name);
             const chip = pygame.Rect(16 + lx, legend_top + ly, chip_w, 18);
+            if (name === this.focus_name) {
+                pygame.draw.rect(this.screen, [52, 72, 96], chip, 0, 3);
+            }
             pygame.draw.rect(this.screen, color, pygame.Rect(chip.x, chip.y + 4, 10, 10));
             this.blit(this.font_small, label, [chip.x + 14, chip.y + 2], color);
             this.hot.push([chip, "focus", name]);
@@ -1940,7 +1984,7 @@ export class ProjectileReview {
             }
         }
         if (!this.plotted.length) {
-            this.blit(this.font, "Select a round in the side panel.", [plot.x + 16, plot.centery - 8], [148, 160, 172]);
+            this.blit(this.font, "Click rounds in the list to plot them. Click again to remove.", [plot.x + 16, plot.centery - 8], [148, 160, 172]);
         } else {
             for (let n = 0; n < this.plotted.length; n++) {
                 const name = this.plotted[n];
