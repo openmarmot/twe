@@ -2,12 +2,12 @@
 WW2 Eastern Front Sim
 
 TWE is short for 'To Whatever End' which was also the title of a game I worked on from about 2007-2010.
-The original game was originally written in C# with the Microsoft XNA graphics framework and was going to be a open ended world war 2 eastern front simulation. Sometime in 2010 I lost all the code when I accidentally erased the NAS where it was stored. This repo is a fresh start (from scratch) at TWE. The `typescript-port` branch is the TypeScript game. `master` still has the Python and pygame version. The Python sources were removed from this branch on December 16 2026; git history still has them. I've decided to switch from 3d to 2d so that I can make more progress on the interesting stuff without getting bogged down with modeling and animation.
+The original game was originally written in C# with the Microsoft XNA graphics framework and was going to be a open ended world war 2 eastern front simulation. Sometime in 2010 I lost all the code when I accidentally erased the NAS where it was stored. This repo is a fresh start (from scratch) at TWE. `master` is the TypeScript game. The Python sources were removed on December 16 2026; git history still has them. I've decided to switch from 3d to 2d so that I can make more progress on the interesting stuff without getting bogged down with modeling and animation.
 
 TWE is a tactical wargame based roughly on the end of WW2. Unlike most war games the player only controls a single soldier, and the AI can do everything that the player can. The damage model works exactly the same for the player as it does for the AI, and the player has no advantages 
 other than their brain.
 
-I am developing this game by just randomly working on whatever I feel like on a particular day. This means that game development does not progress in any normal fashion and I often add small features that I can insert with a couple hours of work. Read the change_log in the dev branch to keep up with the latest progress. 
+I am developing this game by just randomly working on whatever I feel like on a particular day. This means that game development does not progress in any normal fashion and I often add small features that I can insert with a couple hours of work. Read the change_log to keep up with the latest progress. 
 
 ![screenshot](/screenshots/twe_panzer_iv.png "TWE screenshot")
 
@@ -89,7 +89,7 @@ Hit data is saved and can be viewed with green and orange arrows showing hits th
 | German | Sd.kfz.251/2 | APC | 8 cm mortar carrier |
 | German | Sd.kfz.251/9 'Stummel' | AFV | 75mm L24 |
 | German | Sd.kfz.251/9 Late | AFV | gains a MG |
-| German | Sd.kfz.251/22 | AFV | Drilling 3 gun turret. both 15mm and 20mm versions |
+| German | Sd.kfz.251/21 | AFV | Drilling 3 gun turret. both 15mm and 20mm versions |
 | German | Sd.kfz.251/22 | AFV | Pak 40 |
 | German | Sd.kfz.251/23 | AFV | has the 234/1 2cm turret |
 | German | sMG42 | mg | mg42 on Lafette mount |
@@ -100,6 +100,7 @@ Hit data is saved and can be viewed with green and orange arrows showing hits th
 | Soviet | Lend Lease American Truck | Utility | |
 | Soviet | GAZ-61 | Utility | off-road staff car|
 | Soviet | IS-2 | Tank | Soviet heavy tank |
+| Soviet | M4A2 Sherman | Tank | Lend-Lease American tank with a 75mm gun |
 | Soviet | Su-76 | AFV | Soviet support vehicle with 76mm gun |
 | Soviet | Su-85 | Tank | Basically a turretless T34-85 |
 | Soviet | Su-85M | Tank | SU-100 armor with a SU-85 gun|
@@ -109,7 +110,7 @@ Hit data is saved and can be viewed with green and orange arrows showing hits th
 | Soviet | T34-85 | Tank | |
 | Soviet | T70 | Tank | light tank with a 45mm gun |
 | Soviet | Zis 3 76mm Gun | Field Gun | |
-| Soviet | Zis 5 Trunk | Utility | |
+| Soviet | Zis 5 Truck | Utility | |
 | Soviet | 37mm AA Gun | AA | Towed gun. Can be used against infantry and light vehicles|
 | Soviet | 82mm Mortar | Mortar | Mortar |
 
@@ -118,11 +119,9 @@ Hit data is saved and can be viewed with green and orange arrows showing hits th
 I already have a large amount of infantry weapons in game, but currently infantry weapons just don't matter much - the game is dominated by vehicle warfare. 
 
 
-### Main branch is stable. Dev branch is the latest and may be less stable. Check the change_log for details. Dev is merged to Main when I feel like it.
+### `master` is the current game. Check the change_log for details.
 
-On `typescript-port`, the game is TypeScript. The Python install notes in `misc_notes/` describe `master`.
-
-### Run this branch
+### Run
 Node 22. From the repo root:
 
 ```bash
