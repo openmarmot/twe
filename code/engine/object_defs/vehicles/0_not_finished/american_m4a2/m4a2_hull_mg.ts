@@ -22,7 +22,7 @@ export const create = register_object("m4a2_hull_mg")(function create(world: any
     py_set(z.ai.turret_armor, "right", [38, 0, 0]);
     py_set(z.ai.turret_armor, "front", [63.5, 47, 0]);
     py_set(z.ai.turret_armor, "rear", [38, 5, 0]);
-    z.ai.position_offset = [(-(55)), 16];
+    z.ai.position_offset = [(-(53.4)), 13];
     z.ai.rotation_range = [(-(30)), 30];
     z.ai.rotation_speed = 40; // ball mount, hand
     z.ai.primary_weapon = world_builder.spawn_object(world, world_coords, "m1919a4", false);

@@ -22,14 +22,15 @@ export const create = register_object("m4a2_turret")(function create(world: any,
     py_set(z.ai.turret_armor, "right", [51, 5, 0]);
     py_set(z.ai.turret_armor, "front", [89, 0, 0]);
     py_set(z.ai.turret_armor, "rear", [51, 0, 0]);
-    z.ai.position_offset = [(-(12)), 0];
+    z.ai.position_offset = [(-(0.2)), 0];
+    z.image_rotation_offset = [0, 23.2]
     z.ai.rotation_range = [(-(360)), 360];
     z.ai.rotation_speed = 24;
     z.ai.primary_weapon = world_builder.spawn_object(world, world_coords, "75mm_m3", false);
     z.ai.primary_weapon.ai.equipper = z;
     z.ai.primary_weapon.ai.smoke_on_fire = true;
     z.ai.primary_weapon.ai.smoke_type = "cannon";
-    z.ai.primary_weapon.ai.smoke_offset = [(-(100.0)), 1.0];
+    z.ai.primary_weapon.ai.smoke_offset = [(-(89.2)), 1.0];
     z.ai.primary_weapon.ai.spawn_case = false;
     z.ai.coaxial_weapon = world_builder.spawn_object(world, world_coords, "m1919a4", false);
     z.ai.coaxial_weapon.ai.equipper = z;
