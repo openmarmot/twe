@@ -53,6 +53,7 @@ test("snippets are TypeScript and drop the non-square warning", () => {
             role_name: null,
             role_index: null,
             part_index: null,
+            spawn_index: null,
             bound_index: null,
             image_rotation_offset: [0, 0],
             position_offset: null,
@@ -69,6 +70,7 @@ test("snippets are TypeScript and drop the non-square warning", () => {
             role_name: null,
             role_index: null,
             part_index: null,
+            spawn_index: null,
             bound_index: 0,
             image_rotation_offset: null,
             position_offset: null,
@@ -273,6 +275,7 @@ test("pure pending-change helpers revert one field without touching others", () 
         role_name: null,
         role_index: null,
         part_index: 0,
+        spawn_index: 0,
         bound_index: null,
         image_rotation_offset: [0, 0] as [number, number],
         position_offset: null,
@@ -304,6 +307,7 @@ test("save patches group edits by file and keep unrelated lines", () => {
         role_name: null,
         role_index: null,
         part_index: 0,
+        spawn_index: 0,
         bound_index: null,
         image_rotation_offset: [1, 24] as [number, number],
         position_offset: null,
@@ -396,6 +400,7 @@ test("vehicle overrides and multi-rotor indexes patch the parent file", () => {
         value_text: "[-48, 176]",
         part_identity: "fa_223_rotor",
         part_index: 1,
+        spawn_index: 1,
         change_id: "rotor:fa_223_rotor:1.position_offset",
     }]);
     assert.match(patched_rotor.text, /left_rotor\.ai\.position_offset = \[\(-\(50\)\), \(-\(180\)\)\];/);
@@ -411,6 +416,7 @@ test("partial save keeps skipped edits in the pending baseline", () => {
         role_name: "driver",
         role_index: 0,
         part_index: null,
+        spawn_index: null,
         bound_index: null,
         image_rotation_offset: null,
         position_offset: null,
@@ -426,6 +432,7 @@ test("partial save keeps skipped edits in the pending baseline", () => {
         role_name: "passenger",
         role_index: 0,
         part_index: null,
+        spawn_index: null,
         bound_index: null,
         image_rotation_offset: null,
         position_offset: null,
@@ -463,4 +470,96 @@ test("spin preview does not create pending crew seat_rotation changes", () => {
     assert.equal(driver.rotation_angle, original);
     assert.equal(tool.pending_changes().some((change: any) => change.field === "seat_rotation"), false);
     assert.notEqual(driver.preview_spin, 0);
+});
+
+test("missing crew occurrence does not fall back to the first matching role", () => {
+    const zis_path = "code/engine/object_defs/vehicles/soviet/soviet_zis_5/gimp/soviet_zis_5.ts";
+    const zis = read_def(zis_path);
+    const loop_passenger = patch_source(zis, [{
+        file_path: zis_path,
+        kind: "crew",
+        field: "seat_offset",
+        assignment: "role.seat_offset",
+        value_text: "[9, 9]",
+        role_name: "passenger",
+        role_index: 2,
+        change_id: "crew:passenger:3.seat_offset",
+    }]);
+    assert.equal(loop_passenger.text, zis);
+    assert.deepEqual(loop_passenger.skipped_ids, ["crew:passenger:3.seat_offset"]);
+    assert.equal(loop_passenger.text.indexOf("role.seat_offset = [9, 9]"), -1);
+
+    const komintern_path = "code/engine/object_defs/vehicles/0_not_finished/soviet_komintern/soviet_komintern.ts";
+    const komintern = read_def(komintern_path);
+    const later = patch_source(komintern, [{
+        file_path: komintern_path,
+        kind: "crew",
+        field: "seat_offset",
+        assignment: "passenger.seat_offset",
+        value_text: "[3, 4]",
+        role_name: "passenger",
+        role_index: 3,
+        change_id: "crew:passenger:4.seat_offset",
+    }]);
+    assert.equal(later.text, komintern);
+    assert.ok(later.warnings.length > 0);
+});
+
+test("elefant hull MG override uses identity spawn occurrence, not turret index", () => {
+    const elefant = read_def("code/engine/object_defs/vehicles/german/german_panzerjager_tiger_p/german_panzerjager_tiger_p_elefant.ts");
+    assert.equal(vehicle_overrides_part_offset(elefant, "panzer_vi_ausf_e_hull_mg", "turret", 1, 0), true);
+    assert.equal(vehicle_overrides_part_offset(elefant, "panzer_vi_ausf_e_hull_mg", "turret", 1, 1), false);
+    const patched = patch_source(elefant, [{
+        file_path: "german_panzerjager_tiger_p_elefant.ts",
+        kind: "turret",
+        field: "position_offset",
+        assignment: "z.ai.position_offset",
+        value_text: "[-66, 18]",
+        part_identity: "panzer_vi_ausf_e_hull_mg",
+        part_index: 1,
+        spawn_index: 0,
+        change_id: "turret:panzer_vi_ausf_e_hull_mg:1.position_offset",
+    }]);
+    assert.match(patched.text, /mg_turret\.ai\.position_offset = \[-66, 18\];/);
+    const hull_mg = read_def("code/engine/object_defs/vehicles/german/german_panzer_vi/panzer_vi_ausf_e_hull_mg.ts");
+    assert.equal(hull_mg.indexOf("[-66, 18]"), -1);
+
+    const camo = read_def("code/engine/object_defs/vehicles/german/german_panzerjager_tiger_p/german_panzerjager_tiger_p_elefant_camo1.ts");
+    assert.equal(vehicle_overrides_part_offset(camo, "panzer_vi_ausf_e_hull_mg", "turret", 1, 0), false);
+    assert.match(camo, /spawn_object\([^)]*["']german_panzerjager_tiger_p_elefant["']/);
+});
+
+test("merged bounding circle edits keep every pending change id", () => {
+    const parts = [{
+        id: "bound:0",
+        kind: "bound_circle",
+        label: "bound r34",
+        identity: "soviet_m4a2",
+        role_name: null,
+        role_index: null,
+        part_index: null,
+        spawn_index: null,
+        bound_index: 0,
+        image_rotation_offset: null,
+        position_offset: null,
+        local_offset: [-50, 1] as [number, number],
+        rotation_angle: 0,
+        bound_radius: 36,
+        config_attr: null,
+    }];
+    const baseline = [{
+        ...parts[0],
+        local_offset: [-52, 0] as [number, number],
+        bound_radius: 34,
+    }];
+    const pending = collect_pending_changes(baseline, parts);
+    assert.equal(pending.length, 2);
+    const edits = edits_from_pending(pending, parts, () => "soviet_m4a2.ts");
+    assert.equal(edits.length, 1);
+    assert.deepEqual(edits[0].change_ids, ["bound:0.offset", "bound:0.radius"]);
+    const source = read_def("code/engine/object_defs/vehicles/soviet/soviet_m4a2/soviet_m4a2.ts");
+    const patches = apply_edits_to_files({ "soviet_m4a2.ts": source }, edits);
+    assert.deepEqual(patches[0].applied_ids.slice().sort(), ["bound:0.offset", "bound:0.radius"]);
+    const next = baseline_after_saved_changes(baseline, parts, patches[0].applied_ids);
+    assert.equal(collect_pending_changes(next, parts).length, 0);
 });

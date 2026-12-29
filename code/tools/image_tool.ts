@@ -1081,11 +1081,13 @@ export class ImageTool {
         base.identity = wo.world_builder_identity || object_type;
         base.part_id = "base:" + base.identity;
         base.part_index = 0;
+        base.spawn_index = 0;
         this.base_object = base;
         this.warn_missing_images(base);
         this.add_tracks(wo, base, used_labels);
 
         const turret_map = new Map();
+        const turret_spawn_counts: Record<string, number> = {};
         if (py_hasattr(wo.ai, "turrets")) {
             for (let i = 0; i < wo.ai.turrets.length; i++) {
                 const turret = wo.ai.turrets[i];
@@ -1106,6 +1108,8 @@ export class ImageTool {
                 img.identity = turret.world_builder_identity || label;
                 img.part_id = "turret:" + img.identity + ":" + String(i);
                 img.part_index = i;
+                img.spawn_index = turret_spawn_counts[img.identity] || 0;
+                turret_spawn_counts[img.identity] = img.spawn_index + 1;
                 turret_map.set(turret, img);
                 this.warn_missing_images(img);
                 this.add_turret_smoke(turret, img, used_labels);
@@ -1117,6 +1121,7 @@ export class ImageTool {
             this.add_turret_smoke(wo, base, used_labels);
         }
 
+        const rotor_spawn_counts: Record<string, number> = {};
         if (py_hasattr(wo.ai, "rotors")) {
             for (let i = 0; i < wo.ai.rotors.length; i++) {
                 const rotor = wo.ai.rotors[i];
@@ -1137,6 +1142,8 @@ export class ImageTool {
                 img.identity = rotor.world_builder_identity || label;
                 img.part_id = "rotor:" + img.identity + ":" + String(i);
                 img.part_index = i;
+                img.spawn_index = rotor_spawn_counts[img.identity] || 0;
+                rotor_spawn_counts[img.identity] = img.spawn_index + 1;
                 this.warn_missing_images(img);
             }
         }
@@ -1914,6 +1921,7 @@ export class ImageTool {
             role_name: obj.role_name,
             role_index: obj.role_index,
             part_index: obj.part_index,
+            spawn_index: obj.spawn_index,
             bound_index: obj.bound_index,
             image_rotation_offset: clone_pair(obj.image_rotation_offset),
             position_offset: clone_pair(obj.def_position_offset),
@@ -2173,6 +2181,7 @@ export class ImageTool {
                 role_name: was.role_name,
                 role_index: was.role_index,
                 part_index: was.part_index,
+                spawn_index: was.spawn_index,
                 bound_index: was.bound_index,
                 image_rotation_offset: clone_pair(was.image_rotation_offset),
                 position_offset: clone_pair(was.position_offset),
@@ -2368,6 +2377,7 @@ export class ImageObject {
     bound_index: any;
     role_index: any;
     part_index: any;
+    spawn_index: any;
     preview_spin: number;
 
     constructor(image_list: any, rotation_angle: number) {
@@ -2398,6 +2408,7 @@ export class ImageObject {
         this.bound_index = null;
         this.role_index = null;
         this.part_index = null;
+        this.spawn_index = null;
         this.preview_spin = 0;
     }
 }

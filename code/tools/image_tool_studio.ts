@@ -374,7 +374,8 @@ export function mount_studio(tool: any): void {
                 if (vehicle_file) {
                     const text = state.file_cache[vehicle_file] || read_served_text(vehicle_file);
                     const part_index = part.part_index == null ? 0 : part.part_index;
-                    if (text && vehicle_overrides_part_offset(text, part.identity, part.kind, part_index)) {
+                    const spawn_index = part.spawn_index == null ? 0 : part.spawn_index;
+                    if (text && vehicle_overrides_part_offset(text, part.identity, part.kind, part_index, spawn_index)) {
                         return vehicle_file;
                     }
                     if (text) {
@@ -385,9 +386,11 @@ export function mount_studio(tool: any): void {
                                 ? (state.file_cache[parent_file] || read_served_text(parent_file))
                                 : null;
                             if (parent_file && parent_text
-                                && vehicle_overrides_part_offset(parent_text, part.identity, part.kind, part_index)) {
+                                && vehicle_overrides_part_offset(parent_text, part.identity, part.kind, part_index, spawn_index)) {
                                 return parent_file;
                             }
+                            // Camo wrappers inherit the base vehicle. Do not rewrite a shared turret file.
+                            return null;
                         }
                     }
                 }

@@ -19,6 +19,7 @@ export type PartState = {
     role_name: string | null;
     role_index: number | null;
     part_index: number | null;
+    spawn_index: number | null;
     bound_index: number | null;
     image_rotation_offset: Pair | null;
     position_offset: Pair | null;
@@ -47,10 +48,12 @@ export type SourceEdit = {
     role_name?: string | null;
     role_index?: number | null;
     part_index?: number | null;
+    spawn_index?: number | null;
     bound_index?: number | null;
     part_identity?: string | null;
     barrel_index?: number | null;
     change_id?: string | null;
+    change_ids?: string[] | null;
 };
 
 export type DiffLine = {
@@ -242,6 +245,7 @@ export function revert_part_field(part: PartState, baseline: PartState, field: s
         role_name: part.role_name,
         role_index: part.role_index,
         part_index: part.part_index,
+        spawn_index: part.spawn_index,
         bound_index: part.bound_index,
         image_rotation_offset: clone_pair(part.image_rotation_offset),
         position_offset: clone_pair(part.position_offset),
@@ -280,6 +284,7 @@ export function revert_all_parts(baseline: PartState[]): PartState[] {
             role_name: part.role_name,
             role_index: part.role_index,
             part_index: part.part_index,
+            spawn_index: part.spawn_index,
             bound_index: part.bound_index,
             image_rotation_offset: clone_pair(part.image_rotation_offset),
             position_offset: clone_pair(part.position_offset),
@@ -470,13 +475,10 @@ function list_crew_blocks(lines: string[]): CrewBlock[] {
 
 function find_role_block(lines: string[], role_name: string, role_index: number = 0): CrewBlock | null {
     const matches = list_crew_blocks(lines).filter((block) => block.role_name === role_name);
-    if (!matches.length) {
-        return null;
-    }
     if (role_index >= 0 && role_index < matches.length) {
         return matches[role_index];
     }
-    return matches[0];
+    return null;
 }
 
 function find_bound_circle_line(lines: string[], index: number): number {
@@ -538,12 +540,28 @@ function find_py_get_turret_override(lines: string[], turret_index: number): num
     return -1;
 }
 
-export function vehicle_overrides_part_offset(source: string, identity: string, kind: string, part_index: number): boolean {
+export function vehicle_overrides_part_offset(
+    source: string,
+    identity: string,
+    kind: string,
+    part_index: number,
+    spawn_index: number = 0,
+): boolean {
     const lines = split_keep_eol(source).lines;
     if (kind === "turret" && find_py_get_turret_override(lines, part_index) >= 0) {
         return true;
     }
-    return find_spawn_override_line(lines, identity, "ai.position_offset", part_index) >= 0;
+    return find_spawn_override_line(lines, identity, "ai.position_offset", spawn_index) >= 0;
+}
+
+function edit_change_ids(edit: SourceEdit): string[] {
+    if (edit.change_ids && edit.change_ids.length) {
+        return edit.change_ids.slice();
+    }
+    if (edit.change_id) {
+        return [edit.change_id];
+    }
+    return [];
 }
 
 function insert_after(lines: string[], index: number, text: string): void {
@@ -574,14 +592,16 @@ export function patch_source(source: string, edits: SourceEdit[]): {
 
     function skip(edit: SourceEdit, reason: string): void {
         warnings.push(reason);
-        if (edit.change_id) {
-            skipped_ids.push(edit.change_id);
+        const ids = edit_change_ids(edit);
+        for (let i = 0; i < ids.length; i++) {
+            skipped_ids.push(ids[i]);
         }
     }
 
     function apply_ok(edit: SourceEdit): void {
-        if (edit.change_id) {
-            applied_ids.push(edit.change_id);
+        const ids = edit_change_ids(edit);
+        for (let i = 0; i < ids.length; i++) {
+            applied_ids.push(ids[i]);
         }
     }
 
@@ -591,7 +611,8 @@ export function patch_source(source: string, edits: SourceEdit[]): {
             const role_index = edit.role_index == null ? 0 : edit.role_index;
             const block = find_role_block(lines, edit.role_name, role_index);
             if (block === null) {
-                skip(edit, "no VehicleRole block for " + edit.role_name);
+                skip(edit, "skipped — copy manually: no VehicleRole block for " + edit.role_name
+                    + " occurrence " + String(role_index));
                 continue;
             }
             if (block.loop) {
@@ -655,7 +676,8 @@ export function patch_source(source: string, edits: SourceEdit[]): {
                     }
                 }
                 if (edit.part_identity) {
-                    const override = find_spawn_override_line(lines, edit.part_identity, "ai.position_offset", part_index);
+                    const spawn_index = edit.spawn_index == null ? 0 : edit.spawn_index;
+                    const override = find_spawn_override_line(lines, edit.part_identity, "ai.position_offset", spawn_index);
                     if (override >= 0) {
                         const assign_match = lines[override].match(/^\s*([A-Za-z_][A-Za-z0-9_]*\.ai\.position_offset)/);
                         const assignment = assign_match ? assign_match[1] : edit.assignment;
@@ -932,6 +954,7 @@ export function edits_from_pending(
                 value_text: format_value(change.current),
                 part_identity: part.identity,
                 part_index: part.part_index,
+                spawn_index: part.spawn_index,
                 change_id: change.id,
             });
             continue;
@@ -945,6 +968,7 @@ export function edits_from_pending(
                 value_text: format_value(change.current),
                 part_identity: part.identity,
                 part_index: part.part_index,
+                spawn_index: part.spawn_index,
                 change_id: change.id,
             });
         }
@@ -963,6 +987,10 @@ function merge_bound_edits(edits: SourceEdit[]): SourceEdit[] {
         }
         const key = edit.file_path + "#" + String(edit.bound_index);
         if (seen.has(key)) {
+            const prev = out[seen.get(key) as number];
+            const merged_ids = edit_change_ids(prev).concat(edit_change_ids(edit));
+            edit.change_ids = merged_ids;
+            edit.change_id = merged_ids.length ? merged_ids[0] : edit.change_id;
             out[seen.get(key) as number] = edit;
         } else {
             seen.set(key, out.length);
@@ -997,7 +1025,7 @@ export function apply_edits_to_files(
                 diff: [],
                 warnings: ["missing source for " + file_path],
                 applied_ids: [],
-                skipped_ids: file_edits.map((edit) => edit.change_id || "").filter((id) => !!id),
+                skipped_ids: file_edits.reduce((ids: string[], edit) => ids.concat(edit_change_ids(edit)), []),
             });
             continue;
         }
