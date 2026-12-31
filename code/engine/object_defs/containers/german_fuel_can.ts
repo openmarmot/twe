@@ -12,6 +12,7 @@ export const create = register_object("german_fuel_can")(function create(world: 
     z.volume = 20;
     z.name = "german_fuel_can";
     z.description = "A German military fuel canister";
+    z.collision_radius = 10;
     z.rotation_angle = Number(random.randint(0, 359));
     world_builder.fill_container(world, z, "gas_80_octane");
     return z;

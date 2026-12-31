@@ -17,7 +17,10 @@ import {
 import { scenario_data } from "../code/data/game_data.js";
 import * as world_builder from "../code/engine/world_builder.js";
 import { World } from "../code/engine/world.js";
+import { World_Menu } from "../code/engine/world_menu.js";
 import * as math_2d from "../code/engine/math_2d.js";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 after(() => {
     fs.rmSync(log.log_folder, { recursive: true, force: true });
@@ -155,6 +158,8 @@ test("Luftwaffe forward field has grass, worn track, revetments, and no concrete
     assert.ok((counts["flak_pit_light"] || 0) >= 2);
     assert.ok((counts["slit_trench"] || 0) >= 2);
     assert.ok((counts["55_gallon_drum"] || 0) >= 6);
+    assert.ok((counts["german_fuel_can"] || 0) >= 10);
+    assert.ok((counts["german_mg_ammo_can"] || 0) >= 6);
     assert.ok((counts["bomb_sc250"] || 0) >= 4);
     const areas = objects.filter((o) => o.world_builder_identity === "world_area_airport");
     assert.ok(areas.length >= 4);
@@ -181,6 +186,8 @@ test("Fliegerhorst has a paved runway, mixed hangars, wire, and a heavy battery"
     assert.ok((counts["barbed_wire_fence"] || 0) >= 20);
     assert.ok((counts["flak_pit_heavy"] || 0) >= 4);
     assert.ok((counts["flak_pit_light"] || 0) >= 2);
+    assert.ok((counts["german_fuel_can"] || 0) >= 10);
+    assert.ok((counts["german_mg_ammo_can"] || 0) >= 6);
     const pens = (counts["revetment_fighter"] || 0) + (counts["revetment_twin"] || 0);
     assert.ok(pens >= 6);
     const areas = objects.filter((o) => o.world_builder_identity === "world_area_airport");
@@ -209,6 +216,7 @@ test("Soviet strip has gravel, log shelters, dugouts, and no hangars", () => {
     const soviet_bombs = (counts["bomb_fab100"] || 0) + (counts["bomb_fab250"] || 0)
         + (counts["bomb_fab500"] || 0);
     assert.ok(soviet_bombs >= 4);
+    assert.ok((counts["german_mg_ammo_can"] || 0) >= 4);
     assert.equal(counts["bomb_sc250"] || 0, 0);
     const areas = objects.filter((o) => o.world_builder_identity === "world_area_airport");
     assert.ok(areas.length >= 4);
@@ -275,4 +283,37 @@ test("revetment and flak pit walls block AI line of sight", () => {
     assert.equal(math_2d.point_inside_building(observer2.world_coords, pen), false);
     assert.equal(math_2d.point_inside_building(target2.world_coords, pen), false);
     assert.equal(observer2.ai.has_line_of_sight(target2, nearby2), false);
+});
+
+test("german fuel cans and MG ammo cans spawn, render, and can be carried and opened", () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+    for (const identity of ["german_fuel_can", "german_mg_ammo_can"]) {
+        assert.equal(fs.existsSync(path.join(root, "code", "images", identity + ".png")), true);
+        const world = new World();
+        const can = world_builder.spawn_object(world, [40, 50], identity, false);
+        world.add_object(can);
+        assert.notEqual(can, null);
+        assert.equal(can.world_builder_identity, identity);
+        assert.equal(can.image_list[0], identity);
+        assert.equal(can.render, true);
+        assert.equal(can.is_container, true);
+        assert.equal(can.is_large_human_pickup, true);
+        assert.ok(can.collision_radius >= 8);
+        assert.ok(can.grid_square !== null);
+        if (identity === "german_fuel_can") {
+            assert.ok(can.ai.inventory.length >= 1);
+            assert.equal(can.ai.inventory[0].world_builder_identity, "gas_80_octane");
+        } else {
+            assert.ok(can.ai.inventory.length >= 1);
+            assert.equal(can.ai.inventory[0].world_builder_identity, "mg34_belt");
+        }
+        const human = world_builder.spawn_object(world, [48, 50], "german_soldier", false);
+        world.add_object(human);
+        world.player = human;
+        human.ai.pickup_object(can);
+        assert.equal(human.ai.large_pickup, can);
+        const menu = new World_Menu(world);
+        menu.activate_menu(can);
+        assert.equal(menu.active_menu, "storage");
+    }
 });

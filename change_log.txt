@@ -5,6 +5,8 @@ December 31 2026
 - airport maps now generate three 1944-45 field types: a Luftwaffe forward grass field, a paved Fliegerhorst, and a Soviet gravel strip, with mixed ground tiles, dispersal pens, dumps built from real drums, bombs, and crates, and several capturable areas
 - Airfield scenario and airport quick battles no longer include a town; airport keep-out, farms, and roads use the new landing-ground footprint, and a country track can join the building side
 - fighter and twin revetments and light and heavy flak pits block AI line of sight and shots through their earth walls
+- airfield ammo dumps, flak pits, and revetments now use german_mg_ammo_can, and German fuel dumps, hangars, and revetments use german_fuel_can
+- german_mg_ammo_can is a usable container again: it opens in the storage menu and holds MG34/MG42 belts
 - added Eastern Front airfield objects and procedural top-down art: wooden field hangar, tent hangar, camouflaged hangar, fighter and twin revetments, camo net, barracks hut, flight control hut, brick control building, landing T, windsock, light and heavy flak pits, slit trench, barbed wire, Soviet log shelter, turf dugout, and grass/track/gravel ground tiles
 - airfield buildings use outside/inside sprites, wall bounding circles, world_builder registration, and Buildings & Terrain / Misc debug spawn entries; the airport map generator is unchanged
 - added 1x airfield preview sheets and spawn/collision tests for the new objects

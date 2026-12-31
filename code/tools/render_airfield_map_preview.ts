@@ -260,7 +260,7 @@ const DRAW_ORDER = [
     "barbed_wire_fence",
     "revetment_fighter", "revetment_twin",
     "flak_pit_light", "flak_pit_heavy",
-    "55_gallon_drum", "german_fuel_can", "vehicle_fuel_tank",
+    "55_gallon_drum", "german_fuel_can", "german_mg_ammo_can", "vehicle_fuel_tank",
     "bomb_sc250", "bomb_fab100", "bomb_fab250", "bomb_fab500",
     "crate", "small_crate", "crate_random_consumables",
     "windsock",

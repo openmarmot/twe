@@ -64,6 +64,7 @@ const SOLID_RADIUS: Record<string, number> = {
     "barbed_wire_fence": 50,
     "55_gallon_drum": 18,
     "german_fuel_can": 12,
+    "german_mg_ammo_can": 12,
     "vehicle_fuel_tank": 28,
     "bomb_sc250": 22,
     "bomb_fab100": 16,
@@ -330,6 +331,16 @@ function place_revetments(
             if (random.random() < 0.7) {
                 place_trees_behind(frame, jitter_along, jitter_across, random.randint(2, 4));
             }
+            scatter_clutter(
+                frame, "german_mg_ammo_can", "ammo can",
+                jitter_along, jitter_across - edge_sign * 300, random.randint(1, 3), 70
+            );
+            if (frame.field_type !== "soviet_strip") {
+                scatter_clutter(
+                    frame, "german_fuel_can", "fuel can",
+                    jitter_along + 80, jitter_across - edge_sign * 320, random.randint(2, 4), 80
+                );
+            }
         }
         along += random.randint(1050, 1750);
         if (along > AIRFIELD_HALF_LONG - 500) {
@@ -359,6 +370,10 @@ function place_light_flak(frame: FieldFrame, count: number): void {
             spots[i][0], spots[i][1], random.choice(TILE_ROTS)
         )) {
             placed += 1;
+            scatter_clutter(
+                frame, "german_mg_ammo_can", "ammo can",
+                spots[i][0] + 180, spots[i][1], random.randint(2, 4), 50
+            );
         }
     }
 }
@@ -385,6 +400,12 @@ function place_heavy_battery(frame: FieldFrame, along: number, across: number): 
                 random.choice(TILE_ROTS),
             );
         }
+        scatter_clutter(
+            frame, "german_mg_ammo_can", "ammo can",
+            along + Math.cos(ang) * (rad + 220),
+            across + Math.sin(ang) * (rad + 220),
+            random.randint(2, 3), 50
+        );
     }
 }
 
@@ -404,6 +425,15 @@ function place_wire(frame: FieldFrame, edge_sign: number): void {
     const rot = math_2d.get_normalized_angle(frame.heading);
     for (let along = -AIRFIELD_HALF_LONG + 200; along <= AIRFIELD_HALF_LONG - 200; along += 90) {
         try_solid(frame, "barbed_wire_fence", "barbed wire", along, across, rot);
+    }
+}
+
+function scatter_clutter(
+    frame: FieldFrame, identity: string, name: string,
+    along: number, across: number, count: number, spread: number
+): void {
+    for (let i = 0; i < count; i++) {
+        place_dump_item(frame, identity, name, along, across, spread);
     }
 }
 
@@ -443,9 +473,11 @@ function dump_cluster(
         for (let i = 0; i < drums; i++) {
             place_dump_item(frame, "55_gallon_drum", "fuel drum", along, across, 160);
         }
-        const cans = random.randint(2, 4);
+        const cans = frame.field_type === "soviet_strip"
+            ? random.randint(2, 4)
+            : random.randint(8, 14);
         for (let i = 0; i < cans; i++) {
-            place_dump_item(frame, "german_fuel_can", "fuel can", along, across, 180);
+            place_dump_item(frame, "german_fuel_can", "fuel can", along, across, 200);
         }
         if (random.random() < 0.7) {
             place_dump_item(frame, "vehicle_fuel_tank", "fuel tank", along, across, 80);
@@ -461,6 +493,10 @@ function dump_cluster(
         const crates = ["crate", "small_crate", "crate_random_consumables"];
         for (let i = 0; i < random.randint(3, 6); i++) {
             place_dump_item(frame, random.choice(crates), "crate", along, across, 190);
+        }
+        const ammo_cans = random.randint(4, 8);
+        for (let i = 0; i < ammo_cans; i++) {
+            place_dump_item(frame, "german_mg_ammo_can", "ammo can", along, across, 180);
         }
     }
     if (random.random() < 0.6) {
@@ -520,6 +556,14 @@ function generate_luftwaffe_forward(frame: FieldFrame): void {
         )) {
             hangar_alongs.push(along);
             lay_taxi(frame, TRACK_IDS, along, hangar_sign * 200, along, hangar_across - hangar_sign * 200);
+            scatter_clutter(
+                frame, "german_fuel_can", "fuel can",
+                along, hangar_across - hangar_sign * 760, random.randint(4, 7), 140
+            );
+            scatter_clutter(
+                frame, "german_mg_ammo_can", "ammo can",
+                along + 180, hangar_across - hangar_sign * 720, random.randint(2, 4), 100
+            );
         }
     }
 
@@ -601,6 +645,14 @@ function generate_fliegerhorst(frame: FieldFrame): void {
             building_rotation(frame, -hangar_sign)
         )) {
             hangar_alongs.push(along);
+            scatter_clutter(
+                frame, "german_fuel_can", "fuel can",
+                along, hangar_across + curve - 760, random.randint(4, 7), 140
+            );
+            scatter_clutter(
+                frame, "german_mg_ammo_can", "ammo can",
+                along + 160, hangar_across + curve - 720, random.randint(2, 4), 100
+            );
             lay_concrete_apron(frame, along, hangar_across + curve - 420, 8, 5);
             lay_taxi(
                 frame, TRACK_IDS,
@@ -689,6 +741,10 @@ function generate_soviet_strip(frame: FieldFrame): void {
                 );
             }
             place_trees_behind(frame, jitter_along, jitter_across, random.randint(2, 5));
+            scatter_clutter(
+                frame, "german_mg_ammo_can", "ammo can",
+                jitter_along, jitter_across - shelter_sign * 220, random.randint(1, 3), 60
+            );
             placed += 1;
         }
         along += random.randint(1100, 1600);
