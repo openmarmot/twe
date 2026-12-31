@@ -204,6 +204,13 @@ export const BUILDING_SPRITE_HALF: Record<string, number> = {
     "freight_depot": 288,
     "grain_mill": 256,
     "ruined_factory": 272,
+    "field_hangar_wooden": 620,
+    "tent_hangar": 418,
+    "hangar_camo": 400,
+    "wooden_barracks_hut": 417,
+    "flight_control_hut": 257,
+    "control_building_brick": 289,
+    "turf_dugout": 124,
 };
 
 export function building_half_extent(identity: string): number {

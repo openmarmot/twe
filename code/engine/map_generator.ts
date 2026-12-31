@@ -55,7 +55,14 @@ export function is_industrial_identity(identity: any): boolean {
 export function is_building_identity(identity: any): boolean {
     return is_house_identity(identity)
         || is_industrial_identity(identity)
-        || identity === "hangar";
+        || identity === "hangar"
+        || identity === "hangar_camo"
+        || identity === "field_hangar_wooden"
+        || identity === "tent_hangar"
+        || identity === "wooden_barracks_hut"
+        || identity === "flight_control_hut"
+        || identity === "control_building_brick"
+        || identity === "turf_dugout";
 }
 
 function pick_industrial(): string {

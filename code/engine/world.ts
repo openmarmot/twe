@@ -95,7 +95,13 @@ const MAP_FIXTURE_IDENTITIES = new Set([
     "field_stubble",
     "field_pasture",
     "wooden_fence",
+    "barbed_wire_fence",
     "haystack",
+    "airfield_grass",
+    "airfield_worn_track",
+    "airfield_gravel",
+    "landing_t",
+    "slit_trench",
     ...GROUND_DECOR_IDENTITIES,
 ]);
 

@@ -51,6 +51,13 @@ const BUILDING_IDS = [
     "freight_depot",
     "grain_mill",
     "ruined_factory",
+    "hangar_camo",
+    "field_hangar_wooden",
+    "tent_hangar",
+    "wooden_barracks_hut",
+    "flight_control_hut",
+    "control_building_brick",
+    "turf_dugout",
 ];
 
 function is_building_identity(identity: any): boolean {

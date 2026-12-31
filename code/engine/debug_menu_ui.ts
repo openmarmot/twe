@@ -144,6 +144,13 @@ export const BUILDING_SPAWNS = [
     { id: "village_church", title: "Village Church", identity: "village_church", dx: 130 },
     { id: "ruined_house", title: "Ruined House", identity: "ruined_house", dx: 90 },
     { id: "hangar", title: "Hangar", identity: "hangar", dx: 160 },
+    { id: "hangar_camo", title: "Camo Hangar", identity: "hangar_camo", dx: 160 },
+    { id: "field_hangar_wooden", title: "Wooden Field Hangar", identity: "field_hangar_wooden", dx: 220 },
+    { id: "tent_hangar", title: "Tent Hangar", identity: "tent_hangar", dx: 180 },
+    { id: "wooden_barracks_hut", title: "Barracks Hut", identity: "wooden_barracks_hut", dx: 180 },
+    { id: "flight_control_hut", title: "Flight Control Hut", identity: "flight_control_hut", dx: 140 },
+    { id: "control_building_brick", title: "Brick Control Building", identity: "control_building_brick", dx: 160 },
+    { id: "turf_dugout", title: "Turf Dugout", identity: "turf_dugout", dx: 90 },
     { id: "factory_hall", title: "Factory Hall", identity: "factory_hall", dx: 200 },
     { id: "machine_shop", title: "Machine Shop", identity: "machine_shop", dx: 160 },
     { id: "freight_depot", title: "Freight Depot", identity: "freight_depot", dx: 180 },
@@ -167,6 +174,7 @@ export const FIELD_SPAWNS = [
     { id: "field_stubble", title: "Stubble Field", identity: "field_stubble", dx: 80 },
     { id: "field_pasture", title: "Pasture", identity: "field_pasture", dx: 80 },
     { id: "wooden_fence", title: "Wooden Fence", identity: "wooden_fence", dx: 50 },
+    { id: "barbed_wire_fence", title: "Barbed Wire Fence", identity: "barbed_wire_fence", dx: 50 },
     { id: "haystack", title: "Haystack", identity: "haystack", dx: 40 },
 ];
 
@@ -176,6 +184,23 @@ export const GROUND_SPAWNS = [
     { id: "meadow_patch", title: "Meadow Patch", identity: "meadow_patch", dx: 80 },
     { id: "grass_tuft", title: "Grass Tuft", identity: "grass_tuft", dx: 40 },
     { id: "low_scrub", title: "Low Scrub", identity: "low_scrub", dx: 40 },
+    { id: "airfield_grass", title: "Airfield Grass", identity: "airfield_grass", dx: 50 },
+    { id: "airfield_worn_track", title: "Worn Track", identity: "airfield_worn_track", dx: 50 },
+    { id: "airfield_gravel", title: "Airfield Gravel", identity: "airfield_gravel", dx: 50 },
+];
+
+export const AIRFIELD_SPAWNS = [
+    { id: "revetment_fighter", title: "Fighter Revetment", identity: "revetment_fighter", dx: 160 },
+    { id: "revetment_twin", title: "Twin Revetment", identity: "revetment_twin", dx: 220 },
+    { id: "camo_net", title: "Camo Net", identity: "camo_net", dx: 140 },
+    { id: "landing_t", title: "Landing T", identity: "landing_t", dx: 80 },
+    { id: "windsock", title: "Windsock", identity: "windsock", dx: 60 },
+    { id: "flak_pit_light", title: "Light Flak Pit", identity: "flak_pit_light", dx: 90 },
+    { id: "flak_pit_heavy", title: "Heavy Flak Pit", identity: "flak_pit_heavy", dx: 120 },
+    { id: "fuel_drum_dump", title: "Fuel Drum Dump", identity: "fuel_drum_dump", dx: 120 },
+    { id: "bomb_crate_dump", title: "Bomb Crate Dump", identity: "bomb_crate_dump", dx: 110 },
+    { id: "slit_trench", title: "Slit Trench", identity: "slit_trench", dx: 90 },
+    { id: "soviet_log_shelter", title: "Soviet Log Shelter", identity: "soviet_log_shelter", dx: 140 },
 ];
 
 export const MISC_SPAWNS = [
@@ -213,6 +238,18 @@ export const MISC_SPAWNS = [
         items: [{ kind: "hangar", dx: 40 }],
     },
     {
+        id: "landing_t",
+        title: "Landing T",
+        detail: "landing_t",
+        items: [{ kind: "landing_t", dx: 40 }],
+    },
+    {
+        id: "windsock",
+        title: "Windsock",
+        detail: "windsock",
+        items: [{ kind: "windsock", dx: 40 }],
+    },
+    {
         id: "concrete_runway",
         title: "Concrete Runway",
         detail: "30 concrete_square tiles",
@@ -238,6 +275,7 @@ export const BUILDING_SECTIONS = [
     { id: "trees", title: "TREES", items: TREE_SPAWNS },
     { id: "fields", title: "FIELDS", items: FIELD_SPAWNS },
     { id: "ground", title: "GROUND", items: GROUND_SPAWNS },
+    { id: "airfield", title: "AIRFIELD", items: AIRFIELD_SPAWNS },
 ];
 
 export function nation_from_identity(identity: any): string {

@@ -50,6 +50,7 @@ import "./object_defs/buildings/machine_shop.js";
 import "./object_defs/buildings/freight_depot.js";
 import "./object_defs/buildings/grain_mill.js";
 import "./object_defs/buildings/ruined_factory.js";
+import "./object_defs/airfield/airfield.js";
 import "./object_defs/components/bicycle_pedals.js";
 import "./object_defs/components/diesel.js";
 import "./object_defs/components/gas_80_octane.js";

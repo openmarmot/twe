@@ -68,6 +68,23 @@ export function add_circle_wall_circles(
     }
 }
 
+export function add_u_wall_circles(
+    z: any,
+    half_w: number,
+    half_h: number,
+    wall: number,
+    radius: number,
+): void {
+    const inner_w = half_w - wall;
+    const inner_h = half_h - wall;
+    add_polyline_circles(z, [[-half_w, -half_h], [half_w, -half_h]], radius);
+    add_polyline_circles(z, [[-half_w, -half_h], [-half_w, half_h]], radius);
+    add_polyline_circles(z, [[half_w, -half_h], [half_w, half_h]], radius);
+    add_polyline_circles(z, [[-inner_w, -inner_h], [inner_w, -inner_h]], radius);
+    add_polyline_circles(z, [[-inner_w, -inner_h], [-inner_w, half_h]], radius);
+    add_polyline_circles(z, [[inner_w, -inner_h], [inner_w, half_h]], radius);
+}
+
 export function add_polyline_circles(
     z: any,
     points: number[][],
