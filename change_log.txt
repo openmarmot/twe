@@ -7,6 +7,7 @@ December 31 2026
 - added 1x airfield preview sheets and spawn/collision tests for the new objects
 - airfield collision now follows sprite walls at every rotation, covers the full wall extent, keeps revetment interiors closed, and leaves tent, barracks, and flight-control doorways open
 - reworked airfield sprites toward the village and factory building standard, including plank and tarred-felt roofs, organic revetments, a glazed control cupola, top-down barbed wire, and a Soviet log shelter interior
+- hangar_camo keeps the original roof camouflage, and hangar_camo_inside matches the plain hangar interior
 - airfield preview sheets write to screenshots/ and stay compact, with the vignette keeping the landing T, control hut, and dumps apart
 
 -------------------------------

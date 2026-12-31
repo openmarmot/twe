@@ -839,10 +839,8 @@ function generate_tent_hangar() {
     return pair;
 }
 
-function paint_camo_on_roof(src) {
+function paint_camo_on_hangar(src) {
     const out = new Canvas(src.w, src.h);
-    const cx = src.w / 2;
-    const cy = src.h / 2;
     for (let y = 0; y < src.h; y++) {
         for (let x = 0; x < src.w; x++) {
             const p = src.get(x, y);
@@ -850,24 +848,19 @@ function paint_camo_on_roof(src) {
                 continue;
             }
             let rgb = [p[0], p[1], p[2]];
-            const roof = Math.abs(x + 0.5 - cx) < 372 && Math.abs(y + 0.5 - cy) < 214;
-            if (roof) {
-                const wx = x + (fbm(x * 0.018, y * 0.018, 41, 3) - 0.5) * 46;
-                const wy = y + (fbm(x * 0.018, y * 0.018, 42, 3) - 0.5) * 46;
-                const n1 = fbm(wx * 0.011, wy * 0.013, 43, 4);
-                const n2 = fbm(wx * 0.016, wy * 0.014, 47, 3);
-                const n3 = fbm(wx * 0.021, wy * 0.019, 53, 3);
-                if (n1 > 0.54) {
-                    rgb = mix([46, 62, 38], [70, 86, 48], n3);
-                } else if (n2 > 0.50) {
-                    rgb = mix([92, 70, 42], [118, 90, 54], n3);
-                } else if (n3 > 0.62) {
-                    rgb = mix(rgb, [58, 56, 40], 0.55);
-                }
-                const seam = ((y % 28) + 28) % 28;
-                if (seam < 1.2) {
-                    rgb = shade(rgb, -0.10);
-                }
+            const n = fbm(x * 0.018, y * 0.018, 41, 4);
+            const n2 = fbm(x * 0.045, y * 0.04, 42, 3);
+            if (n > 0.52) {
+                rgb = mix(rgb, [62, 74, 48], 0.55 + (n - 0.52) * 0.5);
+            } else if (n < 0.38) {
+                rgb = mix(rgb, [92, 72, 48], 0.48);
+            }
+            if (n2 > 0.66) {
+                rgb = mix(rgb, [54, 58, 46], 0.4);
+            }
+            // keep panel seams readable
+            if (Math.abs(p[0] - p[1]) < 8 && p[0] > 140) {
+                rgb = mix(rgb, [p[0], p[1], p[2]], 0.25);
             }
             out.set(x, y, rgb, p[3]);
         }
@@ -876,17 +869,8 @@ function paint_camo_on_roof(src) {
 }
 
 function generate_hangar_camo() {
-    const outside = paint_camo_on_roof(decode_png(path.join(OUT_DIR, "hangar_outside.png")));
+    const outside = paint_camo_on_hangar(decode_png(path.join(OUT_DIR, "hangar_outside.png")));
     const inside = decode_png(path.join(OUT_DIR, "hangar_inside.png"));
-    const cx = inside.w / 2;
-    const cy = inside.h / 2;
-    paint_bench(inside, cx - 210, cy - 40, 70, 12);
-    paint_bench(inside, cx - 210, cy + 10, 70, 12);
-    paint_crate(inside, cx + 160, cy - 50, 32, 22);
-    paint_crate(inside, cx + 198, cy - 42, 26, 18);
-    paint_crate(inside, cx + 150, cy + 36, 28, 20);
-    paint_oil(inside, cx - 20, cy + 30, 48, 28, 88);
-    inside.fill_rect(cx - 8, cy - 150, cx + 8, cy + 150, shade(PAL.concrete, -0.08), 180);
     return { outside, inside, size: outside.w };
 }
 

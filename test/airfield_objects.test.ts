@@ -494,6 +494,12 @@ test("hangar_camo keeps hangar sprite size and uses sprite-aligned walls", () =>
     assert.equal(collide_sprite(camo, camo_png, camo_png.w / 2 - 385, camo_png.h / 2), true);
     // Original hangar still stores unswapped extents; camo hangar does not copy that.
     assert.notEqual(camo.bounding_circles[0][0][0], hangar.bounding_circles[0][0][0]);
+
+    const hangar_inside = decode_png(path.join(ROOT, "code", "images", "hangar_inside.png"));
+    const camo_inside = decode_png(path.join(ROOT, "code", "images", "hangar_camo_inside.png"));
+    assert.equal(camo_inside.w, hangar_inside.w);
+    assert.equal(camo_inside.h, hangar_inside.h);
+    assert.equal(Buffer.compare(camo_inside.rgba, hangar_inside.rgba), 0);
 });
 
 test("flak pits and dumps have wall collision with an open interior or bank", () => {
