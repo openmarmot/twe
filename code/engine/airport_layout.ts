@@ -400,6 +400,11 @@ function place_tree_belt(frame: FieldFrame, edge_sign: number): void {
         if (!tree_clear(frame, t_along, t_across)) {
             continue;
         }
+        // Leave a clear apron on both long sides so the access road can
+        // reach the hangar or shelter side without cutting through trees.
+        if (Math.abs(t_across) < AIRFIELD_HALF_WIDE + 1400 && Math.abs(t_along) < 900) {
+            continue;
+        }
         add_object(
             frame, random.choice(TREE_IDS), "", t_along, t_across, random.randint(0, 359)
         );

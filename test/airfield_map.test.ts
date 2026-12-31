@@ -21,6 +21,7 @@ import { World } from "../code/engine/world.js";
 import { World_Menu } from "../code/engine/world_menu.js";
 import * as math_2d from "../code/engine/math_2d.js";
 import * as random from "../code/ts_compat/random.js";
+import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -246,6 +247,8 @@ function dirt_road_identity(id: string): boolean {
 test("every generated airport has a dirt road from the main road to the field", () => {
     const types = ["luftwaffe_forward", "fliegerhorst", "soviet_strip"];
     for (let t = 0; t < types.length; t++) {
+      for (let seed = 1; seed <= 50; seed++) {
+        random.seed(seed);
         const faction = types[t] === "soviet_strip" ? "soviet" : "german";
         const objects = map_generator.generate_map(["airport"], faction, types[t]);
         const mains = objects.filter((o) =>
@@ -279,7 +282,7 @@ test("every generated airport has a dirt road from the main road to the field", 
                 if (seen.has(j)) {
                     continue;
                 }
-                if (math_2d.get_distance(dirt[i].world_coords, dirt[j].world_coords) < 280) {
+                if (math_2d.get_distance(dirt[i].world_coords, dirt[j].world_coords) < 320) {
                     seen.add(j);
                     queue.push(j);
                 }
@@ -308,6 +311,35 @@ test("every generated airport has a dirt road from the main road to the field", 
                 assert.ok(dist > 160, types[t] + " dirt road runs onto the landing ground");
             }
         }
+        assert.equal(seen.size, dirt.length, types[t] + " seed " + seed + " dirt road is broken");
+      }
+    }
+});
+
+test("non-airport maps keep the master road layout", () => {
+    const expected: Record<string, string> = {
+        "[]:1": "32ba27cad13a2efabb61599903ad21490131a51a",
+        "[]:2": "32ba27cad13a2efabb61599903ad21490131a51a",
+        "[\"rail_yard\"]:1": "32ba27cad13a2efabb61599903ad21490131a51a",
+        "[\"rail_yard\"]:2": "32ba27cad13a2efabb61599903ad21490131a51a",
+        "[\"town\"]:1": "8992be9b986cde7f86c4b454f8a8778486d17ef4",
+        "[\"town\"]:2": "4dc4e942e8a23538715067c22294073c85876927",
+        "[\"town\"]:3": "2cb5ac1c71472b54a2d9d8acdd6aa73443f3c241",
+    };
+    for (const key of Object.keys(expected)) {
+        const split = key.lastIndexOf(":");
+        const layout = JSON.parse(key.slice(0, split));
+        const seed = Number(key.slice(split + 1));
+        random.seed(seed);
+        const objects = map_generator.generate_map(layout, "german");
+        const sig = objects.filter((o) =>
+            String(o.world_builder_identity).includes("road")
+            || String(o.world_builder_identity).includes("track")
+        ).map((o) =>
+            o.world_builder_identity + ":" + Math.round(o.world_coords[0]) + ":"
+            + Math.round(o.world_coords[1]) + ":" + Math.round(o.rotation)
+        ).join("|");
+        assert.equal(crypto.createHash("sha1").update(sig).digest("hex"), expected[key], key);
     }
 });
 
@@ -581,17 +613,27 @@ test("generated maps fill default container contents", () => {
         const faction = cases[c][1] as string;
         const field_type = cases[c][2] as string | null;
         const ids = cases[c][3] as string[];
-        const world = load_generated(areas, faction, field_type);
         for (let i = 0; i < ids.length; i++) {
-            const found = containers_of(world, ids[i]);
-            if (found.length === 0) {
-                continue;
-            }
             let filled = 0;
-            for (let n = 0; n < found.length; n++) {
-                if (found[n].ai.inventory.length > 0) {
-                    filled += 1;
+            let found_any = false;
+            // Cupboards roll their contents, so retry a few maps before
+            // treating an empty cupboard as a wiped default inventory.
+            for (let attempt = 0; attempt < 6 && filled === 0; attempt++) {
+                random.seed(40 + c * 10 + attempt);
+                const world = load_generated(areas, faction, field_type);
+                const found = containers_of(world, ids[i]);
+                if (found.length === 0) {
+                    continue;
                 }
+                found_any = true;
+                for (let n = 0; n < found.length; n++) {
+                    if (found[n].ai.inventory.length > 0) {
+                        filled += 1;
+                    }
+                }
+            }
+            if (!found_any) {
+                continue;
             }
             assert.ok(filled > 0, areas.join("+") + " " + ids[i] + " spawned empty");
         }

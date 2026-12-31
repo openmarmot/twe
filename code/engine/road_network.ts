@@ -333,9 +333,10 @@ function choose_main_offset(
     towns: any[], boxes: AirportBox[], map_half: number, axis: string
 ): number {
     let offset = 0;
-    if (towns.length === 0) {
+    if (towns.length === 0 && boxes.length > 0) {
         // Airport-only maps have no town to anchor the highway. Place it
         // at random instead of leaving it on the map center line.
+        // Maps without an airport keep the old center-line placement.
         offset = random.uniform(-map_half + 1200, map_half - 1200);
     } else if (towns.length === 1) {
         const stats = town_cluster_stats(towns, axis);

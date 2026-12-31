@@ -773,7 +773,9 @@ export class AIFactionTactical {
         if (!airport) {
             return;
         }
-        const vehicle_radius = Number(vehicle.collision_radius) || 80;
+        // Use a rotation-independent radius. The hull is longer than the
+        // collision circle, and the final heading is applied after this check.
+        const vehicle_radius = Math.max(Number(vehicle.collision_radius) || 80, 160);
         for (let attempt = 0; attempt < 16; attempt++) {
             let blocked = false;
             const grids = this.world.grid_manager.get_grid_squares_near_world_coords(
@@ -789,7 +791,8 @@ export class AIFactionTactical {
                         || id === "picea_abies" || id === "abies_alba";
                     const drum = id === "55_gallon_drum" || id === "german_fuel_can"
                         || id === "vehicle_fuel_tank";
-                    if (!tree && !drum && !wo.collision) {
+                    const fence = id === "barbed_wire_fence";
+                    if (!tree && !drum && !fence && !wo.collision) {
                         continue;
                     }
                     let radius = Number(wo.collision_radius) || 0;
@@ -797,6 +800,8 @@ export class AIFactionTactical {
                         radius = 80;
                     } else if (drum) {
                         radius = Math.max(radius, 16);
+                    } else if (fence) {
+                        radius = Math.max(radius, 70);
                     } else if (radius < 20) {
                         continue;
                     }
@@ -861,7 +866,6 @@ export class AIFactionTactical {
             const vehicle = squad.vehicles[v];
             // each vehicle needs its own list; sharing position aliases them all
             vehicle.world_coords = copy(position);
-            this.clear_vehicle_spawn(vehicle);
             // set initial rotation toward threat direction if known
             if (threat_direction !== null) {
                 vehicle.rotation_angle = threat_direction;
@@ -871,6 +875,7 @@ export class AIFactionTactical {
             } else if (this.faction === "soviet") {
                 vehicle.rotation_angle = 90;
             }
+            this.clear_vehicle_spawn(vehicle);
 
             // assign vehicle crew
             let crew_count = vehicle.ai.vehicle_crew.length;
