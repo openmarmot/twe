@@ -197,8 +197,6 @@ export const AIRFIELD_SPAWNS = [
     { id: "windsock", title: "Windsock", identity: "windsock", dx: 60 },
     { id: "flak_pit_light", title: "Light Flak Pit", identity: "flak_pit_light", dx: 90 },
     { id: "flak_pit_heavy", title: "Heavy Flak Pit", identity: "flak_pit_heavy", dx: 120 },
-    { id: "fuel_drum_dump", title: "Fuel Drum Dump", identity: "fuel_drum_dump", dx: 120 },
-    { id: "bomb_crate_dump", title: "Bomb Crate Dump", identity: "bomb_crate_dump", dx: 110 },
     { id: "slit_trench", title: "Slit Trench", identity: "slit_trench", dx: 90 },
     { id: "soviet_log_shelter", title: "Soviet Log Shelter", identity: "soviet_log_shelter", dx: 140 },
 ];

@@ -361,8 +361,6 @@ function main() {
         ["revetment_fighter", "FIGHTER REVETMENT"],
         ["revetment_twin", "TWIN REVETMENT"],
         ["flak_pit_heavy", "HEAVY FLAK PIT"],
-        ["fuel_drum_dump", "FUEL DRUM DUMP"],
-        ["bomb_crate_dump", "BOMB CRATE DUMP"],
         ["camo_net", "CAMO NET"],
     ];
     const sprites = {};
@@ -386,8 +384,6 @@ function main() {
     sprites.flak_pit_light = load("code/images/flak_pit_light.png");
     sprites.revetment_fighter = sprites.revetment_fighter;
     sprites.camo_net = sprites.camo_net;
-    sprites.fuel_drum_dump = sprites.fuel_drum_dump;
-    sprites.bomb_crate_dump = sprites.bomb_crate_dump;
 
     const sheet = new Sheet(1680, 1680);
     draw_text(sheet, "EASTERN FRONT AIRFIELD OBJECTS", 28, 20, 3);
@@ -448,8 +444,6 @@ function main() {
     vignette.blit(sprites.flight_control_hut_outside, vx + 1180, vy + 36);
     vignette.blit(sprites.landing_t, vx + 980, vy + 900);
     vignette.blit(sprites.windsock, vx + 1280, vy + 980);
-    vignette.blit(sprites.fuel_drum_dump, vx + 40, vy + 700);
-    vignette.blit(sprites.bomb_crate_dump, vx + 1400, vy + 700);
     vignette.blit(sprites.flak_pit_light, vx + 460, vy + 720);
     vignette.blit(sprites.t34, vx + 280, vy + 1040, 20);
     vignette.blit(sprites.barrel, vx + 1280, vy + 1080);

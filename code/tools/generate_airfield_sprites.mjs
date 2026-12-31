@@ -400,8 +400,6 @@ const PAL = {
     foliage: [62, 78, 46],
     foliage_light: [88, 102, 58],
     foliage_dark: [46, 58, 36],
-    drum: [78, 82, 70],
-    drum_rust: [112, 78, 48],
     crate: [118, 96, 64],
     crate_dark: [86, 70, 46],
     shadow: [28, 22, 16],
@@ -1376,79 +1374,6 @@ function generate_flak_pit(inner_d_m, heavy, seed) {
     return { canvas, size };
 }
 
-function generate_dump(kind) {
-    const w = kind === "fuel" ? meters(14) : meters(12);
-    const h = kind === "fuel" ? meters(10) : meters(9);
-    const size = even_canvas(Math.max(w, h) + 24);
-    const canvas = new Canvas(size, size);
-    const cx = size / 2;
-    const cy = size / 2;
-    const r = rect_centered(cx, cy, w, h);
-    draw_eave_shadow(canvas, (x, y) => in_rect(x + 0.5, y + 0.5, r), 7);
-    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
-        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (!in_rect(x + 0.5, y + 0.5, r)) {
-                continue;
-            }
-            const edge = dist_to_rect_edge(x + 0.5, y + 0.5, r);
-            canvas.set(x, y, edge < meters(1.3) ? earth_tex(x, y, 101) : dirt_floor(x, y, 102), 255);
-        }
-    }
-    if (kind === "fuel") {
-        const drum_r = meters(0.29);
-        for (let i = 0; i < 34; i++) {
-            const x = r.x0 + meters(2.0) + hash2(i, 1, 103) * (w - meters(4.2));
-            const y = r.y0 + meters(1.8) + hash2(i, 2, 103) * (h - meters(3.8));
-            const fallen = hash2(i, 3, 103) > 0.82;
-            const rust = hash2(i, 4, 103) > 0.55;
-            const col = rust ? PAL.drum_rust : PAL.drum;
-            if (fallen) {
-                canvas.fill_rect(x, y, x + drum_r * 2.4, y + drum_r * 1.3, col, 255);
-                canvas.fill_circle(x, y + drum_r * 0.65, drum_r * 0.7, shade(col, 0.1), 255);
-            } else {
-                canvas.fill_circle(x, y, drum_r + 1.1, PAL.shadow, 70);
-                canvas.fill_circle(x, y, drum_r, col, 255);
-                canvas.fill_circle(x, y, drum_r * 0.42, shade(col, 0.12), 255);
-            }
-        }
-        paint_oil(canvas, cx - 10, cy + 8, 40, 24, 104);
-        paint_oil(canvas, cx + 28, cy - 12, 26, 16, 105);
-    } else {
-        for (let i = 0; i < 12; i++) {
-            const x = r.x0 + meters(1.8) + (i % 4) * meters(1.8) + hash2(i, 1, 106) * 6;
-            const y = r.y0 + meters(1.8) + Math.floor(i / 4) * meters(1.7);
-            paint_crate(canvas, x, y, meters(1.35), meters(0.85));
-        }
-        function bomb(bx, by, len) {
-            const body = [62, 70, 54];
-            canvas.fill_rect(bx, by - 6.2, bx + len * 0.70, by + 6.2, body, 255);
-            canvas.fill_circle(bx + len * 0.70, by, 6.4, body, 255);
-            canvas.fill_circle(bx + len * 0.82, by, 3.4, shade(body, 0.12), 255);
-            canvas.fill_rect(bx - 8, by - 9.5, bx + 3, by - 3.4, PAL.iron, 255);
-            canvas.fill_rect(bx - 8, by + 3.4, bx + 3, by + 9.5, PAL.iron, 255);
-            canvas.fill_rect(bx + len * 0.30, by - 7.2, bx + len * 0.38, by + 7.2, [168, 148, 62], 255);
-            canvas.fill_rect(bx + 4, by - 2.2, bx + len * 0.55, by - 0.6, shade(body, 0.16), 255);
-        }
-        function trolley(tx, ty) {
-            canvas.fill_rect(tx, ty - 5, tx + meters(2.6), ty + 5, PAL.iron, 255);
-            canvas.fill_rect(tx + 3, ty - 3.2, tx + meters(2.6) - 3, ty + 3.2, PAL.steel, 255);
-            canvas.fill_circle(tx + 6, ty - 7, 4.2, [36, 36, 38], 255);
-            canvas.fill_circle(tx + 6, ty + 7, 4.2, [36, 36, 38], 255);
-            canvas.fill_circle(tx + meters(2.6) - 6, ty - 7, 4.2, [36, 36, 38], 255);
-            canvas.fill_circle(tx + meters(2.6) - 6, ty + 7, 4.2, [36, 36, 38], 255);
-            canvas.fill_circle(tx + 6, ty - 7, 1.6, PAL.steel, 255);
-            canvas.fill_circle(tx + meters(2.6) - 6, ty + 7, 1.6, PAL.steel, 255);
-            bomb(tx + 12, ty, meters(2.1));
-        }
-        trolley(r.x0 + meters(1.8), r.y1 - meters(2.5));
-        trolley(r.x0 + meters(6.4), r.y1 - meters(2.3));
-        bomb(r.x0 + meters(1.8), r.y0 + meters(6.55), meters(2.0));
-        bomb(r.x0 + meters(5.0), r.y0 + meters(6.85), meters(1.9));
-        bomb(r.x0 + meters(8.2), r.y0 + meters(6.45), meters(1.8));
-    }
-    return { canvas, size };
-}
-
 function generate_slit_trench() {
     const w = meters(12);
     const h = meters(4.2);
@@ -1691,8 +1616,6 @@ function main() {
     write_single("windsock", generate_windsock().canvas);
     write_single("flak_pit_light", generate_flak_pit(6, false, 211).canvas);
     write_single("flak_pit_heavy", generate_flak_pit(10, true, 212).canvas);
-    write_single("fuel_drum_dump", generate_dump("fuel").canvas);
-    write_single("bomb_crate_dump", generate_dump("bomb").canvas);
     const trench = generate_slit_trench();
     write_single("slit_trench", trench.canvas);
     write_single("barbed_wire_fence", generate_barbed_wire_fence().canvas);

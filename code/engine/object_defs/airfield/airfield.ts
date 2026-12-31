@@ -264,40 +264,6 @@ export const flak_pit_heavy = make_static(
     },
 );
 
-export const fuel_drum_dump = make_static(
-    "fuel_drum_dump",
-    "fuel drum dump",
-    "An earth-banked pit of stacked 200 litre fuel drums",
-    (z) => {
-        z.collision = true;
-        z.collision_radius = cover_radius(meters(7), meters(5), 18);
-        z.weight = 3000;
-        const hw = meters(7);
-        const hh = meters(5);
-        add_sprite_polyline_circles(z, [[-hw, -hh], [hw, -hh]], 18);
-        add_sprite_polyline_circles(z, [[-hw, hh], [hw, hh]], 18);
-        add_sprite_polyline_circles(z, [[-hw, -hh], [-hw, hh]], 18);
-        add_sprite_polyline_circles(z, [[hw, -hh], [hw, hh]], 18);
-    },
-);
-
-export const bomb_crate_dump = make_static(
-    "bomb_crate_dump",
-    "bomb crate dump",
-    "An earth-banked pit of bomb and ammunition crates",
-    (z) => {
-        z.collision = true;
-        z.collision_radius = cover_radius(meters(6), meters(4.5), 16);
-        z.weight = 2500;
-        const hw = meters(6);
-        const hh = meters(4.5);
-        add_sprite_polyline_circles(z, [[-hw, -hh], [hw, -hh]], 16);
-        add_sprite_polyline_circles(z, [[-hw, hh], [hw, hh]], 16);
-        add_sprite_polyline_circles(z, [[-hw, -hh], [-hw, hh]], 16);
-        add_sprite_polyline_circles(z, [[hw, -hh], [hw, hh]], 16);
-    },
-);
-
 export const slit_trench = make_static(
     "slit_trench",
     "slit trench",

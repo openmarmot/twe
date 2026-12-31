@@ -37,8 +37,6 @@ const STATIC_WITH_IMAGE = [
     "windsock",
     "flak_pit_light",
     "flak_pit_heavy",
-    "fuel_drum_dump",
-    "bomb_crate_dump",
     "slit_trench",
     "barbed_wire_fence",
     "airfield_grass",
@@ -502,7 +500,7 @@ test("hangar_camo keeps hangar sprite size and uses sprite-aligned walls", () =>
     assert.equal(Buffer.compare(camo_inside.rgba, hangar_inside.rgba), 0);
 });
 
-test("flak pits and dumps have wall collision with an open interior or bank", () => {
+test("flak pits have wall collision with an open interior", () => {
     const world = new World();
     const light = world_builder.spawn_object(world, [0, 0], "flak_pit_light", false);
     light.rotation_angle = 0;
@@ -514,11 +512,6 @@ test("flak pits and dumps have wall collision with an open interior or bank", ()
     heavy.rotation_angle = 0;
     assert.ok(heavy.bounding_circles.length >= 8);
     assert.equal(math_2d.check_collision_bounding_circles([0, 0], heavy), false);
-
-    const fuel = world_builder.spawn_object(world, [0, 0], "fuel_drum_dump", false);
-    fuel.rotation_angle = 0;
-    assert.ok(fuel.bounding_circles.length >= 8);
-    assert.equal(math_2d.check_collision_bounding_circles([0, 0], fuel), false);
 
     const wire = world_builder.spawn_object(world, [0, 0], "barbed_wire_fence", false);
     wire.rotation_angle = 0;
