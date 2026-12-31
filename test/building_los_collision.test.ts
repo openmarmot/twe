@@ -39,8 +39,8 @@ test("infantry inside a building have LOS out, unless a second building interven
     const world = new World();
     const house = place(world, [0, 0], "village_house");
     const observer = place(world, [0, 0], "german_soldier");
-    // Game rotation maps local walls onto world Y, so this ray leaves through
-    // a solid side of the observer's own house and must still be clear.
+    // At rotation 0 the south door faces world +Y, so this ray leaves through
+    // the doorway of the observer's own house and must still be clear.
     const outside = place(world, [0, 400], "soviet_mosin_nagant");
     occupy(observer, house);
     observer.ai.building_check();
@@ -79,14 +79,14 @@ test("wall-circle LOS is clear through a doorway, courtyard, and ruin gap", () =
 
     const house = place(world, [0, 0], "village_house");
     house.rotation_angle = 0;
-    // At rotation 0 the local +Y door lands on world +X.
+    // Sprite +Y is world +Y at rotation 0, so the south door opens on +Y.
     assert.equal(
-        math_2d.segment_hits_building([220, 0], [0, 0], house),
+        math_2d.segment_hits_building([0, 220], [0, 0], house),
         false,
         "village_house doorway should leave a wall gap",
     );
     assert.equal(
-        math_2d.segment_hits_building([0, 220], [0, 0], house),
+        math_2d.segment_hits_building([220, 0], [0, 0], house),
         true,
         "village_house solid wall should block",
     );
@@ -95,7 +95,7 @@ test("wall-circle LOS is clear through a doorway, courtyard, and ruin gap", () =
     townhouse.rotation_angle = 0;
     // Courtyard sits in the missing south-east quadrant of the L.
     assert.equal(
-        math_2d.segment_hits_building([950, 80], [950, 180], townhouse),
+        math_2d.segment_hits_building([880, 150], [980, 150], townhouse),
         false,
         "townhouse_l courtyard should stay open",
     );
@@ -108,7 +108,7 @@ test("wall-circle LOS is clear through a doorway, courtyard, and ruin gap", () =
     const ruin = place(world, [1600, 0], "ruined_house");
     ruin.rotation_angle = 0;
     assert.equal(
-        math_2d.segment_hits_building([1780, 80], [1700, 80], ruin),
+        math_2d.segment_hits_building([1680, 180], [1680, 100], ruin),
         false,
         "ruined_house gap should stay open",
     );
@@ -123,12 +123,12 @@ test("wall-circle LOS respects building rotation_angle", () => {
     const world = new World();
     const house = place(world, [0, 0], "village_house");
     house.rotation_angle = 0;
-    assert.equal(math_2d.segment_hits_building([0, 220], [0, 80], house), true);
-    assert.equal(math_2d.segment_hits_building([220, 0], [80, 0], house), false);
+    assert.equal(math_2d.segment_hits_building([220, 0], [80, 0], house), true);
+    assert.equal(math_2d.segment_hits_building([0, 220], [0, 80], house), false);
 
     house.rotation_angle = 90;
-    // After a quarter turn the doorway lands on world -Y.
-    assert.equal(math_2d.segment_hits_building([0, -220], [0, -80], house), false);
+    // After a quarter turn the south doorway lands on world +X.
+    assert.equal(math_2d.segment_hits_building([220, 0], [80, 0], house), false);
     assert.equal(math_2d.segment_hits_building([0, 220], [0, 80], house), true);
 });
 
@@ -140,10 +140,10 @@ test("hangar uses wall circles that match the sprite footprint", () => {
     assert.ok(hangar.collision_radius >= 450);
 
     // Empty ground beside the short side used to sit inside the 600 disk.
-    // Local +Y (short side) maps onto world +X at rotation 0.
-    assert.equal(math_2d.check_collision_bounding_circles([320, 0], hangar), false);
-    assert.equal(math_2d.segment_hits_building([400, 0], [320, 0], hangar), false);
-    assert.equal(math_2d.segment_hits_building([0, 500], [0, 0], hangar), true);
+    // Sprite +X (long side) is world +X at rotation 0.
+    assert.equal(math_2d.check_collision_bounding_circles([0, 280], hangar), false);
+    assert.equal(math_2d.segment_hits_building([0, 320], [0, 280], hangar), false);
+    assert.equal(math_2d.segment_hits_building([500, 0], [0, 0], hangar), true);
 });
 
 test("a large building overhanging a grid square still blocks shells and marks in_building", () => {
@@ -155,7 +155,7 @@ test("a large building overhanging a grid square still blocks shells and marks i
     assert.equal(occupant.ai.in_building, true);
     assert.equal(occupant.ai.building_list.includes(hangar), true);
 
-    const shot = world_builder.spawn_object(world, [1125, 500], "projectile", false);
+    const shot = world_builder.spawn_object(world, [1288, 500], "projectile", false);
     world.add_object(shot);
     const objects = world.grid_manager.get_projectile_collision_objects(shot);
     assert.equal(objects.includes(hangar), true);
@@ -168,7 +168,7 @@ test("a large building overhanging a grid square still blocks shells and marks i
     assert.equal(hall_occupant.grid_square === hall.grid_square, false);
     assert.equal(hall_occupant.ai.in_building, true);
 
-    const hall_shot = world_builder.spawn_object(world, [1060, 2500], "projectile", false);
+    const hall_shot = world_builder.spawn_object(world, [1188, 2500], "projectile", false);
     world.add_object(hall_shot);
     const hall_objects = world.grid_manager.get_projectile_collision_objects(hall_shot);
     assert.equal(hall_objects.includes(hall), true);
@@ -277,11 +277,11 @@ test("units just outside a building wall do not get LOS through the building", (
     const world = new World();
     const house = place(world, [0, 0], "village_house");
     const observer = place(world, [0, 400], "german_soldier");
-    // Wall centers sit near y=±131. y=-120 is still inside; y=-145 and y=-170
+    // Wall centers sit near y=±85. y=-70 is still inside; y=-110 and y=-140
     // are outside the back wall even though they overlap collision_radius.
-    const inside = place(world, [0, -120], "soviet_mosin_nagant");
-    const just_outside = place(world, [0, -145], "soviet_mosin_nagant");
-    const outside_list = place(world, [0, -170], "soviet_mosin_nagant");
+    const inside = place(world, [0, -70], "soviet_mosin_nagant");
+    const just_outside = place(world, [0, -110], "soviet_mosin_nagant");
+    const outside_list = place(world, [0, -140], "soviet_mosin_nagant");
     inside.ai.building_check();
     just_outside.ai.building_check();
     outside_list.ai.building_check();
@@ -297,7 +297,7 @@ test("units just outside a building wall do not get LOS through the building", (
     const hangar = place(world, [2000, 0], "hangar");
     const hangar_observer = place(world, [1600, 0], "german_soldier");
     const hangar_inside = place(world, [2000, 0], "soviet_mosin_nagant");
-    const hangar_behind = place(world, [2250, 0], "soviet_mosin_nagant");
+    const hangar_behind = place(world, [2420, 0], "soviet_mosin_nagant");
     hangar_inside.ai.building_check();
     hangar_behind.ai.building_check();
     const hangar_nearby = hangar_observer.ai._get_nearby_buildings(800);

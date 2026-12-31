@@ -1199,6 +1199,9 @@ export class ImageTool {
 
         for (let i = 0; i < wo.bounding_circles.length; i++) {
             const circle = wo.bounding_circles[i];
+            // Defs store engine-local offsets. offset_to_world applies the
+            // same x/y swap as calculate_relative_position, so building wall
+            // circles land on the sprite after the sprite_to_local conversion.
             const offset = circle[0];
             const radius = circle[1];
             const image_name = this.ensure_bound_circle_image(radius);

@@ -108,8 +108,7 @@ export const hangar_camo = make_building(
     "A hangar with an irregular green and brown field camouflage roof",
     cover_radius(390, 236, 22),
     (z) => {
-        // Same sprite footprint as hangar, but circles follow the visible
-        // walls. The original hangar stores those extents unswapped.
+        // Same sprite footprint and sprite-aligned walls as hangar.
         add_sprite_rect_wall_circles(z, 390, 236, 22, 0);
     },
 );
