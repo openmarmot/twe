@@ -234,19 +234,31 @@ function png_chunk(type, data) {
     return Buffer.concat([len, type_buf, data, crc_buf]);
 }
 
-function write_png(file_path, canvas) {
+function write_png(file_path, canvas, use_paeth = false) {
     const { w, h, data } = canvas;
-    const raw = Buffer.alloc((w * 4 + 1) * h);
+    const stride = w * 4;
+    const raw = Buffer.alloc((stride + 1) * h);
+    const prev = Buffer.alloc(stride);
     for (let y = 0; y < h; y++) {
-        const row = y * (w * 4 + 1);
-        raw[row] = 0;
+        const row = y * (stride + 1);
+        raw[row] = use_paeth ? 4 : 0;
         for (let x = 0; x < w; x++) {
             const si = (y * w + x) * 4;
             const di = row + 1 + x * 4;
-            raw[di] = data[si];
-            raw[di + 1] = data[si + 1];
-            raw[di + 2] = data[si + 2];
-            raw[di + 3] = data[si + 3];
+            for (let c = 0; c < 4; c++) {
+                const value = data[si + c];
+                if (!use_paeth) {
+                    raw[di + c] = value;
+                    continue;
+                }
+                const a = x > 0 ? data[si + c - 4] : 0;
+                const b = prev[x * 4 + c];
+                const d = x > 0 ? prev[x * 4 + c - 4] : 0;
+                raw[di + c] = (value - paeth(a, b, d)) & 255;
+            }
+        }
+        for (let i = 0; i < stride; i++) {
+            prev[i] = data[y * stride + i];
         }
     }
     const ihdr = Buffer.alloc(13);
@@ -1164,7 +1176,8 @@ function generate_control_building_brick() {
     const cy = size / 2;
     const r = rect_centered(cx, cy, w, h);
     const wall_t = 10;
-    const door = { x0: cx - 18, y0: r.y1 - wall_t - 1, x1: cx + 18, y1: r.y1 + 1 };
+    const door_half = meters(0.82);
+    const door = { x0: cx - door_half, y0: r.y1 - wall_t - 1, x1: cx + door_half, y1: r.y1 + 1 };
     draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 9);
     for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
         for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
@@ -1179,6 +1192,9 @@ function generate_control_building_brick() {
             }
             if (dist_to_rect_edge(x + 0.5, y + 0.5, r) < 5) {
                 c = brick_wall(x, y, 82);
+            }
+            if (y > r.y1 - 9 && x > door.x0 && x < door.x1) {
+                c = shade([48, 32, 26], (x - cx) / door_half * 0.04);
             }
             pair.outside.set(x, y, c, 255);
         }
@@ -1488,21 +1504,48 @@ function generate_soviet_log_shelter() {
             }
         }
     }
-    for (let y = Math.floor(r.y0 + wall); y <= Math.ceil(r.y0 + h * 0.62); y++) {
-        for (let x = Math.floor(r.x0 + wall); x <= Math.ceil(r.x1 - wall); x++) {
-            const n = fbm(x * 0.06, y * 0.06, 114, 3);
-            if (hash2(x, y, 115) < 0.18) {
+    const cover_x0 = r.x0 + wall;
+    const cover_y0 = r.y0 + wall;
+    const cover_x1 = r.x1 - wall;
+    const cover_y1 = r.y1 - wall - 6;
+    for (let y = Math.floor(cover_y0); y <= Math.ceil(cover_y1); y++) {
+        for (let x = Math.floor(cover_x0); x <= Math.ceil(cover_x1); x++) {
+            const nx = (x - cx) / (w * 0.42);
+            const ny = (y - (cy - h * 0.08)) / (h * 0.46);
+            const ragged = fbm(x * 0.035, y * 0.035, 114, 4);
+            const lobe = fbm(x * 0.09, y * 0.08, 118, 3);
+            const reach = 0.78 + ragged * 0.34 + lobe * 0.16;
+            const d = Math.hypot(nx * 0.92, ny);
+            if (d > reach) {
                 continue;
             }
-            pair.outside.blend(x, y, mix(PAL.foliage, PAL.timber, n * 0.4), Math.round(120 + n * 70));
+            const fade = clamp((reach - d) / 0.22, 0, 1);
+            const n = fbm(x * 0.07, y * 0.07, 115, 3);
+            if (hash2(x, y, 117) < 0.10 + (1 - fade) * 0.35) {
+                continue;
+            }
+            const alpha = Math.round((90 + n * 80) * fade);
+            pair.outside.blend(x, y, mix(PAL.foliage, PAL.timber, n * 0.45), alpha);
+            if (hash2(x, y, 119) > 0.93) {
+                pair.outside.blend(x, y, PAL.foliage_dark, Math.round(70 * fade));
+            }
         }
     }
-    for (let i = 0; i < 36; i++) {
-        const x = r.x0 + wall + hash2(i, 1, 116) * (w - wall * 2);
-        const y = r.y0 + wall + hash2(i, 2, 116) * (h * 0.52);
-        const len = 16 + hash2(i, 3, 116) * 28;
-        draw_line(pair.outside, x, y, x + len, y + (hash2(i, 4, 116) - 0.5) * 12, PAL.timber_dark, 230, 1);
-        draw_line(pair.outside, x + 4, y + 2, x + len * 0.6, y + 6, PAL.timber, 180, 0);
+    for (let i = 0; i < 52; i++) {
+        const ang = hash2(i, 1, 116) * Math.PI * 2;
+        const rad = Math.sqrt(hash2(i, 2, 116)) * 0.78;
+        const x = cx + Math.cos(ang) * rad * (w * 0.34);
+        const y = (cy - h * 0.08) + Math.sin(ang) * rad * (h * 0.34);
+        if (x < cover_x0 + 4 || x > cover_x1 - 4 || y < cover_y0 + 2 || y > cover_y1 - 8) {
+            continue;
+        }
+        const len = 14 + hash2(i, 3, 116) * 26;
+        const tilt = (hash2(i, 4, 116) - 0.5) * 16;
+        draw_line(pair.outside, x, y, x + len, y + tilt, PAL.timber_dark, 220, 1);
+        draw_line(pair.outside, x + 3, y + 2, x + len * 0.62, y + tilt * 0.4 + 5, PAL.timber, 170, 0);
+        if (hash2(i, 5, 116) > 0.45) {
+            pair.outside.blend_circle(x + len * 0.3, y + 2, 3.2, PAL.foliage, 90);
+        }
     }
     paint_crate(pair.inside, r.x0 + 28, cy, 22, 14);
     return pair;
@@ -1511,34 +1554,82 @@ function generate_soviet_log_shelter() {
 function generate_turf_dugout() {
     const w = meters(8);
     const h = meters(5);
-    const size = even_canvas(Math.max(w, h) + 40);
+    const size = even_canvas(Math.max(w, h) + 48);
     const pair = make_pair(size);
     const cx = size / 2;
-    const cy = size / 2 - 4;
+    const cy = size / 2;
     const rx = w / 2;
     const ry = h / 2;
     const wall_t = 9;
     draw_eave_shadow(pair.outside, (x, y) => {
         const dx = (x + 0.5 - cx) / rx;
         const dy = (y + 0.5 - cy) / ry;
-        return dx * dx + dy * dy <= 1.05;
+        return dx * dx + dy * dy <= 1.08;
     }, 8);
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
             const dx = (x + 0.5 - cx) / rx;
             const dy = (y + 0.5 - cy) / ry;
-            const d = dx * dx + dy * dy;
-            if (d > 1.05) {
+            const d = Math.sqrt(dx * dx + dy * dy);
+            if (d > 1.06) {
                 continue;
             }
-            let c = d > 0.72 ? earth_tex(x, y, 122) : sod_tex(x, y, 121);
-            c = shade(c, dy < 0 ? 0.07 : -0.08);
-            pair.outside.set(x, y, c, 255);
+            const n = fbm(x * 0.07, y * 0.07, 121, 4);
+            const tuft = fbm(x * 0.18, y * 0.16, 124, 3);
+            let c = mix([62, 74, 40], [108, 118, 68], 0.30 + n * 0.45);
+            c = mix(c, [86, 98, 54], tuft * 0.28);
+            if (hash2(x, y, 125) > 0.88) {
+                c = mix(c, PAL.earth, 0.22);
+            }
+            const crown = clamp(1 - d, 0, 1);
+            c = shade(c, -0.20 + crown * 0.28);
+            if (d > 0.90) {
+                c = mix(c, earth_tex(x, y, 122), (d - 0.90) / 0.16);
+            }
+            const alpha = d > 1.00 ? Math.round(255 * (1.06 - d) / 0.06) : 255;
+            pair.outside.set(x, y, c, alpha);
         }
     }
-    for (let i = 0; i < 5; i++) {
-        pair.outside.fill_rect(cx - 12, cy + ry - 4 + i * 3, cx + 12, cy + ry - 2 + i * 3, shade([42, 34, 26], -i * 0.03), 255);
-        pair.inside.fill_rect(cx - 12, cy + ry - 4 + i * 3, cx + 12, cy + ry - 2 + i * 3, shade([42, 34, 26], -i * 0.03), 255);
+    for (let i = 0; i < 36; i++) {
+        const ang = hash2(i, 1, 126) * Math.PI * 2;
+        const rad = Math.sqrt(hash2(i, 2, 126)) * 0.72;
+        stamp_grass_tuft(
+            pair.outside,
+            cx + Math.cos(ang) * rad * rx,
+            cy + Math.sin(ang) * rad * ry * 0.85,
+            127 + i,
+            size,
+            false,
+        );
+    }
+    const stair_w = 16;
+    const stair_top = cy + ry - 18;
+    for (let y = Math.floor(stair_top - 6); y <= Math.ceil(stair_top + 24); y++) {
+        for (let x = Math.floor(cx - stair_w - 3); x <= Math.ceil(cx + stair_w + 3); x++) {
+            const dx = (x + 0.5 - cx) / rx;
+            const dy = (y + 0.5 - cy) / ry;
+            if (dx * dx + dy * dy > 1.10 && y < cy + ry + 4) {
+                continue;
+            }
+            const side = Math.abs(x + 0.5 - cx);
+            if (side > stair_w + 2) {
+                continue;
+            }
+            if (side > stair_w) {
+                pair.outside.set(x, y, shade(PAL.earth, -0.16), 255);
+                continue;
+            }
+            const local = y - stair_top;
+            const on_tread = local >= 0 && (local % 4) < 1.6;
+            const depth = clamp(local / 22, 0, 1);
+            let c = on_tread ? [92, 74, 52] : [24, 18, 14];
+            if (local < 0) {
+                c = [14, 11, 9];
+            }
+            c = shade(c, -depth * 0.22);
+            pair.outside.set(x, y, c, 255);
+            pair.inside.set(x, y, c, 255);
+        }
     }
     const r = rect_centered(cx, cy, w * 0.86, h * 0.78);
     const door = { x0: cx - 18, y0: r.y1 - wall_t - 1, x1: cx + 18, y1: r.y1 + 1 };
@@ -1547,11 +1638,125 @@ function generate_turf_dugout() {
     return pair;
 }
 
-const GROUND_TILE = 512;
+const GROUND_TILE = 256;
 const GROUND_VARIANTS = ["", "_b", "_c"];
 
 function ground_noise(x, y, size, scale, seed, octaves) {
     return fbm_wrap(x * scale, y * scale, size * scale, seed, octaves);
+}
+
+function wrap_coord(v, size) {
+    return ((v % size) + size) % size;
+}
+
+function wrap_blend(canvas, x, y, rgb, a) {
+    canvas.blend(wrap_coord(x, canvas.w), wrap_coord(y, canvas.h), rgb, a);
+}
+
+function wrap_set(canvas, x, y, rgb) {
+    canvas.set(wrap_coord(x, canvas.w), wrap_coord(y, canvas.h), rgb, 255);
+}
+
+function stamp_grass_tuft(canvas, cx, cy, seed, size, wrap = true) {
+    const blades = 5 + Math.floor(hash2(Math.round(cx), Math.round(cy), seed) * 4);
+    for (let i = 0; i < blades; i++) {
+        const ang = -1.2 + hash2(i, seed, Math.round(cx + cy)) * 2.4;
+        const len = 3 + hash2(i, Math.round(cx), seed + 4) * 5;
+        const tone = hash2(i, Math.round(cy), seed + 8);
+        const col = mix([58, 72, 38], [118, 126, 74], 0.25 + tone * 0.6);
+        for (let t = 0; t < len; t++) {
+            const x = Math.round(cx + Math.sin(ang) * t);
+            const y = Math.round(cy - Math.cos(ang) * t * 0.85);
+            if (wrap) {
+                wrap_blend(canvas, x, y, col, 150 + Math.round(tone * 70));
+            } else if (canvas.in_bounds(x, y) && canvas.get(x, y)[3] > 40) {
+                canvas.blend(x, y, col, 150 + Math.round(tone * 70));
+            }
+        }
+    }
+}
+
+function stamp_pebble(canvas, cx, cy, rad, tone, size) {
+    const base = mix([92, 88, 78], [168, 160, 142], tone);
+    const hi = shade(base, 0.16);
+    const lo = shade(base, -0.18);
+    const r = Math.ceil(rad + 1);
+    for (let oy = -r; oy <= r; oy++) {
+        for (let ox = -r; ox <= r; ox++) {
+            const d = Math.hypot(ox, oy);
+            if (d > rad) {
+                continue;
+            }
+            let c = base;
+            if (ox + oy < -rad * 0.3) {
+                c = hi;
+            } else if (ox + oy > rad * 0.35) {
+                c = lo;
+            }
+            wrap_set(canvas, cx + ox, cy + oy, c);
+        }
+    }
+}
+
+function paint_grass_pixel(x, y, size, seed) {
+    const clump = ground_noise(x, y, size, 0.038, seed, 3);
+    const tuft = ground_noise(x, y, size, 0.095, seed + 5, 3);
+    const blade = ground_noise(x, y, size, 0.24, seed + 9, 2);
+    const bare = ground_noise(x, y, size, 0.028, seed + 14, 2);
+    const t = clamp(
+        0.48 + (clump - 0.5) * 0.70 + (tuft - 0.5) * 0.46 + (blade - 0.5) * 0.34,
+        0.06,
+        0.94,
+    );
+    let c = mix([54, 68, 36], [112, 122, 70], t);
+    if (bare > 0.70) {
+        c = mix(c, [124, 104, 68], Math.min(0.78, (bare - 0.70) * 2.6));
+    }
+    const fleck = hash2(x, y, seed + 21);
+    if (fleck > 0.90) {
+        c = shade(c, 0.10);
+    } else if (fleck < 0.08) {
+        c = shade(c, -0.12);
+    }
+    return c;
+}
+
+function paint_track_pixel(x, y, size, seed) {
+    const grain = ground_noise(x, y, size, 0.11, seed, 3);
+    const fine = ground_noise(x, y, size, 0.27, seed + 6, 2);
+    let c = mix([108, 86, 58], [148, 122, 84], clamp(0.46 + (grain - 0.5) * 0.7 + (fine - 0.5) * 0.4, 0.08, 0.92));
+    const wander = (ground_noise(18, y, size, 0.035, seed + 3, 2) - 0.5) * 14;
+    const rut_a = size * 0.38 + wander;
+    const rut_b = size * 0.62 + wander * 0.85;
+    const da = Math.abs(x - rut_a);
+    const db = Math.abs(x - rut_b);
+    const rut = Math.min(da, db);
+    if (rut < 7.5) {
+        c = mix(c, [78, 60, 40], 0.55 * (1 - rut / 7.5));
+        const tread = hash2(x, Math.floor(y / 2), seed + 17);
+        if (tread > 0.62 && rut < 4.2) {
+            c = shade(c, -0.10);
+        }
+    }
+    const skid = ground_noise(x, y, size, 0.05, seed + 19, 2);
+    if (skid > 0.68 && x > size * 0.28 && x < size * 0.72) {
+        c = mix(c, [86, 68, 46], (skid - 0.68) * 1.6);
+    }
+    const edge = Math.min(x, size - 1 - x);
+    const encroach = 18 + ground_noise(x, y, size, 0.07, seed + 23, 3) * 22;
+    if (edge < encroach) {
+        const g = paint_grass_pixel(x, y, size, seed + 40);
+        const t = clamp(1 - edge / encroach, 0, 1);
+        c = mix(c, g, 0.25 + t * 0.7);
+    }
+    return c;
+}
+
+function paint_gravel_pixel(x, y, size, seed) {
+    const mid = ground_noise(x, y, size, 0.07, seed, 3);
+    const fine = ground_noise(x, y, size, 0.22, seed + 8, 2);
+    const t = clamp(0.48 + (mid - 0.5) * 0.5 + (fine - 0.5) * 0.36, 0.1, 0.9);
+    return mix([98, 94, 84], [142, 136, 120], t);
 }
 
 function generate_ground_tile(kind, variant) {
@@ -1563,41 +1768,70 @@ function generate_ground_tile(kind, variant) {
         for (let x = 0; x < size; x++) {
             let c;
             if (kind === "airfield_grass") {
-                const mid = ground_noise(x, y, size, 0.070, seed, 3);
-                const fine = ground_noise(x, y, size, 0.190, seed + 9, 2);
-                const grain = ground_noise(x, y, size, 0.420, seed + 4, 2);
-                const t = clamp(
-                    0.50 + (mid - 0.5) * 0.42 + (fine - 0.5) * 0.38 + (grain - 0.5) * 0.22,
-                    0.22,
-                    0.78,
-                );
-                c = mix([72, 82, 54], [94, 102, 68], t);
+                c = paint_grass_pixel(x, y, size, seed);
             } else if (kind === "airfield_worn_track") {
-                const mid = ground_noise(x, y, size, 0.075, seed, 3);
-                const fine = ground_noise(x, y, size, 0.200, seed + 8, 2);
-                const grain = ground_noise(x, y, size, 0.440, seed + 3, 2);
-                const t = clamp(
-                    0.50 + (mid - 0.5) * 0.40 + (fine - 0.5) * 0.36 + (grain - 0.5) * 0.22,
-                    0.22,
-                    0.78,
-                );
-                c = mix([100, 84, 62], [126, 108, 80], t);
-                const grass_n = ground_noise(x, y, size, 0.160, seed + 12, 2);
-                if (grass_n > 0.70) {
-                    c = mix(c, [86, 94, 62], Math.min(0.16, (grass_n - 0.70) * 0.7));
-                }
+                c = paint_track_pixel(x, y, size, seed);
             } else {
-                const mid = ground_noise(x, y, size, 0.090, seed, 3);
-                const fine = ground_noise(x, y, size, 0.240, seed + 10, 2);
-                const grain = ground_noise(x, y, size, 0.520, seed + 6, 2);
-                const t = clamp(
-                    0.50 + (mid - 0.5) * 0.32 + (fine - 0.5) * 0.40 + (grain - 0.5) * 0.28,
-                    0.22,
-                    0.78,
-                );
-                c = mix([106, 102, 92], [134, 128, 114], t);
+                c = paint_gravel_pixel(x, y, size, seed);
             }
             canvas.set(x, y, c, 255);
+        }
+    }
+    if (kind === "airfield_grass") {
+        const tufts = 110 + variant * 8;
+        for (let i = 0; i < tufts; i++) {
+            const x = hash2(i, 3, seed) * size;
+            const y = hash2(i, 7, seed) * size;
+            stamp_grass_tuft(canvas, x, y, seed + i, size);
+        }
+        for (let i = 0; i < 7; i++) {
+            const px = hash2(i, 4, seed + 30) * size;
+            const py = hash2(i, 8, seed + 30) * size;
+            const rad = 7 + hash2(i, 12, seed + 30) * 8;
+            for (let oy = -Math.ceil(rad); oy <= Math.ceil(rad); oy++) {
+                for (let ox = -Math.ceil(rad); ox <= Math.ceil(rad); ox++) {
+                    const d = Math.hypot(ox, oy) / rad;
+                    if (d > 1) {
+                        continue;
+                    }
+                    wrap_blend(canvas, Math.round(px + ox), Math.round(py + oy), [126, 106, 70], Math.round((1 - d) * 90));
+                }
+            }
+        }
+    } else if (kind === "airfield_worn_track") {
+        for (let i = 0; i < 28; i++) {
+            const side = hash2(i, 2, seed) > 0.5 ? 1 : 0;
+            const x = side ? size - 4 - hash2(i, 4, seed) * 28 : 4 + hash2(i, 4, seed) * 28;
+            const y = hash2(i, 8, seed) * size;
+            stamp_grass_tuft(canvas, x, y, seed + 50 + i, size);
+        }
+        for (let i = 0; i < 18; i++) {
+            const x = size * 0.30 + hash2(i, 5, seed + 2) * size * 0.40;
+            const y = hash2(i, 9, seed + 2) * size;
+            const len = 10 + hash2(i, 11, seed) * 18;
+            const ang = (hash2(i, 13, seed) - 0.5) * 0.7;
+            for (let t = 0; t < len; t++) {
+                wrap_blend(
+                    canvas,
+                    Math.round(x + Math.sin(ang) * t),
+                    Math.round(y + t),
+                    [72, 56, 38],
+                    90,
+                );
+            }
+        }
+    } else {
+        const pebbles = 520 + variant * 30;
+        for (let i = 0; i < pebbles; i++) {
+            const x = Math.floor(hash2(i, 3, seed) * size);
+            const y = Math.floor(hash2(i, 7, seed) * size);
+            const rad = 1.1 + hash2(i, 11, seed) * 2.4;
+            stamp_pebble(canvas, x, y, rad, hash2(i, 13, seed), size);
+        }
+        for (let i = 0; i < 28; i++) {
+            const x = Math.floor(hash2(i, 5, seed + 4) * size);
+            const y = Math.floor(hash2(i, 9, seed + 4) * size);
+            stamp_pebble(canvas, x, y, 3.2 + hash2(i, 15, seed) * 1.6, hash2(i, 17, seed), size);
         }
     }
     return { canvas, size };
@@ -1609,8 +1843,8 @@ function write_pair(name, pair) {
     console.log(name, pair.size + "x" + pair.size);
 }
 
-function write_single(name, canvas) {
-    write_png(path.join(OUT_DIR, name + ".png"), canvas);
+function write_single(name, canvas, use_paeth = false) {
+    write_png(path.join(OUT_DIR, name + ".png"), canvas, use_paeth);
     console.log(name, canvas.w + "x" + canvas.h);
 }
 
@@ -1639,7 +1873,7 @@ function main() {
     write_single("barbed_wire_fence", generate_barbed_wire_fence().canvas);
     for (const kind of ["airfield_grass", "airfield_worn_track", "airfield_gravel"]) {
         for (let variant = 0; variant < GROUND_VARIANTS.length; variant++) {
-            write_single(kind + GROUND_VARIANTS[variant], generate_ground_tile(kind, variant).canvas);
+            write_single(kind + GROUND_VARIANTS[variant], generate_ground_tile(kind, variant).canvas, true);
         }
     }
 }

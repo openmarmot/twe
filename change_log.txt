@@ -9,7 +9,8 @@ December 31 2026
 - reworked airfield sprites toward the village and factory building standard, including plank and tarred-felt roofs, organic revetments, a glazed control cupola, top-down barbed wire, and a Soviet log shelter interior
 - hangar_camo keeps the original roof camouflage, and hangar_camo_inside matches the plain hangar interior
 - airfield preview sheets write to screenshots/ and stay compact, with the vignette keeping the landing T and control hut apart
-- airfield grass, worn track, and gravel tiles are larger seamless 512 px textures with low-contrast variation and three mixable variants
+- airfield grass, worn track, and gravel tiles are seamless 256 px textures with visible clumps, ruts, and pebbles, plus three mixable variants
+- turf dugout art is a rounded sod mound with a dark stairwell and oval wall collision, the Soviet log shelter cover is irregular, and the brick control building door is at least 1.4 m clear
 
 -------------------------------
 December 29 2026

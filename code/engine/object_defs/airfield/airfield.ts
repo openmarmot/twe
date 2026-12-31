@@ -10,6 +10,7 @@ import { AINone } from "../../../ai/ai_none.js";
 import { register_object } from "../../object_registry.js";
 import {
     add_sprite_circle_wall_circles,
+    add_sprite_ellipse_wall_circles,
     add_sprite_polyline_circles,
     add_sprite_rect_wall_circles,
     add_sprite_u_wall_circles,
@@ -139,7 +140,7 @@ export const control_building_brick = make_building(
     "A permanent brick operations building with a glazed roof tower",
     cover_radius(meters(10), meters(6), 18),
     (z) => {
-        add_sprite_rect_wall_circles(z, meters(10), meters(6), 18, 22);
+        add_sprite_rect_wall_circles(z, meters(10), meters(6), 18, 44);
     },
 );
 
@@ -149,7 +150,7 @@ export const turf_dugout = make_building(
     "A turf-roofed earth dugout with entrance steps",
     cover_radius(meters(4), meters(2.5), 14),
     (z) => {
-        add_sprite_rect_wall_circles(z, meters(4), meters(2.5), 14, 30);
+        add_sprite_ellipse_wall_circles(z, meters(4) - 4, meters(2.5) - 4, 12, Math.PI / 2, 0.34);
     },
 );
 
@@ -292,19 +293,19 @@ export const barbed_wire_fence = make_static(
 export const airfield_grass = make_ground(
     "airfield_grass",
     "airfield grass",
-    "Mowed airfield grass with subtle organic variation",
+    "Airfield grass with clumps, tufts, and occasional bare patches",
 );
 
 export const airfield_grass_b = make_ground(
     "airfield_grass_b",
     "airfield grass",
-    "Mowed airfield grass with subtle organic variation",
+    "Airfield grass with clumps, tufts, and occasional bare patches",
 );
 
 export const airfield_grass_c = make_ground(
     "airfield_grass_c",
     "airfield grass",
-    "Mowed airfield grass with subtle organic variation",
+    "Airfield grass with clumps, tufts, and occasional bare patches",
 );
 
 export const airfield_worn_track = make_ground(

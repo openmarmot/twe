@@ -405,6 +405,37 @@ test("windsock, hangar, and barracks collision match sprite coordinates", () => 
     );
     assert.ok(hut_door / M_TO_PX >= 1.0, "flight control door clear " + hut_door);
 
+    const brick_img = png_info(path.join(ROOT, "code", "images", "control_building_brick_outside.png"));
+    const brick = world_builder.spawn_object(world, [7000, 0], "control_building_brick", false);
+    brick.rotation_angle = 0;
+    const brick_half_h = 6 * M_TO_PX;
+    const brick_door = door_clear_px(
+        brick,
+        brick_img,
+        Math.round(brick_img.h / 2 + brick_half_h - 4),
+    );
+    assert.ok(brick_door / M_TO_PX >= 1.4, "brick control door clear " + brick_door);
+
+    const dugout_img = png_info(path.join(ROOT, "code", "images", "turf_dugout_outside.png"));
+    const dugout = world_builder.spawn_object(world, [9000, 0], "turf_dugout", false);
+    dugout.rotation_angle = 0;
+    assert.equal(collide_sprite(dugout, dugout_img, dugout_img.w / 2, dugout_img.h / 2), false);
+    assert.equal(
+        collide_sprite(dugout, dugout_img, dugout_img.w / 2 + 4 * M_TO_PX - 6, dugout_img.h / 2),
+        true,
+        "dugout oval rim collides",
+    );
+    assert.equal(
+        collide_sprite(
+            dugout,
+            dugout_img,
+            dugout_img.w / 2 + 4 * M_TO_PX - 4,
+            dugout_img.h / 2 + 2.5 * M_TO_PX - 4,
+        ),
+        false,
+        "dugout corner outside the oval stays clear",
+    );
+
     const tent = world_builder.spawn_object(world, [8000, 0], "tent_hangar", false);
     tent.rotation_angle = 0;
     let tent_clear = 0;
@@ -507,12 +538,24 @@ test("camo net, landing T, and ground tiles have no collision", () => {
     ];
     for (const identity of ground_ids) {
         const info = png_info(path.join(ROOT, "code", "images", identity + ".png"));
-        assert.equal(info.w, 512);
-        assert.equal(info.h, 512);
+        assert.equal(info.w, 256);
+        assert.equal(info.h, 256);
         const tile = world_builder.spawn_object(world, [0, 0], identity, false);
         assert.equal(tile.collision, false);
         assert.equal(tile.is_ground_texture, true);
         assert_tile_seamless(path.join(ROOT, "code", "images", identity + ".png"));
+        const pixels = decode_png(path.join(ROOT, "code", "images", identity + ".png"));
+        let sum = 0;
+        let sum_sq = 0;
+        const count = pixels.w * pixels.h;
+        for (let i = 0; i < pixels.rgba.length; i += 4) {
+            const lum = (pixels.rgba[i] + pixels.rgba[i + 1] + pixels.rgba[i + 2]) / 3;
+            sum += lum;
+            sum_sq += lum * lum;
+        }
+        const mean = sum / count;
+        const std = Math.sqrt(Math.max(0, sum_sq / count - mean * mean));
+        assert.ok(std >= 4.5, identity + " ground detail is too flat: " + std);
     }
 });
 

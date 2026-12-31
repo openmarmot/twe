@@ -169,6 +169,40 @@ export function add_sprite_circle_wall_circles(
     }
 }
 
+export function add_sprite_ellipse_wall_circles(
+    z: any,
+    rx: number,
+    ry: number,
+    radius: number,
+    gap_angle: number | null,
+    gap_half: number,
+): void {
+    const spacing = radius * 1.15;
+    const peri = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+    const steps = Math.max(16, Math.round(peri / spacing));
+    for (let i = 0; i < steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        if (gap_angle !== null) {
+            let diff = ang - gap_angle;
+            while (diff > Math.PI) {
+                diff -= Math.PI * 2;
+            }
+            while (diff < -Math.PI) {
+                diff += Math.PI * 2;
+            }
+            if (Math.abs(diff) < gap_half) {
+                continue;
+            }
+        }
+        push_sprite_circle(
+            z,
+            Math.cos(ang) * rx,
+            Math.sin(ang) * ry,
+            radius,
+        );
+    }
+}
+
 export function add_sprite_u_wall_circles(
     z: any,
     half_w: number,
