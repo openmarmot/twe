@@ -272,7 +272,7 @@ export class WorldGridManager {
         if (wo_object.grid_square === null) {
             // pass
         } else {
-            if (wo_object.is_building) {
+            if (wo_object.is_building || wo_object.blocks_los) {
                 this.unindex_building_overhang(wo_object);
             }
             wo_object.grid_square.remove_wo_object(wo_object);
@@ -291,7 +291,7 @@ export class WorldGridManager {
         if (wo_object.grid_square === null) {
             wo_object.grid_square = new_square;
             wo_object.grid_square.add_wo_object(wo_object);
-            if (wo_object.is_building) {
+            if (wo_object.is_building || wo_object.blocks_los) {
                 this.index_building_overhang(wo_object);
                 this.mark_buildings_dirty();
             }
@@ -299,13 +299,13 @@ export class WorldGridManager {
         }
 
         if (wo_object.grid_square !== new_square) {
-            if (wo_object.is_building) {
+            if (wo_object.is_building || wo_object.blocks_los) {
                 this.unindex_building_overhang(wo_object);
             }
             wo_object.grid_square.remove_wo_object(wo_object);
             wo_object.grid_square = new_square;
             wo_object.grid_square.add_wo_object(wo_object);
-            if (wo_object.is_building) {
+            if (wo_object.is_building || wo_object.blocks_los) {
                 this.index_building_overhang(wo_object);
             }
         }
@@ -423,6 +423,13 @@ export class WorldGridManager {
         const buildings = [];
         for (const g of squares) {
             for (const b of g.wo_objects_building) {
+                const d = math_2d.get_distance(coord, b.world_coords);
+                const reach = math_2d.building_footprint_radius(b);
+                if (d <= (max_search_distance + reach)) {
+                    buildings.push(b);
+                }
+            }
+            for (const b of g.wo_objects_los) {
                 const d = math_2d.get_distance(coord, b.world_coords);
                 const reach = math_2d.building_footprint_radius(b);
                 if (d <= (max_search_distance + reach)) {

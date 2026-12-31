@@ -15,6 +15,7 @@ import {
 } from "./farm_identities.js";
 import { point_hits_corridors } from "./road_network.js";
 import type { AirportBox } from "./road_network.js";
+import { collect_airport_boxes } from "./airport_layout.js";
 import {
     building_half_extent,
     rotated_rect_corners,
@@ -193,42 +194,6 @@ function rect_hits_airport(corners: number[][], boxes: AirportBox[], pad: number
         }
     }
     return false;
-}
-
-function collect_airport_boxes(map_objects: any[]): AirportBox[] {
-    const boxes: AirportBox[] = [];
-    const airports = [];
-    for (let i = 0; i < map_objects.length; i++) {
-        if (map_objects[i].world_builder_identity === "world_area_airport") {
-            airports.push(map_objects[i]);
-        }
-    }
-    for (let ai = 0; ai < airports.length; ai++) {
-        const origin = airports[ai].world_coords;
-        let min_x = origin[0];
-        let min_y = origin[1];
-        let max_x = origin[0];
-        let max_y = origin[1];
-        for (let i = 0; i < map_objects.length; i++) {
-            const obj = map_objects[i];
-            const id = obj.world_builder_identity;
-            if (id !== "concrete_square" && id !== "hangar") {
-                continue;
-            }
-            const dx = obj.world_coords[0] - origin[0];
-            const dy = obj.world_coords[1] - origin[1];
-            if (dx * dx + dy * dy > 12000 * 12000) {
-                continue;
-            }
-            const pad = id === "hangar" ? 420 : 50;
-            min_x = Math.min(min_x, obj.world_coords[0] - pad);
-            min_y = Math.min(min_y, obj.world_coords[1] - pad);
-            max_x = Math.max(max_x, obj.world_coords[0] + pad);
-            max_y = Math.max(max_y, obj.world_coords[1] + pad);
-        }
-        boxes.push({ min_x: min_x, min_y: min_y, max_x: max_x, max_y: max_y });
-    }
-    return boxes;
 }
 
 function building_corners(building: any): number[][] {

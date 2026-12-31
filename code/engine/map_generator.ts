@@ -26,6 +26,11 @@ import {
 import { tree_terrain_radius } from "./tree_identities.js";
 import { generate_farm_fields } from "./farm_fields.js";
 import { is_field_identity } from "./farm_identities.js";
+import {
+    airfield_building_side_point,
+    collect_airport_boxes,
+    generate_map_area_airport as layout_airport,
+} from "./airport_layout.js";
 
 export const HOUSE_IDENTITIES = [
     "wooden_cottage",
@@ -143,8 +148,16 @@ export function generate_civilians(map_objects: any[], corridors: any[] = []): a
         log.add_data("note", "shovel_man added to map", true);
     }
 
-    // just in case there aren't any buildings of the right type
-    if (civilians.length === 0) {
+    // just in case there aren't any buildings of the right type.
+    // Townless airport maps stay empty of this fallback crowd.
+    let has_airport = false;
+    for (let i = 0; i < map_objects.length; i++) {
+        if (map_objects[i].world_builder_identity === "world_area_airport") {
+            has_airport = true;
+            break;
+        }
+    }
+    if (civilians.length === 0 && !has_airport) {
         const count = random.randint(20, 100);
         for (let _i = 0; _i < count; _i++) {
             const map_size = 2000;
@@ -267,7 +280,29 @@ export function generate_clutter(map_objects: any[], corridors: any[] = []): any
     return clutter;
 }
 
-export function generate_map(map_areas: any[]): any[] {
+function pick_airport_coords(avoid: number[][], world_size: number): number[] {
+    // Keep the whole keep-out box inside the map. Measured boxes reach about
+    // 7200 from the field center, so 9000 leaves a margin inside world_size.
+    const limit = Math.max(2000, world_size - 9000);
+    for (let attempt = 0; attempt < 80; attempt++) {
+        const coords = [random.randint(-limit, limit), random.randint(-limit, limit)];
+        let clear = true;
+        for (let i = 0; i < avoid.length; i++) {
+            if (math_2d.get_distance(coords, avoid[i]) < 7000) {
+                clear = false;
+                break;
+            }
+        }
+        if (clear) {
+            return coords;
+        }
+    }
+    return [random.randint(-limit, limit), random.randint(-limit, limit)];
+}
+
+export function generate_map(
+    map_areas: any[], defending_faction: any = null, airfield_type: any = null
+): any[] {
     // entry point
     // generate a map. return a list of map objects
     //
@@ -277,16 +312,30 @@ export function generate_map(map_areas: any[]): any[] {
     const map_objects = [];
 
     const min_world_size = 20000;
+    const has_airport = map_areas.indexOf("airport") !== -1;
 
-    const world_size = Math.max(min_world_size, map_areas.length * 4000);
+    let world_size = Math.max(min_world_size, map_areas.length * 4000);
+    if (has_airport) {
+        world_size = Math.max(world_size, 24000);
+    }
 
-    const coord_list = math_2d.get_random_constrained_coords_v2([0, 0], 8000, 5000, map_areas.length, [], 0);
+    const area_sep = has_airport ? 7000 : 5000;
+    const coord_list = math_2d.get_random_constrained_coords_v2(
+        [0, 0], 8000, area_sep, map_areas.length, [], 0
+    );
     const towns = [];
     const rail_yards = [];
+    const placed_area_coords = [];
     for (let ai = 0; ai < map_areas.length; ai++) {
         const map_area = map_areas[ai];
         if (map_area === "airport") {
-            const generated = generate_map_area_airport(py_list_pop(coord_list), "airport");
+            // Airport centers are independent of the main road, which is laid
+            // afterward. Keep the keep-out box inside the map half-extent.
+            const airport_coords = pick_airport_coords(placed_area_coords, world_size);
+            placed_area_coords.push(airport_coords);
+            const generated = generate_map_area_airport(
+                airport_coords, "airport", defending_faction, airfield_type
+            );
             for (let i = 0; i < generated.length; i++) {
                 map_objects.push(generated[i]);
             }
@@ -296,6 +345,7 @@ export function generate_map(map_areas: any[]): any[] {
                 map_objects.push(generated[i]);
                 if (generated[i].world_builder_identity === "world_area_rail_yard") {
                     rail_yards.push(generated[i]);
+                    placed_area_coords.push(generated[i].world_coords);
                 }
             }
         } else if (map_area === "town") {
@@ -304,6 +354,7 @@ export function generate_map(map_areas: any[]): any[] {
                 map_objects.push(generated[i]);
                 if (generated[i].world_builder_identity === "world_area_town") {
                     towns.push(generated[i]);
+                    placed_area_coords.push(generated[i].world_coords);
                 }
             }
         }
@@ -316,8 +367,14 @@ export function generate_map(map_areas: any[]): any[] {
     for (let i = 0; i < network.map_objects.length; i++) {
         map_objects.push(network.map_objects[i]);
     }
+    const airfield_roads = connect_roads_to_airfields(
+        map_objects, airport_boxes, network.map_objects
+    );
+    for (let i = 0; i < airfield_roads.length; i++) {
+        map_objects.push(airfield_roads[i]);
+    }
     const corridors = network.corridors.concat(
-        corridors_from_map_objects(network.map_objects)
+        corridors_from_map_objects(network.map_objects.concat(airfield_roads))
     );
 
     for (let ti = 0; ti < network.streets.length; ti++) {
@@ -358,7 +415,7 @@ export function generate_map(map_areas: any[]): any[] {
     }
 
     // generate vegetation (new generator already avoids buildings + roads via sized exclusions)
-    const veg = generate_vegetation(map_objects, world_size, corridors);
+    const veg = generate_vegetation(map_objects, world_size, corridors, airport_boxes);
     for (let i = 0; i < veg.length; i++) {
         map_objects.push(veg[i]);
     }
@@ -373,25 +430,10 @@ export function generate_map(map_areas: any[]): any[] {
     return map_objects;
 }
 
-export function generate_map_area_airport(world_coords: any, name: any): any[] {
-    const map_objects = [];
-    // create a long runway
-    const count = 400;
-    const coords = math_2d.get_column_coords(world_coords, 80, count, 270, 4);
-    for (let _i = 0; _i < count; _i++) {
-        map_objects.push(new MapObject("concrete_square", "", py_list_pop(coords), random.choice([0, 90, 180, 270]), []));
-    }
-
-    // add hangars
-    map_objects.push(new MapObject("hangar", "hangar", [world_coords[0] + 1500, world_coords[1] + 600], 0, []));
-    map_objects.push(new MapObject("hangar", "hangar", [world_coords[0] + 2500, world_coords[1] + 600], 0, []));
-    map_objects.push(new MapObject("hangar", "hangar", [world_coords[0] + 3500, world_coords[1] + 600], 0, []));
-
-    // add a world_area map object so the tactical ai can recognize it, and so it shows up on maps
-    const world_area = new MapObject("world_area_" + "airport", name, world_coords, 0, []);
-    map_objects.push(world_area);
-
-    return map_objects;
+export function generate_map_area_airport(
+    world_coords: any, name: any, defending_faction: any = null, forced_type: any = null
+): any[] {
+    return layout_airport(world_coords, name, defending_faction, forced_type);
 }
 
 export function generate_map_area_rail_yard(world_coords: any, name: any): any[] {
@@ -499,7 +541,7 @@ function town_hits_airport(x: number, y: number, boxes: AirportBox[], pad: numbe
 function nudge_towns_clear_of_airports(towns: any[], boxes: AirportBox[]): void {
     // runway strips run thousands of units from the airport origin, so the
     // 5000 town/airport spawn separation can still leave a town on the strip.
-    const pad = 1600;
+    const pad = 2200;
     for (let ti = 0; ti < towns.length; ti++) {
         const town = towns[ti];
         for (let pass = 0; pass < 8; pass++) {
@@ -538,38 +580,430 @@ function nudge_towns_clear_of_airports(towns: any[], boxes: AirportBox[]): void 
     }
 }
 
-function collect_airport_boxes(map_objects: any[]): AirportBox[] {
-    const boxes: AirportBox[] = [];
-    const airports = [];
-    for (let i = 0; i < map_objects.length; i++) {
-        if (map_objects[i].world_builder_identity === "world_area_airport") {
-            airports.push(map_objects[i]);
+type RoadObstacle = { x: number; y: number; clear: number };
+
+function airfield_road_obstacles(map_objects: any[]): RoadObstacle[] {
+    const dirt_half = road_corridor_half(ROAD_TYPES["dirt_road"]);
+    const obstacles: RoadObstacle[] = [];
+    for (let oi = 0; oi < map_objects.length; oi++) {
+        const obj = map_objects[oi];
+        const id = obj.world_builder_identity;
+        const ground = id.startsWith("airfield_") || id === "concrete_square";
+        const tree = id === "pinus_sylvestris" || id === "betula_pendula"
+            || id === "picea_abies" || id === "abies_alba"
+            || id === "quercus_robur" || id === "populus_tremula";
+        const solid = id === "tent_hangar" || id === "field_hangar_wooden"
+            || id === "hangar" || id === "hangar_camo"
+            || id === "wooden_barracks_hut" || id === "revetment_fighter"
+            || id === "revetment_twin" || id === "soviet_log_shelter"
+            || id === "flight_control_hut" || id === "control_building_brick"
+            || id === "turf_dugout" || id === "flak_pit_light" || id === "flak_pit_heavy";
+        if (!ground && !tree && !solid) {
+            continue;
+        }
+        let clear = 128 + dirt_half + 80;
+        if (tree) {
+            clear = tree_terrain_radius(id) + dirt_half + 20;
+        } else if (solid) {
+            if (id === "field_hangar_wooden") clear = 1200;
+            else if (id === "hangar" || id === "hangar_camo" || id === "tent_hangar") clear = 900;
+            else if (id === "wooden_barracks_hut") clear = 960;
+            else if (id === "turf_dugout") clear = 380;
+            else if (id === "revetment_twin") clear = 780;
+            else if (id === "revetment_fighter") clear = 540;
+            else if (id === "flak_pit_heavy") clear = 420;
+            else if (id === "flak_pit_light") clear = 300;
+            else clear = 780;
+        }
+        obstacles.push({ x: obj.world_coords[0], y: obj.world_coords[1], clear: clear });
+    }
+    return obstacles;
+}
+
+const road_obstacle_cache = new WeakMap<any[], RoadObstacle[]>();
+
+function airfield_road_blocked(map_objects: any[], x: number, y: number): boolean {
+    let obstacles = road_obstacle_cache.get(map_objects);
+    if (obstacles === undefined) {
+        obstacles = airfield_road_obstacles(map_objects);
+        road_obstacle_cache.set(map_objects, obstacles);
+    }
+    for (let i = 0; i < obstacles.length; i++) {
+        const obstacle = obstacles[i];
+        const dx = obstacle.x - x;
+        const dy = obstacle.y - y;
+        if (dx * dx + dy * dy < obstacle.clear * obstacle.clear) {
+            return true;
         }
     }
-    for (let ai = 0; ai < airports.length; ai++) {
-        const origin = airports[ai].world_coords;
-        let min_x = origin[0];
-        let min_y = origin[1];
-        let max_x = origin[0];
-        let max_y = origin[1];
-        for (let i = 0; i < map_objects.length; i++) {
-            const obj = map_objects[i];
-            const id = obj.world_builder_identity;
-            if (id !== "concrete_square" && id !== "hangar") {
-                continue;
+    return false;
+}
+
+function path_clear(map_objects: any[], points: number[][]): boolean {
+    for (let i = 0; i < points.length - 1; i++) {
+        const dist = Math.hypot(
+            points[i + 1][0] - points[i][0],
+            points[i + 1][1] - points[i][1]
+        );
+        const steps = Math.max(1, Math.ceil(dist / 120));
+        for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const x = points[i][0] + (points[i + 1][0] - points[i][0]) * t;
+            const y = points[i][1] + (points[i + 1][1] - points[i][1]) * t;
+            if (airfield_road_blocked(map_objects, x, y)) {
+                return false;
             }
-            if (math_2d.get_distance(obj.world_coords, origin) > 12000) {
-                continue;
-            }
-            const pad = id === "hangar" ? 420 : 50;
-            min_x = Math.min(min_x, obj.world_coords[0] - pad);
-            min_y = Math.min(min_y, obj.world_coords[1] - pad);
-            max_x = Math.max(max_x, obj.world_coords[0] + pad);
-            max_y = Math.max(max_y, obj.world_coords[1] + pad);
         }
-        boxes.push({ min_x: min_x, min_y: min_y, max_x: max_x, max_y: max_y });
     }
-    return boxes;
+    return true;
+}
+
+function airfield_access_path(
+    join: number[], road: number[], box: AirportBox, map_objects: any[]
+): number[][] {
+    const candidates: number[][][] = [[join, road]];
+    const pads = [700, 1100, 1600];
+    for (let p = 0; p < pads.length; p++) {
+        const pad = pads[p];
+        const corners = [
+            [box.min_x - pad, box.min_y - pad],
+            [box.min_x - pad, box.max_y + pad],
+            [box.max_x + pad, box.min_y - pad],
+            [box.max_x + pad, box.max_y + pad],
+        ];
+        for (let i = 0; i < corners.length; i++) {
+            candidates.push([join, corners[i], road]);
+        }
+        candidates.push([
+            join,
+            [box.min_x - pad, join[1]],
+            [box.min_x - pad, road[1]],
+            road,
+        ]);
+        candidates.push([
+            join,
+            [box.max_x + pad, join[1]],
+            [box.max_x + pad, road[1]],
+            road,
+        ]);
+        candidates.push([
+            join,
+            [join[0], box.min_y - pad],
+            [road[0], box.min_y - pad],
+            road,
+        ]);
+        candidates.push([
+            join,
+            [join[0], box.max_y + pad],
+            [road[0], box.max_y + pad],
+            road,
+        ]);
+    }
+    let best: number[][] | null = null;
+    let best_len = Infinity;
+    for (let i = 0; i < candidates.length; i++) {
+        if (!path_clear(map_objects, candidates[i])) {
+            continue;
+        }
+        let len = 0;
+        for (let s = 0; s < candidates[i].length - 1; s++) {
+            len += Math.hypot(
+                candidates[i][s + 1][0] - candidates[i][s][0],
+                candidates[i][s + 1][1] - candidates[i][s][1]
+            );
+        }
+        if (len < best_len) {
+            best_len = len;
+            best = candidates[i];
+        }
+    }
+    if (best !== null) {
+        return best;
+    }
+    const routed = route_around_airfield(join, road, box, map_objects);
+    if (routed !== null) {
+        return routed;
+    }
+    return [];
+}
+
+function route_around_airfield(
+    join: number[], road: number[], box: AirportBox, map_objects: any[]
+): number[][] | null {
+    const cell = 140;
+    const min_x = Math.min(join[0], road[0], box.min_x) - 2400;
+    const max_x = Math.max(join[0], road[0], box.max_x) + 2400;
+    const min_y = Math.min(join[1], road[1], box.min_y) - 2400;
+    const max_y = Math.max(join[1], road[1], box.max_y) + 2400;
+    const cols = Math.max(2, Math.ceil((max_x - min_x) / cell));
+    const rows = Math.max(2, Math.ceil((max_y - min_y) / cell));
+    const key = (c: number, r: number) => c + "," + r;
+    const center = (c: number, r: number) => [min_x + (c + 0.5) * cell, min_y + (r + 0.5) * cell];
+    const clamp_cell = (p: number[]) => {
+        let c = Math.floor((p[0] - min_x) / cell);
+        let r = Math.floor((p[1] - min_y) / cell);
+        if (c < 0) c = 0;
+        if (r < 0) r = 0;
+        if (c >= cols) c = cols - 1;
+        if (r >= rows) r = rows - 1;
+        return [c, r];
+    };
+    const start_guess = clamp_cell(join);
+    const goal_guess = clamp_cell(road);
+    const blocked = (c: number, r: number) => {
+        const p = center(c, r);
+        return airfield_road_blocked(map_objects, p[0], p[1]);
+    };
+    function nearest_open_cell(origin: number[], point: number[]): number[] {
+        if (!blocked(origin[0], origin[1])) {
+            return origin;
+        }
+        for (let radius = 1; radius <= 24; radius++) {
+            for (let dc = -radius; dc <= radius; dc++) {
+                for (let dr = -radius; dr <= radius; dr++) {
+                    const c = origin[0] + dc;
+                    const r = origin[1] + dr;
+                    if (c < 0 || r < 0 || c >= cols || r >= rows) {
+                        continue;
+                    }
+                    if (!blocked(c, r)) {
+                        return [c, r];
+                    }
+                }
+            }
+        }
+        void point;
+        return origin;
+    }
+    const start = nearest_open_cell(start_guess, join);
+    const goal = nearest_open_cell(goal_guess, road);
+    const prev: Record<string, string> = {};
+    const seen = new Set<string>();
+    const queue = [key(start[0], start[1])];
+    seen.add(queue[0]);
+    let found = false;
+    while (queue.length > 0) {
+        const cur = queue.shift() as string;
+        const parts = cur.split(",");
+        const c = Number(parts[0]);
+        const r = Number(parts[1]);
+        if (c === goal[0] && r === goal[1]) {
+            found = true;
+            break;
+        }
+        for (let dc = -1; dc <= 1; dc++) {
+            for (let dr = -1; dr <= 1; dr++) {
+                if (dc === 0 && dr === 0) {
+                    continue;
+                }
+                const nc = c + dc;
+                const nr = r + dr;
+                if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) {
+                    continue;
+                }
+                const nk = key(nc, nr);
+                if (seen.has(nk) || blocked(nc, nr)) {
+                    continue;
+                }
+                seen.add(nk);
+                prev[nk] = cur;
+                queue.push(nk);
+            }
+        }
+    }
+    if (!found) {
+        return null;
+    }
+    const cells: number[][] = [];
+    let walk = key(goal[0], goal[1]);
+    while (walk) {
+        const parts = walk.split(",");
+        cells.push(center(Number(parts[0]), Number(parts[1])));
+        walk = prev[walk];
+        if (cells.length > cols * rows) {
+            break;
+        }
+    }
+    cells.reverse();
+    // Start and goal cells may be blocked even though the join and the
+    // main-road point are usable. Keep the real endpoints and only the
+    // clear cells between them.
+    const points = [join];
+    for (let i = 1; i < cells.length - 1; i++) {
+        if (!airfield_road_blocked(map_objects, cells[i][0], cells[i][1])) {
+            points.push(cells[i]);
+        }
+    }
+    points.push(road);
+    return points;
+}
+
+function clear_airfield_join(map_objects: any[], join: number[], box: AirportBox): number[] {
+    if (!airfield_road_blocked(map_objects, join[0], join[1])) {
+        return join;
+    }
+    const cx = (box.min_x + box.max_x) / 2;
+    const cy = (box.min_y + box.max_y) / 2;
+    let dx = join[0] - cx;
+    let dy = join[1] - cy;
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len;
+    dy /= len;
+    for (let step = 160; step <= 8000; step += 160) {
+        for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            const cand = [join[0] + Math.cos(ang) * step, join[1] + Math.sin(ang) * step];
+            if (!airfield_road_blocked(map_objects, cand[0], cand[1])) {
+                return cand;
+            }
+        }
+    }
+    return join;
+}
+
+function stamp_dirt_road(points: number[][], join_main: boolean): any[] {
+    const added: any[] = [];
+    let length = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+        length += Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]);
+    }
+    if (length < 1) {
+        return added;
+    }
+    const step = 180;
+    const count = Math.max(1, Math.ceil(length / step));
+    for (let i = 0; i < count; i++) {
+        let dist = (i + 0.5) * (length / count);
+        if (i === 0) {
+            dist = Math.min(length, 118);
+        } else if (i === count - 1) {
+            dist = Math.max(0, length - 118);
+        }
+        let remaining = dist;
+        let coords = points[0];
+        let next = points[1];
+        for (let p = 0; p < points.length - 1; p++) {
+            const d = Math.hypot(points[p + 1][0] - points[p][0], points[p + 1][1] - points[p][1]);
+            if (remaining <= d || p === points.length - 2) {
+                const t = d < 1e-6 ? 0 : remaining / d;
+                coords = [
+                    points[p][0] + (points[p + 1][0] - points[p][0]) * t,
+                    points[p][1] + (points[p + 1][1] - points[p][1]) * t,
+                ];
+                next = points[p + 1];
+                break;
+            }
+            remaining -= d;
+        }
+        const rot = math_2d.get_rotation(coords, next);
+        const back = math_2d.get_normalized_angle(rot + 180);
+        let identity = "dirt_road";
+        let tile_rot = rot;
+        if (join_main && i === count - 1) {
+            identity = "dirt_road_join";
+            tile_rot = back;
+        } else if (i === 0) {
+            identity = "dirt_road_end";
+            tile_rot = rot;
+        }
+        added.push(new MapObject(identity, "dirt_road", coords, tile_rot, []));
+    }
+    return added;
+}
+
+function add_airfield_turnaround(join: number[], heading_from: number[]): any[] {
+    // Short dirt apron so the secondary road ends in a turnaround, not a stub.
+    const added: any[] = [];
+    const rot = math_2d.get_rotation(heading_from, join);
+    const rad = rot * Math.PI / 180;
+    const fx = Math.sin(rad);
+    const fy = Math.cos(rad);
+    const px = fy;
+    const py = -fx;
+    const spots = [
+        [join[0] + px * 180, join[1] + py * 180],
+        [join[0] - px * 180, join[1] - py * 180],
+        [join[0] + fx * 160, join[1] + fy * 160],
+    ];
+    for (let i = 0; i < spots.length; i++) {
+        added.push(new MapObject("dirt_road", "dirt_road", spots[i], rot, []));
+    }
+    return added;
+}
+
+function connect_roads_to_airfields(
+    map_objects: any[], boxes: AirportBox[], road_objects: any[]
+): any[] {
+    const added: any[] = [];
+    if (boxes.length === 0 || road_objects.length === 0) {
+        return added;
+    }
+    for (let bi = 0; bi < boxes.length; bi++) {
+        const box = boxes[bi];
+        const join = clear_airfield_join(
+            map_objects, airfield_building_side_point(map_objects, box), box
+        );
+        let best = null;
+        let best_d = Infinity;
+        for (let i = 0; i < road_objects.length; i++) {
+            const road = road_objects[i];
+            if (road.world_builder_identity !== "main_road"
+                && road.world_builder_identity !== "main_road_end"
+                && road.world_builder_identity !== "main_road_t"
+                && road.world_builder_identity !== "main_road_cross") {
+                continue;
+            }
+            const dx = road.world_coords[0] - join[0];
+            const dy = road.world_coords[1] - join[1];
+            const d = dx * dx + dy * dy;
+            if (d < best_d) {
+                best_d = d;
+                best = road.world_coords;
+            }
+        }
+        if (best === null) {
+            continue;
+        }
+        let path = airfield_access_path(join, best, box, map_objects);
+        if (path.length < 2) {
+            const ranked = [];
+            for (let i = 0; i < road_objects.length; i++) {
+                const road = road_objects[i];
+                if (road.world_builder_identity !== "main_road") {
+                    continue;
+                }
+                ranked.push(road.world_coords);
+            }
+            ranked.sort((a, b) => {
+                const da = Math.hypot(a[0] - join[0], a[1] - join[1]);
+                const db = Math.hypot(b[0] - join[0], b[1] - join[1]);
+                return da - db;
+            });
+            for (let i = 0; i < Math.min(12, ranked.length); i++) {
+                path = airfield_access_path(join, ranked[i], box, map_objects);
+                if (path.length >= 2) {
+                    best = ranked[i];
+                    break;
+                }
+            }
+        }
+        if (path.length < 2) {
+            continue;
+        }
+        // Stamp from the airfield end toward the main road. A blocked tile
+        // is not dropped, because that would break the road.
+        const stamped = stamp_dirt_road(path, true);
+        for (let i = 0; i < stamped.length; i++) {
+            added.push(stamped[i]);
+        }
+        const turn = add_airfield_turnaround(join, best);
+        for (let i = 0; i < turn.length; i++) {
+            if (!airfield_road_blocked(map_objects, turn[i].world_coords[0], turn[i].world_coords[1])) {
+                added.push(turn[i]);
+            }
+        }
+    }
+    return added;
 }
 
 function face_road_rotation(from: number[], to: number[]): number {
@@ -962,7 +1396,8 @@ export function generate_town_industry(
 }
 
 export function generate_vegetation(
-    map_objects: any[], world_size: number, corridors: any[] = []
+    map_objects: any[], world_size: number, corridors: any[] = [],
+    airport_boxes: AirportBox[] = []
 ): any[] {
     // generates vegetation
     // this should be run after buildings are created
@@ -998,6 +1433,21 @@ export function generate_vegetation(
         "grain_mill": 280,
         "ruined_factory": 300,
         "concrete_square": 48,
+        "hangar_camo": 620,
+        "field_hangar_wooden": 680,
+        "tent_hangar": 440,
+        "wooden_barracks_hut": 440,
+        "flight_control_hut": 280,
+        "control_building_brick": 320,
+        "turf_dugout": 150,
+        "soviet_log_shelter": 250,
+        "revetment_fighter": 360,
+        "revetment_twin": 540,
+        "flak_pit_light": 160,
+        "flak_pit_heavy": 240,
+        "camo_net": 80,
+        "windsock": 50,
+        "barbed_wire_fence": 40,
         "field_plowed": 250,
         "field_stubble": 250,
         "field_pasture": 250,
@@ -1021,6 +1471,15 @@ export function generate_vegetation(
     function _clear(x: number, y: number, margin: number): boolean {
         if (point_hits_corridors(x, y, road_corridors, margin)) {
             return false;
+        }
+        for (let bi = 0; bi < airport_boxes.length; bi++) {
+            const box = airport_boxes[bi];
+            if (
+                x >= box.min_x - margin && x <= box.max_x + margin
+                && y >= box.min_y - margin && y <= box.max_y + margin
+            ) {
+                return false;
+            }
         }
         for (let i = 0; i < exclusions.length; i++) {
             const cx = exclusions[i][0];

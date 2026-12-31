@@ -1075,7 +1075,7 @@ export function roll_quick_battle_forces(battle_option: any): any {
 
     const world_area_options = [];
     world_area_options.push(["town", "town", "town"]);
-    world_area_options.push(["airport", "town"]);
+    world_area_options.push(["airport"]);
     const map_areas = random.choice(world_area_options);
 
     const year = random.choice([1944, 1945]);
@@ -2276,6 +2276,11 @@ export function convert_map_objects_to_world_objects(world: any, map_objects: an
             w.world_coords = copy(map_object.world_coords);
             w.name = map_object.name;
             w.area_type = py_str(map_object.world_builder_identity).split("world_area_")[1];
+            if (w.area_type === "airport") {
+                // Several airfield points sit closer than the default 3000
+                // radius, so each one covers its own hangar, pen, or post.
+                w.size = 1500;
+            }
 
             // register with world
             world.world_areas.push(w);
@@ -2299,9 +2304,23 @@ export function convert_map_objects_to_world_objects(world: any, map_objects: an
                     wo.name = map_object.name;
                 }
 
-                // add in the saved inventory
-                // remember that map_object.inventory is a array of world_builder_identity names
-                if (map_object.inventory.length > 0) {
+                // Saved inventory is authoritative. Spawn-time fills, such as
+                // belts in an ammo can, must not come back after the can was
+                // emptied and saved. A newly generated map object also has an
+                // empty inventory list, and that still means "use the default".
+                if (
+                    wo.is_container
+                    && map_object.inventory_saved === true
+                    && Array.isArray(map_object.inventory)
+                ) {
+                    wo.ai.inventory = [];
+                    for (let ai = 0; ai < map_object.inventory.length; ai++) {
+                        wo.ai.inventory.push(
+                            spawn_object(world, [0, 0], map_object.inventory[ai], false)
+                        );
+                    }
+                    wo.ai.inventory_version = (wo.ai.inventory_version ?? 0) + 1;
+                } else if (map_object.inventory.length > 0) {
                     // need to prevent duplicates. this could be better
                     for (let ai = 0; ai < map_object.inventory.length; ai++) {
                         const a = map_object.inventory[ai];
@@ -2361,6 +2380,7 @@ export function convert_world_objects_to_map_objects(world: any, map_square: any
             const temp = new MapObject(
                 b.world_builder_identity, b.name, b.world_coords, saved_rotation(b), inventory
             );
+            temp.inventory_saved = true;
             map_square.map_objects.push(temp);
         }
     }
@@ -2490,7 +2510,7 @@ export function assemble_battle_map_objects(
     if (!py_bool(map_areas)) {
         map_areas = ["town"];
     }
-    const map_objects = map_generator.generate_map(map_areas);
+    const map_objects = map_generator.generate_map(map_areas, defending_faction);
 
     // main force: [0, 0]. reinforcements: REINFORCEMENT_MAP_COORDS marker
     for (let i = 0; i < squads.length; i++) {
@@ -2624,7 +2644,7 @@ export function load_custom_scenario_map_objects(
 
     const world_area_options = [];
     world_area_options.push(["town", "town", "town"]);
-    world_area_options.push(["airport", "town"]);
+    world_area_options.push(["airport"]);
     const map_areas = random.choice(world_area_options);
     const defending_faction = random.choice(CAMPAIGN_DEFENDING_FACTIONS);
 

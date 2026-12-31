@@ -1061,6 +1061,13 @@ export class AIHuman {
                     buildings.push(b);
                 }
             }
+            for (b of g.wo_objects_los) {
+                d = math_2d.get_distance(origin, b.world_coords);
+                reach = math_2d.building_footprint_radius(b);
+                if ((d <= (max_search_distance + reach))) {
+                    buildings.push(b);
+                }
+            }
         }
         return buildings;
     }
@@ -1072,22 +1079,31 @@ export class AIHuman {
         return math_2d.point_inside_building(coords, building);
     }
     has_line_of_sight(target: any, buildings: any, origin_coords: any = null) {
-        // True if no intervening building wall blocks the segment to target.
+        // True if no intervening building wall or earthwork blocks the segment.
         //
         //         The observer's own building and the target's own building do
         //         not block: infantry can shoot out of windows, and a spotted
         //         occupant can be engaged from outside. Any other building
         //         still blocks when the segment hits a wall circle. Doorways,
-        //         courtyards, and ruin gaps stay open.
+        //         courtyards, and ruin gaps stay open. Revetments and flak pits
+        //         use the same wall-circle test through blocks_los.
         let origin: any, dest: any, building: any;
         origin = (origin_coords !== null) ? origin_coords : this.owner.world_coords;
         dest = target.world_coords;
         for (building of buildings) {
-            if (this._building_contains_endpoint(building, origin, this.owner)) {
-                continue;
-            }
-            if (this._building_contains_endpoint(building, dest, target)) {
-                continue;
+            const revetment = building.world_builder_identity === "revetment_fighter"
+                || building.world_builder_identity === "revetment_twin";
+            // Flak pits are low sandbag rings: a unit inside can see over
+            // them. Revetment walls are taller, so a unit inside still
+            // cannot see through the far walls. The open mouth stays clear
+            // because the wall-circle test misses that gap.
+            if (!revetment) {
+                if (this._building_contains_endpoint(building, origin, this.owner)) {
+                    continue;
+                }
+                if (this._building_contains_endpoint(building, dest, target)) {
+                    continue;
+                }
             }
             if (math_2d.segment_hits_building(origin, dest, building)) {
                 return false;

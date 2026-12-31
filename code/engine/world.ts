@@ -108,6 +108,12 @@ const MAP_FIXTURE_IDENTITIES = new Set([
     "airfield_gravel_c",
     "landing_t",
     "slit_trench",
+    "revetment_fighter",
+    "revetment_twin",
+    "flak_pit_light",
+    "flak_pit_heavy",
+    "camo_net",
+    "windsock",
     ...GROUND_DECOR_IDENTITIES,
 ]);
 
@@ -1259,8 +1265,17 @@ export class World {
 
         // main offset past map extent + secondary-axis jitter
         // (same pattern as AIFactionTactical.get_reinforcement_spawn_location)
-        const standoff_a = random.randint(6000, 12000);
-        const standoff_b = random.randint(6000, 12000);
+        let airport_map = false;
+        for (const w of this.world_areas) {
+            if (w.area_type === "airport") {
+                airport_map = true;
+                break;
+            }
+        }
+        // Airport fights start closer so the attackers reach the field
+        // without a long empty approach. Other maps keep the old standoff.
+        const standoff_a = airport_map ? random.randint(2800, 4800) : random.randint(6000, 12000);
+        const standoff_b = airport_map ? random.randint(2800, 4800) : random.randint(6000, 12000);
         const secondary_a = random.randint(-7000, 7000);
         const secondary_b = random.randint(-7000, 7000);
 
@@ -1307,6 +1322,17 @@ export class World {
         const candidates = [];
         for (const squad of this.tactical_ai[this.player_spawn_faction].squads) {
             candidates.push(...squad.members);
+        }
+
+        if (candidates.length === 0) {
+            // Airport maps can have no civilians. An AI test still needs a
+            // camera body, so use any living soldier rather than leaving
+            // world.player null.
+            for (const faction of Object.keys(this.tactical_ai)) {
+                for (const squad of this.tactical_ai[faction].squads) {
+                    candidates.push(...squad.members);
+                }
+            }
         }
 
         if (candidates.length > 0) {

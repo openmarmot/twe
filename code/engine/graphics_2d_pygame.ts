@@ -529,8 +529,9 @@ export class Graphics_2D_Pygame {
         // Camera is snapped to whole pixels so neighboring objects keep stable
         // relative screen positions while the player moves (no 1px crawl).
         const scale = this.world.scale;
-        const cam_x = py_round_int(this.world.player.world_coords[0] * scale);
-        const cam_y = py_round_int(this.world.player.world_coords[1] * scale);
+        const cam_coords = this.world.player !== null ? this.world.player.world_coords : [0, 0];
+        const cam_x = py_round_int(cam_coords[0] * scale);
+        const cam_y = py_round_int(cam_coords[1] * scale);
 
         // copy, do not alias screen_center
         this.world.player.screen_coords = [
@@ -1999,10 +2000,11 @@ export class Graphics_2D_Pygame {
         const buffer_world = this.view_buffer / this.world.scale;
 
         // Visible ranges in world coordinates (min/max with buffer)
-        const max_x = this.world.player.world_coords[0] + half_width_world + buffer_world;
-        const min_x = this.world.player.world_coords[0] - half_width_world - buffer_world;
-        const max_y = this.world.player.world_coords[1] + half_height_world + buffer_world;
-        const min_y = this.world.player.world_coords[1] - half_height_world - buffer_world;
+        const view_coords = this.world.player !== null ? this.world.player.world_coords : [0, 0];
+        const max_x = view_coords[0] + half_width_world + buffer_world;
+        const min_x = view_coords[0] - half_width_world - buffer_world;
+        const max_y = view_coords[1] + half_height_world + buffer_world;
+        const min_y = view_coords[1] - half_height_world - buffer_world;
 
         const viewrange_x = [max_x, min_x];
         const viewrange_y = [max_y, min_y];

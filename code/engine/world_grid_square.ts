@@ -40,6 +40,7 @@ export class WorldGridSquare {
     wo_objects_update: any[];
     wo_objects_human: any[];
     wo_objects_building: any[];
+    wo_objects_los: any[];
     wo_objects_vehicle: any[];
     wo_objects_gun_magazine: any[];
     wo_objects_gun: any[];
@@ -86,6 +87,7 @@ export class WorldGridSquare {
         this.wo_objects_update = []; //objects with no_update=False
         this.wo_objects_human = [];
         this.wo_objects_building = [];
+        this.wo_objects_los = [];
         this.wo_objects_vehicle = [];
         this.wo_objects_gun_magazine = [];
         this.wo_objects_gun = [];
@@ -127,6 +129,13 @@ export class WorldGridSquare {
                 this.projectile_collision_cache = null;
             } else if (wo_object.is_building) {
                 this.wo_objects_building.push(wo_object);
+                this.wo_objects_projectile_collision.push(wo_object);
+                this.projectile_collision_cache = null;
+                if (this.grid_manager !== null) {
+                    this.grid_manager.mark_buildings_dirty();
+                }
+            } else if (wo_object.blocks_los) {
+                this.wo_objects_los.push(wo_object);
                 this.wo_objects_projectile_collision.push(wo_object);
                 this.projectile_collision_cache = null;
                 if (this.grid_manager !== null) {
@@ -267,6 +276,13 @@ export class WorldGridSquare {
                 this.projectile_collision_cache = null;
             } else if (wo_object.is_building) {
                 list_remove(this.wo_objects_building, wo_object);
+                list_remove(this.wo_objects_projectile_collision, wo_object);
+                this.projectile_collision_cache = null;
+                if (this.grid_manager !== null) {
+                    this.grid_manager.mark_buildings_dirty();
+                }
+            } else if (wo_object.blocks_los) {
+                list_remove(this.wo_objects_los, wo_object);
                 list_remove(this.wo_objects_projectile_collision, wo_object);
                 this.projectile_collision_cache = null;
                 if (this.grid_manager !== null) {

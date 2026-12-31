@@ -184,6 +184,7 @@ export const revetment_fighter = make_static(
         z.collision = true;
         z.collision_radius = cover_radius(half_w, half_h, 22);
         z.weight = 8000;
+        z.blocks_los = true;
         add_sprite_u_wall_circles(z, half_w, half_h, wall, 22);
     },
 );
@@ -201,6 +202,7 @@ export const revetment_twin = make_static(
         z.collision = true;
         z.collision_radius = cover_radius(half_w, half_h, 24);
         z.weight = 12000;
+        z.blocks_los = true;
         add_sprite_u_wall_circles(z, half_w, half_h, wall, 24);
     },
 );
@@ -249,6 +251,7 @@ export const flak_pit_light = make_static(
         z.collision = true;
         z.collision_radius = cover_radius(meters(4.5), meters(4.5), 16);
         z.weight = 2000;
+        z.blocks_los = true;
         add_sprite_circle_wall_circles(z, 99.2, 16, Math.PI / 2, 0.40);
     },
 );
@@ -261,6 +264,7 @@ export const flak_pit_heavy = make_static(
         z.collision = true;
         z.collision_radius = cover_radius(meters(7.4), meters(7.4), 18);
         z.weight = 4000;
+        z.blocks_los = true;
         add_sprite_circle_wall_circles(z, 164.0, 18, Math.PI / 2, 0.44);
     },
 );

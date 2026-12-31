@@ -607,8 +607,18 @@ export class AIFactionTactical {
                 this.spawn_location, squad_spacing, remaining_squads.length
             );
 
-            // Area setup
-            const areas = this.world.world_areas.slice();
+            // Area setup. Airport fights send attackers at the field points
+            // instead of the generic west/east/north/south markers.
+            let areas = this.world.world_areas.slice();
+            let airport_areas = [];
+            for (let i = 0; i < areas.length; i++) {
+                if (areas[i].area_type === "airport") {
+                    airport_areas.push(areas[i]);
+                }
+            }
+            if (airport_areas.length > 0 && !py_bool(this.initial_controlled_world_areas)) {
+                areas = airport_areas;
+            }
             random.shuffle(areas);
             // world area objects are the keys. a plain object would collapse them.
             const area_keys: any[] = [];
@@ -750,6 +760,71 @@ export class AIFactionTactical {
         }
     }
 
+    clear_vehicle_spawn(vehicle: any): void {
+        // Airport maps put drums and trees close to the fighting. A vehicle
+        // dropped on one of those cannot drive off cleanly.
+        let airport = false;
+        for (let i = 0; i < this.world.world_areas.length; i++) {
+            if (this.world.world_areas[i].area_type === "airport") {
+                airport = true;
+                break;
+            }
+        }
+        if (!airport) {
+            return;
+        }
+        // Use a rotation-independent radius. The hull is longer than the
+        // collision circle, and the final heading is applied after this check.
+        const vehicle_radius = Math.max(Number(vehicle.collision_radius) || 80, 160);
+        for (let attempt = 0; attempt < 16; attempt++) {
+            let blocked = false;
+            const grids = this.world.grid_manager.get_grid_squares_near_world_coords(
+                vehicle.world_coords, 500
+            );
+            for (const grid of grids) {
+                for (const wo of grid.wo_objects) {
+                    if (wo === vehicle) {
+                        continue;
+                    }
+                    const id = wo.world_builder_identity;
+                    const tree = id === "pinus_sylvestris" || id === "betula_pendula"
+                        || id === "picea_abies" || id === "abies_alba";
+                    const drum = id === "55_gallon_drum" || id === "german_fuel_can"
+                        || id === "vehicle_fuel_tank";
+                    const fence = id === "barbed_wire_fence";
+                    if (!tree && !drum && !fence && !wo.collision) {
+                        continue;
+                    }
+                    let radius = Number(wo.collision_radius) || 0;
+                    if (tree) {
+                        radius = 80;
+                    } else if (drum) {
+                        radius = Math.max(radius, 16);
+                    } else if (fence) {
+                        radius = Math.max(radius, 70);
+                    } else if (radius < 20) {
+                        continue;
+                    }
+                    if (math_2d.get_distance(vehicle.world_coords, wo.world_coords)
+                        < vehicle_radius + radius + 20) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (blocked) {
+                    break;
+                }
+            }
+            if (!blocked) {
+                return;
+            }
+            vehicle.world_coords = [
+                vehicle.world_coords[0] + random.randint(-180, 180),
+                vehicle.world_coords[1] + random.randint(-180, 180),
+            ];
+        }
+    }
+
     set_squad_starting_position(squad: any, position: any, threat_direction: any = null): void {
         // Set squad starting positions on the battlefield
 
@@ -800,6 +875,7 @@ export class AIFactionTactical {
             } else if (this.faction === "soviet") {
                 vehicle.rotation_angle = 90;
             }
+            this.clear_vehicle_spawn(vehicle);
 
             // assign vehicle crew
             let crew_count = vehicle.ai.vehicle_crew.length;
