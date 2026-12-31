@@ -1265,8 +1265,17 @@ export class World {
 
         // main offset past map extent + secondary-axis jitter
         // (same pattern as AIFactionTactical.get_reinforcement_spawn_location)
-        const standoff_a = random.randint(6000, 12000);
-        const standoff_b = random.randint(6000, 12000);
+        let airport_map = false;
+        for (const w of this.world_areas) {
+            if (w.area_type === "airport") {
+                airport_map = true;
+                break;
+            }
+        }
+        // Airport fights start closer so the attackers reach the field
+        // without a long empty approach. Other maps keep the old standoff.
+        const standoff_a = airport_map ? random.randint(2800, 4800) : random.randint(6000, 12000);
+        const standoff_b = airport_map ? random.randint(2800, 4800) : random.randint(6000, 12000);
         const secondary_a = random.randint(-7000, 7000);
         const secondary_b = random.randint(-7000, 7000);
 

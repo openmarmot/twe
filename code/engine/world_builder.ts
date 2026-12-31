@@ -2276,6 +2276,11 @@ export function convert_map_objects_to_world_objects(world: any, map_objects: an
             w.world_coords = copy(map_object.world_coords);
             w.name = map_object.name;
             w.area_type = py_str(map_object.world_builder_identity).split("world_area_")[1];
+            if (w.area_type === "airport") {
+                // Several airfield points sit closer than the default 3000
+                // radius, so each one covers its own hangar, pen, or post.
+                w.size = 1500;
+            }
 
             // register with world
             world.world_areas.push(w);
@@ -2299,9 +2304,18 @@ export function convert_map_objects_to_world_objects(world: any, map_objects: an
                     wo.name = map_object.name;
                 }
 
-                // add in the saved inventory
-                // remember that map_object.inventory is a array of world_builder_identity names
-                if (map_object.inventory.length > 0) {
+                // Saved inventory is authoritative. Spawn-time fills, such as
+                // belts in an ammo can, must not come back after the can was
+                // emptied and saved.
+                if (wo.is_container && Array.isArray(map_object.inventory)) {
+                    wo.ai.inventory = [];
+                    for (let ai = 0; ai < map_object.inventory.length; ai++) {
+                        wo.ai.inventory.push(
+                            spawn_object(world, [0, 0], map_object.inventory[ai], false)
+                        );
+                    }
+                    wo.ai.inventory_version = (wo.ai.inventory_version ?? 0) + 1;
+                } else if (map_object.inventory.length > 0) {
                     // need to prevent duplicates. this could be better
                     for (let ai = 0; ai < map_object.inventory.length; ai++) {
                         const a = map_object.inventory[ai];

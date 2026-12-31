@@ -607,8 +607,18 @@ export class AIFactionTactical {
                 this.spawn_location, squad_spacing, remaining_squads.length
             );
 
-            // Area setup
-            const areas = this.world.world_areas.slice();
+            // Area setup. Airport fights send attackers at the field points
+            // instead of the generic west/east/north/south markers.
+            let areas = this.world.world_areas.slice();
+            let airport_areas = [];
+            for (let i = 0; i < areas.length; i++) {
+                if (areas[i].area_type === "airport") {
+                    airport_areas.push(areas[i]);
+                }
+            }
+            if (airport_areas.length > 0 && !py_bool(this.initial_controlled_world_areas)) {
+                areas = airport_areas;
+            }
             random.shuffle(areas);
             // world area objects are the keys. a plain object would collapse them.
             const area_keys: any[] = [];

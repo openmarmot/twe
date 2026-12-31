@@ -27,6 +27,9 @@ export class AIBuilding {
         if (this.time_since_vis_update > this.vis_update_interval) {
             this.time_since_vis_update = 0;
             // check distance to player
+            if (this.owner.world.player === null) {
+                return;
+            }
             const b = math_2d.get_distance(this.owner.world_coords, this.owner.world.player.world_coords);
             if (b < this.show_interior_distance) {
                 // show the inside

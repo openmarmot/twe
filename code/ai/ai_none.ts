@@ -14,4 +14,11 @@ export class AINone {
     update(): void {
         // overrides base update
     }
+
+    handle_event(EVENT: string, event_data: any): void {
+        // Earthworks and other static props absorb hits. Projectiles call
+        // this on whatever they strike, so a missing handler crashes the shot.
+        void EVENT;
+        void event_data;
+    }
 }

@@ -47,13 +47,13 @@ const FOOTPRINT_IDS = new Set([
 ]);
 
 const SOLID_RADIUS: Record<string, number> = {
-    "hangar": 430,
-    "hangar_camo": 430,
-    "field_hangar_wooden": 640,
-    "tent_hangar": 340,
-    "wooden_barracks_hut": 420,
-    "flight_control_hut": 220,
-    "control_building_brick": 300,
+    "hangar": 460,
+    "hangar_camo": 460,
+    "field_hangar_wooden": 680,
+    "tent_hangar": 460,
+    "wooden_barracks_hut": 470,
+    "flight_control_hut": 240,
+    "control_building_brick": 330,
     "turf_dugout": 130,
     "soviet_log_shelter": 230,
     "revetment_fighter": 340,
@@ -190,18 +190,72 @@ function lay_ground_pad(frame: FieldFrame, ids: string[]): void {
     const half_w = AIRFIELD_TILES_WIDE / 2;
     for (let i = 0; i < AIRFIELD_TILES_LONG; i++) {
         for (let j = 0; j < AIRFIELD_TILES_WIDE; j++) {
-            const along = (i - half_l + 0.5) * AIRFIELD_TILE;
-            const across = (j - half_w + 0.5) * AIRFIELD_TILE;
+            const edge = i === 0 || j === 0
+                || i === AIRFIELD_TILES_LONG - 1
+                || j === AIRFIELD_TILES_WIDE - 1;
+            // Ragged outline: drop some edge tiles and nudge the rest.
+            if (edge && random.random() < 0.28) {
+                continue;
+            }
+            const along = (i - half_l + 0.5) * AIRFIELD_TILE
+                + (edge ? random.randint(-70, 70) : 0);
+            const across = (j - half_w + 0.5) * AIRFIELD_TILE
+                + (edge ? random.randint(-70, 70) : 0);
             add_object(frame, pick_mixed(ids), "", along, across, tile_rotation());
+        }
+    }
+    // Blend the field into the surrounding dirt.
+    for (let n = 0; n < 46; n++) {
+        const side = random.randint(0, 3);
+        let along = random.uniform(-AIRFIELD_HALF_LONG, AIRFIELD_HALF_LONG);
+        let across = random.uniform(-AIRFIELD_HALF_WIDE, AIRFIELD_HALF_WIDE);
+        if (side === 0) {
+            across = AIRFIELD_HALF_WIDE + random.randint(40, 280);
+        } else if (side === 1) {
+            across = -AIRFIELD_HALF_WIDE - random.randint(40, 280);
+        } else if (side === 2) {
+            along = AIRFIELD_HALF_LONG + random.randint(40, 280);
+        } else {
+            along = -AIRFIELD_HALF_LONG - random.randint(40, 280);
+        }
+        if (random.random() < 0.55) {
+            add_object(frame, pick_mixed(ids), "", along, across, tile_rotation());
+        } else {
+            add_object(
+                frame, random.random() < 0.7 ? "grass_tuft" : "meadow_patch",
+                "", along, across, random.randint(0, 359)
+            );
         }
     }
 }
 
 function strip_rotation(frame: FieldFrame): number {
-    // Keep ruts and gravel running with the takeoff heading.
+    // Worn-track ruts run along sprite +Y. At rotation 0 that axis is world
+    // +Y, so a runway along the field heading needs a quarter turn.
     return math_2d.get_normalized_angle(
-        frame.heading + random.choice([0, 180])
+        frame.heading - 90 + random.choice([0, 180])
     );
+}
+
+function track_rotation_along(dx: number, dy: number): number {
+    // Align sprite +Y ruts with the path direction.
+    const angle = Math.atan2(dx, dy) * 180 / Math.PI;
+    return math_2d.get_normalized_angle(angle + random.choice([0, 180]));
+}
+
+export function sprite_plus_y_world(rotation: number): number[] {
+    // Sprite +Y is the door / revetment opening. Local offset is [1, 0]
+    // after the sprite-to-local swap, then the game rotation is applied.
+    return math_2d.get_vector_rotation([1, 0], rotation);
+}
+
+function rotation_facing_field(frame: FieldFrame, along: number, across: number, jitter: number): number {
+    const pos = local_to_world(frame.origin, frame.heading, along, across);
+    const dx = frame.origin[0] - pos[0];
+    const dy = frame.origin[1] - pos[1];
+    // sprite +Y lands on world [sin(r), cos(r)].
+    const angle = Math.atan2(dx, dy) * 180 / Math.PI;
+    return math_2d.get_normalized_angle(angle + jitter);
 }
 
 function lay_strip(
@@ -227,8 +281,27 @@ function lay_taxi(
         const t = s / steps;
         const along = along0 + (along1 - along0) * t;
         const across = across0 + (across1 - across0) * t;
-        add_object(frame, pick_mixed(ids), "", along, across, strip_rotation(frame));
+        const next_t = Math.min(1, (s + 1) / steps);
+        const ndx = (along0 + (along1 - along0) * next_t) - along;
+        const ndy = (across0 + (across1 - across0) * next_t) - across;
+        const world_a = local_to_world(frame.origin, frame.heading, along, across);
+        const world_b = local_to_world(frame.origin, frame.heading, along + ndx, across + ndy);
+        add_object(
+            frame, pick_mixed(ids), "", along, across,
+            track_rotation_along(world_b[0] - world_a[0], world_b[1] - world_a[1])
+        );
     }
+}
+
+function lay_taxi_curve(
+    frame: FieldFrame, ids: string[],
+    along0: number, across0: number, along1: number, across1: number
+): void {
+    const bend = random.uniform(-420, 420);
+    const mid_along = (along0 + along1) / 2 + bend;
+    const mid_across = (across0 + across1) / 2 + random.uniform(-180, 180);
+    lay_taxi(frame, ids, along0, across0, mid_along, mid_across);
+    lay_taxi(frame, ids, mid_along, mid_across, along1, across1);
 }
 
 function lay_concrete_runway(frame: FieldFrame): void {
@@ -265,20 +338,23 @@ function lay_concrete_apron(
     }
 }
 
-function building_rotation(frame: FieldFrame, face_across_sign: number): number {
-    // Buildings face local +across when rotation matches the field heading.
-    if (face_across_sign >= 0) {
-        return math_2d.get_normalized_angle(frame.heading + 90);
-    }
-    return math_2d.get_normalized_angle(frame.heading - 90);
+function barracks_rotation(frame: FieldFrame): number {
+    // Long axis is sprite +X. Keep that axis parallel to the runway.
+    return math_2d.get_normalized_angle(frame.heading);
 }
 
-function revetment_rotation(frame: FieldFrame, edge_sign: number): number {
-    // Opening sits on sprite +Y. Face the opening toward the landing ground.
-    if (edge_sign >= 0) {
-        return math_2d.get_normalized_angle(frame.heading - 90);
+function tree_clear(frame: FieldFrame, along: number, across: number): boolean {
+    const coords = local_to_world(frame.origin, frame.heading, along, across);
+    for (let i = 0; i < frame.solids.length; i++) {
+        const other = frame.solids[i];
+        const dx = coords[0] - other.x;
+        const dy = coords[1] - other.y;
+        const need = other.r + 70;
+        if (dx * dx + dy * dy < need * need) {
+            return false;
+        }
     }
-    return math_2d.get_normalized_angle(frame.heading + 90);
+    return true;
 }
 
 function place_trees_behind(
@@ -286,15 +362,35 @@ function place_trees_behind(
 ): void {
     const outward = across >= 0 ? 1 : -1;
     for (let n = 0; n < count; n++) {
-        const t_along = along + random.randint(-180, 180);
-        const t_across = across + outward * random.randint(220, 520);
+        for (let attempt = 0; attempt < 8; attempt++) {
+            const t_along = along + random.randint(-180, 180);
+            const t_across = across + outward * random.randint(280, 620);
+            if (!tree_clear(frame, t_along, t_across)) {
+                continue;
+            }
+            add_object(
+                frame,
+                random.choice(TREE_IDS),
+                "",
+                t_along,
+                t_across,
+                random.randint(0, 359),
+            );
+            break;
+        }
+    }
+}
+
+function place_tree_belt(frame: FieldFrame, edge_sign: number): void {
+    const across = edge_sign * (AIRFIELD_HALF_WIDE + 520);
+    for (let along = -AIRFIELD_HALF_LONG - 200; along <= AIRFIELD_HALF_LONG + 200; along += random.randint(140, 260)) {
+        const t_across = across + edge_sign * random.randint(-80, 220);
+        const t_along = along + random.randint(-40, 40);
+        if (!tree_clear(frame, t_along, t_across)) {
+            continue;
+        }
         add_object(
-            frame,
-            random.choice(TREE_IDS),
-            "",
-            t_along,
-            t_across,
-            random.randint(0, 359),
+            frame, random.choice(TREE_IDS), "", t_along, t_across, random.randint(0, 359)
         );
     }
 }
@@ -306,20 +402,21 @@ function place_revetments(
     const edge = edge_sign * (AIRFIELD_HALF_WIDE - 180);
     let along = -AIRFIELD_HALF_LONG + 700;
     let tries = 0;
-    while (placed.length < count && tries < count * 12) {
+    while (placed.length < count && tries < count * 16) {
         tries += 1;
         const twin = random.random() < twin_chance;
         const identity = twin ? "revetment_twin" : "revetment_fighter";
         const radius = SOLID_RADIUS[identity];
-        const jitter_across = edge + edge_sign * random.randint(-80, 140);
-        const jitter_along = along + random.randint(-90, 90);
+        const set_back = random.random() < 0.35 ? random.randint(80, 260) : 0;
+        const jitter_across = edge + edge_sign * (random.randint(-120, 180) + set_back);
+        const jitter_along = along + random.randint(-220, 220);
         if (Math.abs(jitter_along) > AIRFIELD_HALF_LONG - 400) {
             along += random.randint(900, 1400);
             continue;
         }
         if (try_solid(
             frame, identity, identity, jitter_along, jitter_across,
-            revetment_rotation(frame, edge_sign)
+            rotation_facing_field(frame, jitter_along, jitter_across, random.randint(-12, 12))
         )) {
             placed.push([jitter_along, jitter_across]);
             if (random.random() < 0.55) {
@@ -342,7 +439,7 @@ function place_revetments(
                 );
             }
         }
-        along += random.randint(1050, 1750);
+        along += random.randint(780, 2100);
         if (along > AIRFIELD_HALF_LONG - 500) {
             along = -AIRFIELD_HALF_LONG + 700 + random.randint(0, 400);
         }
@@ -382,7 +479,7 @@ function place_heavy_battery(frame: FieldFrame, along: number, across: number): 
     const pits = random.randint(4, 6);
     try_solid(
         frame, "flight_control_hut", "fire control post",
-        along, across, building_rotation(frame, across >= 0 ? 1 : -1)
+        along, across, rotation_facing_field(frame, along, across, 0)
     );
     for (let i = 0; i < pits; i++) {
         const ang = (i / pits) * Math.PI * 2 + random.uniform(-0.12, 0.12);
@@ -428,6 +525,24 @@ function place_wire(frame: FieldFrame, edge_sign: number): void {
     }
 }
 
+function cans_apart(frame: FieldFrame, identity: string, coords: number[]): boolean {
+    if (identity !== "german_fuel_can" && identity !== "german_mg_ammo_can") {
+        return true;
+    }
+    const other_id = identity === "german_fuel_can" ? "german_mg_ammo_can" : "german_fuel_can";
+    for (let i = 0; i < frame.objects.length; i++) {
+        if (frame.objects[i].world_builder_identity !== other_id) {
+            continue;
+        }
+        const dx = coords[0] - frame.objects[i].world_coords[0];
+        const dy = coords[1] - frame.objects[i].world_coords[1];
+        if (dx * dx + dy * dy < 400 * 400) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function scatter_clutter(
     frame: FieldFrame, identity: string, name: string,
     along: number, across: number, count: number, spread: number
@@ -457,7 +572,7 @@ function place_dump_item(
                 break;
             }
         }
-        if (clear) {
+        if (clear && cans_apart(frame, identity, coords)) {
             add_object(frame, identity, name, a, c, random.randint(0, 359));
             return true;
         }
@@ -527,7 +642,7 @@ function place_control_post(
     frame: FieldFrame, identity: string, along: number, across: number, face_sign: number
 ): void {
     try_solid(
-        frame, identity, identity, along, across, building_rotation(frame, face_sign)
+        frame, identity, identity, along, across, rotation_facing_field(frame, along, across, 0)
     );
     add_object(
         frame, "landing_t", "landing T",
@@ -549,13 +664,13 @@ function generate_luftwaffe_forward(frame: FieldFrame): void {
     const hangar_alongs: number[] = [];
     for (let i = 0; i < hangar_count; i++) {
         const identity = random.random() < 0.62 ? "field_hangar_wooden" : "tent_hangar";
-        const along = -900 + i * 1600 + random.randint(-80, 80);
+        const along = -900 + i * 1900 + random.randint(-80, 80);
         if (try_solid(
             frame, identity, identity, along, hangar_across,
-            building_rotation(frame, -hangar_sign)
+            rotation_facing_field(frame, along, hangar_across, 0)
         )) {
             hangar_alongs.push(along);
-            lay_taxi(frame, TRACK_IDS, along, hangar_sign * 200, along, hangar_across - hangar_sign * 200);
+            lay_taxi_curve(frame, TRACK_IDS, along, hangar_sign * 200, along, hangar_across - hangar_sign * 200);
             scatter_clutter(
                 frame, "german_fuel_can", "fuel can",
                 along, hangar_across - hangar_sign * 760, random.randint(4, 7), 140
@@ -574,7 +689,7 @@ function generate_luftwaffe_forward(frame: FieldFrame): void {
         const along = -1800 + i * 900 + random.randint(-60, 60);
         if (try_solid(
             frame, "wooden_barracks_hut", "barracks hut",
-            along, barracks_across, building_rotation(frame, -hangar_sign)
+            along, barracks_across, barracks_rotation(frame)
         )) {
             barracks_placed += 1;
             place_trees_behind(frame, along, barracks_across, random.randint(2, 4));
@@ -587,12 +702,18 @@ function generate_luftwaffe_forward(frame: FieldFrame): void {
         frame, "flight_control_hut", control_along, control_across, -hangar_sign
     );
 
-    const disp_a = place_revetments(frame, hangar_sign, random.randint(4, 7), 0.22);
+    const first_count = random.randint(4, 7);
+    const disp_a = place_revetments(frame, hangar_sign, first_count, 0.22);
     let disp_b: number[][] = [];
-    if (random.random() < 0.55) {
-        disp_b = place_revetments(frame, -hangar_sign, random.randint(3, 6), 0.18);
-    } else {
-        disp_b = place_revetments(frame, hangar_sign, random.randint(2, 5), 0.18);
+    const room = Math.max(0, 12 - disp_a.length);
+    if (room > 0 && random.random() < 0.55) {
+        disp_b = place_revetments(frame, -hangar_sign, Math.min(room, random.randint(3, 6)), 0.18);
+    } else if (room > 0) {
+        disp_b = place_revetments(frame, hangar_sign, Math.min(room, random.randint(2, 5)), 0.18);
+    }
+    place_tree_belt(frame, hangar_sign);
+    if (random.random() < 0.6) {
+        place_tree_belt(frame, -hangar_sign);
     }
 
     place_light_flak(frame, random.randint(2, 4));
@@ -632,17 +753,17 @@ function generate_fliegerhorst(frame: FieldFrame): void {
 
     const hangar_sign = 1;
     const hangar_across = hangar_sign * (AIRFIELD_HALF_WIDE + 820);
-    const hangar_ids = ["hangar", "hangar_camo", "field_hangar_wooden", "hangar"];
+    const hangar_ids = ["hangar", "hangar_camo", "field_hangar_wooden"];
     random.shuffle(hangar_ids);
     const hangar_n = random.randint(2, 4);
     const hangar_alongs: number[] = [];
     for (let i = 0; i < hangar_n; i++) {
-        const along = -1800 + i * 1300;
+        const along = -2400 + i * 2000;
         const curve = Math.sin((i / Math.max(1, hangar_n - 1)) * Math.PI) * 180;
         const identity = hangar_ids[i % hangar_ids.length];
         if (try_solid(
             frame, identity, identity, along, hangar_across + curve,
-            building_rotation(frame, -hangar_sign)
+            rotation_facing_field(frame, along, hangar_across + curve, 0)
         )) {
             hangar_alongs.push(along);
             scatter_clutter(
@@ -654,7 +775,7 @@ function generate_fliegerhorst(frame: FieldFrame): void {
                 along + 160, hangar_across + curve - 720, random.randint(2, 4), 100
             );
             lay_concrete_apron(frame, along, hangar_across + curve - 420, 8, 5);
-            lay_taxi(
+            lay_taxi_curve(
                 frame, TRACK_IDS,
                 along, 240, along, hangar_across + curve - 280
             );
@@ -663,7 +784,7 @@ function generate_fliegerhorst(frame: FieldFrame): void {
 
     try_solid(
         frame, "control_building_brick", "control building",
-        400, hangar_across + 1180, building_rotation(frame, -hangar_sign)
+        400, hangar_across + 1560, rotation_facing_field(frame, 400, hangar_across + 1560, 0)
     );
     add_object(frame, "landing_t", "landing T", AIRFIELD_HALF_LONG - 500, -200, frame.heading);
     try_solid(frame, "windsock", "windsock", AIRFIELD_HALF_LONG - 360, -280, 0);
@@ -672,13 +793,14 @@ function generate_fliegerhorst(frame: FieldFrame): void {
     for (let i = 0; i < barracks_n; i++) {
         try_solid(
             frame, "wooden_barracks_hut", "barracks hut",
-            -1600 + i * 820, hangar_across + 1900,
-            building_rotation(frame, -hangar_sign)
+            -1600 + i * 980, hangar_across + 2300,
+            barracks_rotation(frame)
         );
     }
 
     place_wire(frame, hangar_sign);
     place_wire(frame, -hangar_sign);
+    place_tree_belt(frame, -1);
 
     const disp_a = place_revetments(frame, -1, random.randint(4, 7), 0.28);
     const disp_b = place_revetments(frame, 1, random.randint(3, 5), 0.2);
@@ -711,9 +833,9 @@ function generate_soviet_strip(frame: FieldFrame): void {
     const half_l = strip_len / 2;
     for (let i = 0; i < strip_len; i++) {
         const along = (i - half_l + 0.5) * AIRFIELD_TILE;
-        add_object(frame, pick_mixed(TRACK_IDS), "", along, -4 * AIRFIELD_TILE, strip_rotation(frame));
-        add_object(frame, pick_mixed(TRACK_IDS), "", along, 4 * AIRFIELD_TILE, strip_rotation(frame));
-        for (let j = -3; j <= 3; j++) {
+        add_object(frame, pick_mixed(TRACK_IDS), "", along, -2 * AIRFIELD_TILE, strip_rotation(frame));
+        add_object(frame, pick_mixed(TRACK_IDS), "", along, 2 * AIRFIELD_TILE, strip_rotation(frame));
+        for (let j = -1; j <= 1; j++) {
             add_object(
                 frame, pick_mixed(GRAVEL_IDS), "", along, j * AIRFIELD_TILE, strip_rotation(frame)
             );
@@ -731,7 +853,7 @@ function generate_soviet_strip(frame: FieldFrame): void {
         const jitter_across = shelter_across + shelter_sign * random.randint(-40, 80);
         if (try_solid(
             frame, "soviet_log_shelter", "log shelter",
-            jitter_along, jitter_across, revetment_rotation(frame, shelter_sign)
+            jitter_along, jitter_across, rotation_facing_field(frame, jitter_along, jitter_across, random.randint(-8, 8))
         )) {
             shelters.push([jitter_along, jitter_across]);
             if (random.random() < 0.7) {
@@ -750,13 +872,14 @@ function generate_soviet_strip(frame: FieldFrame): void {
         along += random.randint(1100, 1600);
     }
 
-    const dugout_across = shelter_sign * (AIRFIELD_HALF_WIDE + 720);
+    const dugout_across = shelter_sign * (AIRFIELD_HALF_WIDE + 1500);
     for (let i = 0; i < random.randint(3, 5); i++) {
+        const dugout_along = -1200 + i * 700 + random.randint(-50, 50);
         try_solid(
             frame, "turf_dugout", "turf dugout",
-            -1200 + i * 700 + random.randint(-50, 50),
+            dugout_along,
             dugout_across,
-            building_rotation(frame, -shelter_sign)
+            rotation_facing_field(frame, dugout_along, dugout_across, 0)
         );
     }
 
@@ -764,6 +887,7 @@ function generate_soviet_strip(frame: FieldFrame): void {
         frame, "landing_t", "landing T",
         AIRFIELD_HALF_LONG - 480, -shelter_sign * 180, frame.heading
     );
+    place_tree_belt(frame, shelter_sign);
     place_light_flak(frame, random.randint(2, 3));
     place_slit_trenches(frame, random.randint(2, 4), -shelter_sign * (AIRFIELD_HALF_WIDE + 200));
     place_dumps(frame, shelter_sign);
@@ -861,7 +985,7 @@ export function collect_airport_boxes(map_objects: any[]): AirportBox[] {
             }
             const pad = GROUND_IDS.has(id) ? 140 : (SOLID_RADIUS[id] || 80);
             // Dumps sit beyond the landing ground; keep them inside the box.
-            const extra = 1600;
+            const extra = 700;
             min_x = Math.min(min_x, obj.world_coords[0] - pad - extra);
             min_y = Math.min(min_y, obj.world_coords[1] - pad - extra);
             max_x = Math.max(max_x, obj.world_coords[0] + pad + extra);
@@ -914,7 +1038,13 @@ export function airfield_building_side_point(map_objects: any[], box: AirportBox
                 c[0] >= box.min_x - 200 && c[0] <= box.max_x + 200
                 && c[1] >= box.min_y - 200 && c[1] <= box.max_y + 200
             ) {
-                return [c[0], c[1]];
+                const cx = (box.min_x + box.max_x) / 2;
+                const cy = (box.min_y + box.max_y) / 2;
+                let dx = c[0] - cx;
+                let dy = c[1] - cy;
+                const len = Math.hypot(dx, dy) || 1;
+                const push = (SOLID_RADIUS[prefer[p]] || 240) + 420;
+                return [c[0] + dx / len * push, c[1] + dy / len * push];
             }
         }
     }

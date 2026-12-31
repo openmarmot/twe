@@ -92,9 +92,39 @@ export class WorldArea {
 
         const seperation = 100;
         const count = 100;
+        const avoid = this.area_type === "airport" ? 220 : 600;
 
-        this.locations = math_2d.get_random_constrained_coords_v2(this.world_coords,
-            this.size, seperation, count, coords_to_avoid, 600);
+        const raw = math_2d.get_random_constrained_coords_v2(this.world_coords,
+            this.size, seperation, count, coords_to_avoid, avoid);
+        this.locations = [];
+        for (let i = 0; i < raw.length; i++) {
+            if (this.area_type === "airport" && this.point_hits_solid(raw[i])) {
+                continue;
+            }
+            this.locations.push(raw[i]);
+        }
+        if (this.locations.length === 0) {
+            this.locations = raw;
+        }
+    }
+
+    point_hits_solid(coords: number[]): boolean {
+        const grids = this.world.grid_manager.get_grid_squares_near_world_coords(coords, 700);
+        for (const grid of grids) {
+            for (const wo of grid.wo_objects) {
+                if (!wo.collision) {
+                    continue;
+                }
+                const radius = Number(wo.collision_radius) || 0;
+                if (radius < 20) {
+                    continue;
+                }
+                if (math_2d.get_distance(coords, wo.world_coords) < radius + 40) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     get_location(): any {

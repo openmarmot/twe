@@ -10,7 +10,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 import * as random from "../ts_compat/random.js";
-import { generate_map_area_airport } from "../engine/airport_layout.js";
+import { generate_map } from "../engine/map_generator.js";
 
 type Img = { w: number; h: number; rgba: Buffer };
 
@@ -252,6 +252,11 @@ function image_name(identity: string): string {
 }
 
 const DRAW_ORDER = [
+    "meadow_patch", "grass_tuft", "low_scrub",
+    "field_plowed", "field_stubble", "field_pasture",
+    "main_road", "main_road_end", "main_road_t", "main_road_cross",
+    "dirt_road", "dirt_road_end", "dirt_road_t", "dirt_road_cross", "dirt_road_join",
+    "country_track", "country_track_end", "country_track_join",
     "airfield_grass", "airfield_grass_b", "airfield_grass_c",
     "airfield_gravel", "airfield_gravel_b", "airfield_gravel_c",
     "airfield_worn_track", "airfield_worn_track_b", "airfield_worn_track_c",
@@ -273,19 +278,27 @@ const DRAW_ORDER = [
 
 function render_field(field_type: string, seed: number, sprite: (name: string) => Img | null): Img {
     random.seed(seed);
-    const objects = generate_map_area_airport([0, 0], "airport", null, field_type);
-    let min_x = Infinity;
-    let max_x = -Infinity;
-    let min_y = Infinity;
-    let max_y = -Infinity;
+    const objects = generate_map(
+        ["airport"],
+        field_type === "soviet_strip" ? "soviet" : "german",
+        field_type,
+    );
+    let origin = [0, 0];
     for (let i = 0; i < objects.length; i++) {
-        const x = objects[i].world_coords[0];
-        const y = objects[i].world_coords[1];
-        if (x < min_x) min_x = x;
-        if (x > max_x) max_x = x;
-        if (y < min_y) min_y = y;
-        if (y > max_y) max_y = y;
+        if (
+            objects[i].world_builder_identity === "world_area_airport"
+            && objects[i].name === "airport"
+        ) {
+            origin = objects[i].world_coords;
+            break;
+        }
     }
+    // Whole field plus the nearby farms, roads, and tree lines.
+    const view = 11000;
+    let min_x = origin[0] - view;
+    let max_x = origin[0] + view;
+    let min_y = origin[1] - view;
+    let max_y = origin[1] + view;
     const pad = 700;
     min_x -= pad;
     max_x += pad;
@@ -293,7 +306,7 @@ function render_field(field_type: string, seed: number, sprite: (name: string) =
     max_y += pad;
     const span_x = Math.max(1, max_x - min_x);
     const span_y = Math.max(1, max_y - min_y);
-    const max_side = 1600;
+    const max_side = 1960;
     const scale = Math.min(max_side / span_x, max_side / span_y);
     const dest: Img = {
         w: Math.ceil(span_x * scale) + 16,
@@ -321,7 +334,32 @@ function render_field(field_type: string, seed: number, sprite: (name: string) =
             blit_rotated(dest, img, sx, sy, objects[i].rotation, scale);
         }
     }
+    for (let i = 0; i < objects.length; i++) {
+        if (objects[i].world_builder_identity !== "world_area_airport") {
+            continue;
+        }
+        const sx = cx + (objects[i].world_coords[0] - origin_x) * scale;
+        const sy = cy + (objects[i].world_coords[1] - origin_y) * scale;
+        mark_area(dest, sx, sy, Math.max(8, 1500 * scale));
+    }
     return dest;
+}
+
+function mark_area(dest: Img, cx: number, cy: number, radius: number): void {
+    const steps = Math.max(24, Math.round(radius * 4));
+    for (let s = 0; s < steps; s++) {
+        const ang = (s / steps) * Math.PI * 2;
+        const x = Math.round(cx + Math.cos(ang) * radius);
+        const y = Math.round(cy + Math.sin(ang) * radius);
+        if (x < 0 || y < 0 || x >= dest.w || y >= dest.h) {
+            continue;
+        }
+        const o = (y * dest.w + x) * 4;
+        dest.rgba[o] = 220;
+        dest.rgba[o + 1] = 40;
+        dest.rgba[o + 2] = 40;
+        dest.rgba[o + 3] = 255;
+    }
 }
 
 function main(): void {

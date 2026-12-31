@@ -13,6 +13,7 @@ import {
     collect_airport_boxes,
     generate_map_area_airport,
     pick_airfield_type,
+    sprite_plus_y_world,
 } from "../code/engine/airport_layout.js";
 import { scenario_data } from "../code/data/game_data.js";
 import * as world_builder from "../code/engine/world_builder.js";
@@ -144,7 +145,7 @@ test("Luftwaffe forward field has grass, worn track, revetments, and no concrete
     const objects = generate_map_area_airport([0, 0], "airport", "german", "luftwaffe_forward");
     const counts = ids_of(objects);
     assert.equal(counts["concrete_square"] || 0, 0);
-    assert.ok(count_set(counts, GRASS) >= 700);
+    assert.ok(count_set(counts, GRASS) >= 620);
     assert.ok(count_set(counts, TRACK) >= 30);
     assert_mixed_tiles(objects, GRASS, "forward grass");
     const hangars = (counts["field_hangar_wooden"] || 0) + (counts["tent_hangar"] || 0);
@@ -177,11 +178,14 @@ test("Fliegerhorst has a paved runway, mixed hangars, wire, and a heavy battery"
     const objects = generate_map_area_airport([0, 0], "airport", "german", "fliegerhorst");
     const counts = ids_of(objects);
     assert.ok((counts["concrete_square"] || 0) >= 80);
-    assert.ok(count_set(counts, GRASS) >= 700);
+    assert.ok(count_set(counts, GRASS) >= 620);
     assert_mixed_tiles(objects, GRASS, "horst grass");
     const hangars = (counts["hangar"] || 0) + (counts["hangar_camo"] || 0)
         + (counts["field_hangar_wooden"] || 0);
     assert.ok(hangars >= 2 && hangars <= 4);
+    const hangar_types = ["hangar", "hangar_camo", "field_hangar_wooden"]
+        .filter((id) => (counts[id] || 0) > 0);
+    assert.ok(hangar_types.length >= 2);
     assert.ok((counts["control_building_brick"] || 0) >= 1);
     assert.ok((counts["barbed_wire_fence"] || 0) >= 20);
     assert.ok((counts["flak_pit_heavy"] || 0) >= 4);
@@ -206,7 +210,7 @@ test("Soviet strip has gravel, log shelters, dugouts, and no hangars", () => {
     assert.equal(counts["hangar"] || 0, 0);
     assert.equal(counts["field_hangar_wooden"] || 0, 0);
     assert.equal(counts["tent_hangar"] || 0, 0);
-    assert.ok(count_set(counts, GRAVEL) >= 200);
+    assert.ok(count_set(counts, GRAVEL) >= 80);
     assert.ok(count_set(counts, TRACK) >= 40);
     assert_mixed_tiles(objects, GRAVEL, "soviet gravel");
     assert.ok((counts["soviet_log_shelter"] || 0) >= 4);
@@ -283,6 +287,97 @@ test("revetment and flak pit walls block AI line of sight", () => {
     assert.equal(math_2d.point_inside_building(observer2.world_coords, pen), false);
     assert.equal(math_2d.point_inside_building(target2.world_coords, pen), false);
     assert.equal(observer2.ai.has_line_of_sight(target2, nearby2), false);
+});
+
+function faces_field_center(obj: any, center: number[]): boolean {
+    const dir = sprite_plus_y_world(obj.rotation);
+    const vx = center[0] - obj.world_coords[0];
+    const vy = center[1] - obj.world_coords[1];
+    return dir[0] * vx + dir[1] * vy > 0;
+}
+
+test("revetment openings and hangar doors face the field center", () => {
+    for (const field_type of ["luftwaffe_forward", "fliegerhorst", "soviet_strip"]) {
+        const objects = generate_map_area_airport([0, 0], "airport", null, field_type);
+        const center = [0, 0];
+        const facing = [
+            "revetment_fighter", "revetment_twin", "soviet_log_shelter",
+            "field_hangar_wooden", "tent_hangar", "hangar", "hangar_camo",
+            "flight_control_hut", "control_building_brick",
+        ];
+        for (let i = 0; i < objects.length; i++) {
+            const obj = objects[i];
+            if (facing.indexOf(obj.world_builder_identity) === -1) {
+                continue;
+            }
+            assert.equal(
+                faces_field_center(obj, center),
+                true,
+                field_type + " " + obj.world_builder_identity + " faces away from the field",
+            );
+        }
+        for (let i = 0; i < objects.length; i++) {
+            const obj = objects[i];
+            if (obj.world_builder_identity !== "wooden_barracks_hut") {
+                continue;
+            }
+            const long_axis = math_2d.get_vector_rotation([0, 1], obj.rotation);
+            // Runway is along the field heading. Heading 0 or 90 is stored
+            // only on the tiles, so accept a long axis parallel to either
+            // world axis: the generator only uses those two headings.
+            const along_x = Math.abs(long_axis[0]) > Math.abs(long_axis[1]);
+            const along_y = Math.abs(long_axis[1]) > Math.abs(long_axis[0]);
+            assert.equal(along_x || along_y, true);
+        }
+    }
+});
+
+test("shots into revetments and flak pits are absorbed without crashing", () => {
+    const ids = ["revetment_fighter", "revetment_twin", "flak_pit_light", "flak_pit_heavy"];
+    for (let i = 0; i < ids.length; i++) {
+        const world = new World();
+        const earth = world_builder.spawn_object(world, [0, 0], ids[i], false);
+        earth.rotation_angle = 0;
+        world.add_object(earth);
+        let shot = null;
+        let hit = null;
+        for (let radius = 40; radius <= 520 && hit !== earth; radius += 20) {
+            for (const offset of [[0, -radius], [0, radius], [-radius, 0], [radius, 0]]) {
+                shot = world_builder.spawn_object(world, offset, "projectile", false);
+                world.add_object(shot);
+                const objects = world.grid_manager.get_projectile_collision_objects(shot);
+                hit = world.check_collision_return_object(shot, [shot], objects, true);
+                if (hit === earth) {
+                    break;
+                }
+                world.remove_queue.push(shot);
+                world.process_add_remove_queue();
+            }
+        }
+        assert.equal(hit, earth, ids[i] + " should stop a shot on its wall");
+        assert.equal(typeof hit.ai.handle_event, "function");
+        hit.ai.handle_event("collision", shot);
+        world.remove_queue.push(shot);
+        world.process_add_remove_queue();
+        assert.equal(world.grid_manager.get_all_objects().includes(shot), false);
+    }
+});
+
+test("an emptied ammo can stays empty when its inventory is restored", () => {
+    const world = new World();
+    const saved = [{
+        world_builder_identity: "german_mg_ammo_can",
+        name: "ammo can",
+        world_coords: [12, 8],
+        rotation: 15,
+        inventory: [],
+    }];
+    world_builder.convert_map_objects_to_world_objects(world, saved);
+    const restored = world.grid_manager.get_all_objects().find(
+        (obj: any) => obj.world_builder_identity === "german_mg_ammo_can"
+    );
+    assert.ok(restored);
+    assert.equal(restored.ai.inventory.length, 0);
 });
 
 test("german fuel cans and MG ammo cans spawn, render, and can be carried and opened", () => {

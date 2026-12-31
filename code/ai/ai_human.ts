@@ -1091,11 +1091,19 @@ export class AIHuman {
         origin = (origin_coords !== null) ? origin_coords : this.owner.world_coords;
         dest = target.world_coords;
         for (building of buildings) {
-            if (this._building_contains_endpoint(building, origin, this.owner)) {
-                continue;
-            }
-            if (this._building_contains_endpoint(building, dest, target)) {
-                continue;
+            const revetment = building.world_builder_identity === "revetment_fighter"
+                || building.world_builder_identity === "revetment_twin";
+            // Flak pits are low sandbag rings: a unit inside can see over
+            // them. Revetment walls are taller, so a unit inside still
+            // cannot see through the far walls. The open mouth stays clear
+            // because the wall-circle test misses that gap.
+            if (!revetment) {
+                if (this._building_contains_endpoint(building, origin, this.owner)) {
+                    continue;
+                }
+                if (this._building_contains_endpoint(building, dest, target)) {
+                    continue;
+                }
             }
             if (math_2d.segment_hits_building(origin, dest, building)) {
                 return false;
