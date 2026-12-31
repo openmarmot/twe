@@ -604,15 +604,15 @@ function airfield_road_blocked(map_objects: any[], x: number, y: number): boolea
         if (tree) {
             clear = tree_terrain_radius(id) + dirt_half + 20;
         } else if (solid) {
-            if (id === "field_hangar_wooden") clear = 980;
-            else if (id === "hangar" || id === "hangar_camo" || id === "tent_hangar") clear = 700;
-            else if (id === "wooden_barracks_hut") clear = 820;
+                        if (id === "field_hangar_wooden") clear = 1200;
+                        else if (id === "hangar" || id === "hangar_camo" || id === "tent_hangar") clear = 900;
+                        else if (id === "wooden_barracks_hut") clear = 960;
             else if (id === "turf_dugout") clear = 380;
             else if (id === "revetment_twin") clear = 780;
             else if (id === "revetment_fighter") clear = 540;
             else if (id === "flak_pit_heavy") clear = 420;
             else if (id === "flak_pit_light") clear = 300;
-            else clear = 520;
+            else clear = 780;
         }
         if (ddx * ddx + ddy * ddy < clear * clear) {
             return true;

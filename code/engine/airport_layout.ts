@@ -1074,7 +1074,7 @@ export function airfield_building_side_point(map_objects: any[], box: AirportBox
                 let dx = c[0] - cx;
                 let dy = c[1] - cy;
                 const len = Math.hypot(dx, dy) || 1;
-                const push = (SOLID_RADIUS[prefer[p]] || 240) + 420;
+                const push = (SOLID_RADIUS[prefer[p]] || 240) + 620;
                 return [c[0] + dx / len * push, c[1] + dy / len * push];
             }
         }

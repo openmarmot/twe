@@ -311,6 +311,33 @@ test("every generated airport has a dirt road from the main road to the field", 
     }
 });
 
+test("main road distance from the airfield edge varies across seeds", () => {
+    const gaps: number[] = [];
+    for (let seed = 1; seed <= 20; seed++) {
+        random.seed(seed * 19);
+        const type = ["luftwaffe_forward", "fliegerhorst", "soviet_strip"][seed % 3];
+        const faction = type === "soviet_strip" ? "soviet" : "german";
+        const objects = map_generator.generate_map(["airport"], faction, type);
+        const box = collect_airport_boxes(objects)[0];
+        const mains = objects.filter((o) => o.world_builder_identity === "main_road");
+        assert.ok(mains.length > 0);
+        const xs = new Set(mains.map((o) => Math.round(o.world_coords[0])));
+        let gap = 0;
+        if (xs.size === 1) {
+            const x = mains[0].world_coords[0];
+            gap = x < box.min_x ? box.min_x - x : x - box.max_x;
+        } else {
+            const y = mains[0].world_coords[1];
+            gap = y < box.min_y ? box.min_y - y : y - box.max_y;
+        }
+        assert.ok(gap > 200, "main road crosses the airfield keep-out on seed " + seed);
+        gaps.push(gap);
+    }
+    const snapped = gaps.filter((gap) => Math.abs(gap - 297) < 8).length;
+    assert.ok(snapped <= 2, "main road still hugs the keep-out edge: " + gaps.map((g) => Math.round(g)).join(","));
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) > 1500, "airfield-to-road gaps barely vary");
+});
+
 test("airport centers and runway headings vary and stay inside the map", () => {
     const xs: number[] = [];
     const ys: number[] = [];

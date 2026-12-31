@@ -12,6 +12,7 @@ December 31 2026
 - newly generated containers keep their default contents, while a container emptied and saved still reloads empty
 - each airfield is joined to the nearest main road by a dirt road that ends at a turnaround on the hangar or shelter side
 - airport centers are placed at random inside the map bounds, and runway headings can take any angle rather than only 0 or 90
+- the main road is no longer snapped to a fixed gap beside the airfield keep-out box; the dirt road bridges whatever gap remains
 - added Eastern Front airfield objects and procedural top-down art: wooden field hangar, tent hangar, camouflaged hangar, fighter and twin revetments, camo net, barracks hut, flight control hut, brick control building, landing T, windsock, light and heavy flak pits, slit trench, barbed wire, Soviet log shelter, turf dugout, and grass/track/gravel ground tiles
 - airfield buildings use outside/inside sprites, wall bounding circles, world_builder registration, and Buildings & Terrain / Misc debug spawn entries; the airport map generator is unchanged
 - added 1x airfield preview sheets and spawn/collision tests for the new objects

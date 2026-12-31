@@ -286,12 +286,21 @@ function avoid_airport_offset(
             const lo = axis === "horizontal" ? box.min_y : box.min_x;
             const hi = axis === "horizontal" ? box.max_y : box.max_x;
             if (offset >= lo - pad && offset <= hi + pad) {
-                const up = lo - pad - 40;
-                const down = hi + pad + 40;
-                if (Math.abs(offset - up) <= Math.abs(down - offset)) {
+                // Do not snap the highway to the keep-out edge. Leave a
+                // random gap so the airfield-to-road distance can be large.
+                const extra = random.uniform(400, 7000);
+                const up = lo - pad - extra;
+                const down = hi + pad + extra;
+                const up_ok = up > -map_half + 200;
+                const down_ok = down < map_half - 200;
+                if (up_ok && down_ok) {
+                    offset = random.choice([up, down]);
+                } else if (up_ok) {
                     offset = up;
-                } else {
+                } else if (down_ok) {
                     offset = down;
+                } else {
+                    offset = Math.abs(offset - up) <= Math.abs(down - offset) ? up : down;
                 }
                 offset = clamp_offset(offset, map_half);
                 moved = true;
@@ -324,7 +333,11 @@ function choose_main_offset(
     towns: any[], boxes: AirportBox[], map_half: number, axis: string
 ): number {
     let offset = 0;
-    if (towns.length === 1) {
+    if (towns.length === 0) {
+        // Airport-only maps have no town to anchor the highway. Place it
+        // at random instead of leaving it on the map center line.
+        offset = random.uniform(-map_half + 1200, map_half - 1200);
+    } else if (towns.length === 1) {
         const stats = town_cluster_stats(towns, axis);
         const roll = random.random();
         if (roll < 0.34) {
