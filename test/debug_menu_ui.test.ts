@@ -13,6 +13,7 @@ import * as log from "../code/engine/log.js";
 import { World } from "../code/engine/world.js";
 import { World_Menu } from "../code/engine/world_menu.js";
 import {
+    AIRFIELD_SPAWNS,
     BUILDING_SPAWNS,
     FIELD_SPAWNS,
     GROUND_SPAWNS,
@@ -338,6 +339,15 @@ test("spawning keeps the debug menu open and covers every category", () => {
         overlay.scroll = Math.max(0, card.y - overlay.layout().content.y);
         click_card(overlay, ground.id);
         assert.ok(queued_identities(world).includes(ground.identity));
+    }
+    for (const airfield of AIRFIELD_SPAWNS) {
+        overlay.rebuild_hits();
+        const card = overlay.rebuild_hits().view.cards.find(
+            (entry: any) => entry.item.id === airfield.id
+        );
+        overlay.scroll = Math.max(0, card.y - overlay.layout().content.y);
+        click_card(overlay, airfield.id);
+        assert.ok(queued_identities(world).includes(airfield.identity));
     }
 
     overlay.set_tab("misc");
