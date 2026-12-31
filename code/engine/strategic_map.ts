@@ -469,7 +469,7 @@ export class StrategicMap {
                 map_areas.push("town");
             }
 
-            const generated = map_generator.generate_map(map_areas);
+            const generated = map_generator.generate_map(map_areas, map.map_control);
             for (let j = 0; j < generated.length; j++) {
                 map.map_objects.push(generated[j]);
             }

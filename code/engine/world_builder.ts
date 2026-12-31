@@ -1075,7 +1075,7 @@ export function roll_quick_battle_forces(battle_option: any): any {
 
     const world_area_options = [];
     world_area_options.push(["town", "town", "town"]);
-    world_area_options.push(["airport", "town"]);
+    world_area_options.push(["airport"]);
     const map_areas = random.choice(world_area_options);
 
     const year = random.choice([1944, 1945]);
@@ -2490,7 +2490,7 @@ export function assemble_battle_map_objects(
     if (!py_bool(map_areas)) {
         map_areas = ["town"];
     }
-    const map_objects = map_generator.generate_map(map_areas);
+    const map_objects = map_generator.generate_map(map_areas, defending_faction);
 
     // main force: [0, 0]. reinforcements: REINFORCEMENT_MAP_COORDS marker
     for (let i = 0; i < squads.length; i++) {
@@ -2624,7 +2624,7 @@ export function load_custom_scenario_map_objects(
 
     const world_area_options = [];
     world_area_options.push(["town", "town", "town"]);
-    world_area_options.push(["airport", "town"]);
+    world_area_options.push(["airport"]);
     const map_areas = random.choice(world_area_options);
     const defending_faction = random.choice(CAMPAIGN_DEFENDING_FACTIONS);
 

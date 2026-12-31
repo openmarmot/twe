@@ -126,16 +126,22 @@ test("100 generated maps keep every building footprint off the road corridors", 
     );
 });
 
-test("25 airport maps keep every runway intact and clear of roads", () => {
+test("25 airport maps keep every landing ground intact and clear of roads", () => {
     for (let n = 0; n < 25; n++) {
         const map_objects = map_generator.generate_map(["town", "airport"]);
         const runway = [];
         for (let i = 0; i < map_objects.length; i++) {
-            if (map_objects[i].world_builder_identity === "concrete_square") {
+            const id = map_objects[i].world_builder_identity;
+            if (
+                id === "airfield_grass" || id === "airfield_grass_b" || id === "airfield_grass_c"
+                || id === "airfield_gravel" || id === "airfield_gravel_b" || id === "airfield_gravel_c"
+                || id === "airfield_worn_track" || id === "airfield_worn_track_b"
+                || id === "airfield_worn_track_c" || id === "concrete_square"
+            ) {
                 runway.push(map_objects[i]);
             }
         }
-        assert.equal(runway.length, 400, "runway tile count changed on map " + n);
+        assert.ok(runway.length >= 700, "landing ground tile count too small on map " + n);
         let min_x = runway[0].world_coords[0];
         let max_x = runway[0].world_coords[0];
         let min_y = runway[0].world_coords[1];
@@ -151,8 +157,8 @@ test("25 airport maps keep every runway intact and clear of roads", () => {
         const span_x = max_x - min_x;
         const span_y = max_y - min_y;
         assert.ok(
-            (span_x > 7000 && span_y < 400) || (span_y > 7000 && span_x < 400),
-            "runway split or reshaped on map " + n + " span " + span_x + "x" + span_y
+            span_x > 4500 && span_y > 4500,
+            "landing ground split or reshaped on map " + n + " span " + span_x + "x" + span_y
         );
         const corridors = corridors_from_map_objects(map_objects);
         for (let i = 0; i < runway.length; i++) {
@@ -161,7 +167,6 @@ test("25 airport maps keep every runway intact and clear of roads", () => {
                 const corr = corridors[c];
                 const dx = runway[i].world_coords[0];
                 const dy = runway[i].world_coords[1];
-                // runway tile centers must stay outside road corridors
                 const sx = corr.start[0];
                 const sy = corr.start[1];
                 const vx = corr.end[0] - sx;
@@ -177,7 +182,7 @@ test("25 airport maps keep every runway intact and clear of roads", () => {
                     break;
                 }
             }
-            assert.equal(hit, false, "runway tile overlaps a road on map " + n);
+            assert.equal(hit, false, "landing tile overlaps a road on map " + n);
         }
     }
 });

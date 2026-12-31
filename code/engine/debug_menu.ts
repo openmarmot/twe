@@ -544,18 +544,26 @@ export class DebugMenu {
             return;
         }
         if (item.special === "runway") {
-            const count = 30;
-            const rotation = 270;
-            const coords = math_2d.get_column_coords(
-                this.world.player.world_coords, 80, count, rotation, 2
-            );
-            for (let n = 0; n < count; n++) {
-                const temp = world_builder.spawn_object(
-                    this.world, coords.pop(), "concrete_square", true
-                );
-                temp.rotation_angle = random.choice([0, 90, 180, 270]);
+            const grasses = ["airfield_grass", "airfield_grass_b", "airfield_grass_c"];
+            const tracks = [
+                "airfield_worn_track", "airfield_worn_track_b", "airfield_worn_track_c",
+            ];
+            const origin = this.world.player.world_coords;
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const identity = j === 1 || j === 2
+                        ? random.choice(tracks)
+                        : random.choice(grasses);
+                    const temp = world_builder.spawn_object(
+                        this.world,
+                        [origin[0] + i * 256, origin[1] + j * 256],
+                        identity,
+                        true,
+                    );
+                    temp.rotation_angle = random.choice([0, 90, 180, 270]);
+                }
             }
-            this.show_toast("Spawned Concrete Runway");
+            this.show_toast("Spawned Airfield Strip");
             return;
         }
         const pieces = Array.isArray(item.items) ? item.items : [];

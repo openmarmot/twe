@@ -1,0 +1,278 @@
+/**
+ * Airport map generation: three Eastern Front field types, dumps,
+ * capturable areas, and solid-object clearance.
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { after, test } from "node:test";
+
+import * as log from "../code/engine/log.js";
+import * as map_generator from "../code/engine/map_generator.js";
+import {
+    collect_airport_boxes,
+    generate_map_area_airport,
+    pick_airfield_type,
+} from "../code/engine/airport_layout.js";
+import { scenario_data } from "../code/data/game_data.js";
+import * as world_builder from "../code/engine/world_builder.js";
+import { World } from "../code/engine/world.js";
+import * as math_2d from "../code/engine/math_2d.js";
+
+after(() => {
+    fs.rmSync(log.log_folder, { recursive: true, force: true });
+});
+
+const GRASS = new Set(["airfield_grass", "airfield_grass_b", "airfield_grass_c"]);
+const TRACK = new Set([
+    "airfield_worn_track", "airfield_worn_track_b", "airfield_worn_track_c",
+]);
+const GRAVEL = new Set(["airfield_gravel", "airfield_gravel_b", "airfield_gravel_c"]);
+const SOLID = [
+    "hangar", "hangar_camo", "field_hangar_wooden", "tent_hangar",
+    "wooden_barracks_hut", "flight_control_hut", "control_building_brick",
+    "turf_dugout", "soviet_log_shelter", "revetment_fighter", "revetment_twin",
+    "flak_pit_light", "flak_pit_heavy", "windsock", "barbed_wire_fence",
+];
+const SOLID_RADIUS: Record<string, number> = {
+    "hangar": 400,
+    "hangar_camo": 400,
+    "field_hangar_wooden": 600,
+    "tent_hangar": 300,
+    "wooden_barracks_hut": 380,
+    "flight_control_hut": 200,
+    "control_building_brick": 280,
+    "turf_dugout": 110,
+    "soviet_log_shelter": 210,
+    "revetment_fighter": 300,
+    "revetment_twin": 480,
+    "flak_pit_light": 120,
+    "flak_pit_heavy": 200,
+    "windsock": 30,
+    "barbed_wire_fence": 42,
+};
+
+function ids_of(objects: any[]): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < objects.length; i++) {
+        const id = objects[i].world_builder_identity;
+        counts[id] = (counts[id] || 0) + 1;
+    }
+    return counts;
+}
+
+function count_set(counts: Record<string, number>, ids: Set<string>): number {
+    let n = 0;
+    for (const id of ids) {
+        n += counts[id] || 0;
+    }
+    return n;
+}
+
+function centroid(objects: any[], ids: string[]): number[] | null {
+    let x = 0;
+    let y = 0;
+    let n = 0;
+    for (let i = 0; i < objects.length; i++) {
+        if (ids.indexOf(objects[i].world_builder_identity) === -1) {
+            continue;
+        }
+        x += objects[i].world_coords[0];
+        y += objects[i].world_coords[1];
+        n += 1;
+    }
+    if (n === 0) {
+        return null;
+    }
+    return [x / n, y / n];
+}
+
+function assert_solids_clear(objects: any[], label: string): void {
+    const solids = [];
+    for (let i = 0; i < objects.length; i++) {
+        const id = objects[i].world_builder_identity;
+        if (SOLID.indexOf(id) === -1) {
+            continue;
+        }
+        solids.push(objects[i]);
+    }
+    for (let i = 0; i < solids.length; i++) {
+        for (let j = i + 1; j < solids.length; j++) {
+            const a = solids[i];
+            const b = solids[j];
+            const ra = SOLID_RADIUS[a.world_builder_identity] || 40;
+            const rb = SOLID_RADIUS[b.world_builder_identity] || 40;
+            const dx = a.world_coords[0] - b.world_coords[0];
+            const dy = a.world_coords[1] - b.world_coords[1];
+            const need = ra + rb;
+            assert.ok(
+                dx * dx + dy * dy >= need * need * 0.72,
+                label + " overlap " + a.world_builder_identity
+                + " / " + b.world_builder_identity,
+            );
+        }
+    }
+}
+
+function assert_mixed_tiles(objects: any[], ids: Set<string>, label: string): void {
+    const seen = new Set();
+    const rots = new Set();
+    for (let i = 0; i < objects.length; i++) {
+        const id = objects[i].world_builder_identity;
+        if (!ids.has(id)) {
+            continue;
+        }
+        seen.add(id);
+        rots.add(objects[i].rotation);
+    }
+    assert.ok(seen.size >= 2, label + " used a single tile variant");
+    assert.ok(rots.size >= 2, label + " used a single tile rotation");
+}
+
+test("Airfield scenario and quick battles use an airport without a town", () => {
+    const airfield = scenario_data.find((row: any) => row.name === "Airfield");
+    assert.ok(airfield);
+    assert.equal(airfield.map_areas, "airport");
+    const german = world_builder.roll_quick_battle_forces("1");
+    assert.ok(Array.isArray(german.map_areas));
+});
+
+test("Luftwaffe forward field has grass, worn track, revetments, and no concrete", () => {
+    const objects = generate_map_area_airport([0, 0], "airport", "german", "luftwaffe_forward");
+    const counts = ids_of(objects);
+    assert.equal(counts["concrete_square"] || 0, 0);
+    assert.ok(count_set(counts, GRASS) >= 700);
+    assert.ok(count_set(counts, TRACK) >= 30);
+    assert_mixed_tiles(objects, GRASS, "forward grass");
+    const hangars = (counts["field_hangar_wooden"] || 0) + (counts["tent_hangar"] || 0);
+    assert.ok(hangars >= 1 && hangars <= 2);
+    assert.ok((counts["flight_control_hut"] || 0) >= 1);
+    assert.ok((counts["landing_t"] || 0) >= 1);
+    assert.ok((counts["windsock"] || 0) >= 1);
+    const pens = (counts["revetment_fighter"] || 0) + (counts["revetment_twin"] || 0);
+    assert.ok(pens >= 6 && pens <= 12);
+    assert.ok((counts["wooden_barracks_hut"] || 0) >= 2);
+    assert.ok((counts["flak_pit_light"] || 0) >= 2);
+    assert.ok((counts["slit_trench"] || 0) >= 2);
+    assert.ok((counts["55_gallon_drum"] || 0) >= 6);
+    assert.ok((counts["bomb_sc250"] || 0) >= 4);
+    const areas = objects.filter((o) => o.world_builder_identity === "world_area_airport");
+    assert.ok(areas.length >= 4);
+    assert_solids_clear(objects, "forward");
+    const fuel = centroid(objects, ["55_gallon_drum"]);
+    const ammo = centroid(objects, ["bomb_sc250"]);
+    const hangar = centroid(objects, ["field_hangar_wooden", "tent_hangar"]);
+    assert.ok(fuel && ammo && hangar);
+    assert.ok(math_2d.get_distance(fuel, ammo) > 2500);
+    assert.ok(math_2d.get_distance(fuel, hangar) > 1200);
+    assert.ok(math_2d.get_distance(ammo, hangar) > 1200);
+});
+
+test("Fliegerhorst has a paved runway, mixed hangars, wire, and a heavy battery", () => {
+    const objects = generate_map_area_airport([0, 0], "airport", "german", "fliegerhorst");
+    const counts = ids_of(objects);
+    assert.ok((counts["concrete_square"] || 0) >= 80);
+    assert.ok(count_set(counts, GRASS) >= 700);
+    assert_mixed_tiles(objects, GRASS, "horst grass");
+    const hangars = (counts["hangar"] || 0) + (counts["hangar_camo"] || 0)
+        + (counts["field_hangar_wooden"] || 0);
+    assert.ok(hangars >= 2 && hangars <= 4);
+    assert.ok((counts["control_building_brick"] || 0) >= 1);
+    assert.ok((counts["barbed_wire_fence"] || 0) >= 20);
+    assert.ok((counts["flak_pit_heavy"] || 0) >= 4);
+    assert.ok((counts["flak_pit_light"] || 0) >= 2);
+    const pens = (counts["revetment_fighter"] || 0) + (counts["revetment_twin"] || 0);
+    assert.ok(pens >= 6);
+    const areas = objects.filter((o) => o.world_builder_identity === "world_area_airport");
+    assert.ok(areas.length >= 4);
+    assert_solids_clear(objects, "horst");
+    const fuel = centroid(objects, ["55_gallon_drum"]);
+    const ammo = centroid(objects, ["bomb_sc250"]);
+    assert.ok(fuel && ammo);
+    assert.ok(math_2d.get_distance(fuel, ammo) > 2500);
+});
+
+test("Soviet strip has gravel, log shelters, dugouts, and no hangars", () => {
+    const objects = generate_map_area_airport([0, 0], "airport", "soviet", "soviet_strip");
+    const counts = ids_of(objects);
+    assert.equal(counts["concrete_square"] || 0, 0);
+    assert.equal(counts["hangar"] || 0, 0);
+    assert.equal(counts["field_hangar_wooden"] || 0, 0);
+    assert.equal(counts["tent_hangar"] || 0, 0);
+    assert.ok(count_set(counts, GRAVEL) >= 200);
+    assert.ok(count_set(counts, TRACK) >= 40);
+    assert_mixed_tiles(objects, GRAVEL, "soviet gravel");
+    assert.ok((counts["soviet_log_shelter"] || 0) >= 4);
+    assert.ok((counts["turf_dugout"] || 0) >= 3);
+    assert.ok((counts["landing_t"] || 0) >= 1);
+    assert.ok((counts["flak_pit_light"] || 0) >= 2);
+    const soviet_bombs = (counts["bomb_fab100"] || 0) + (counts["bomb_fab250"] || 0)
+        + (counts["bomb_fab500"] || 0);
+    assert.ok(soviet_bombs >= 4);
+    assert.equal(counts["bomb_sc250"] || 0, 0);
+    const areas = objects.filter((o) => o.world_builder_identity === "world_area_airport");
+    assert.ok(areas.length >= 4);
+    assert_solids_clear(objects, "soviet");
+});
+
+test("defending faction picks the matching field type", () => {
+    assert.equal(pick_airfield_type("soviet"), "soviet_strip");
+    const german = new Set();
+    for (let i = 0; i < 40; i++) {
+        german.add(pick_airfield_type("german"));
+        assert.notEqual(pick_airfield_type("german"), "soviet_strip");
+    }
+    assert.ok(german.has("luftwaffe_forward"));
+});
+
+test("generated airport maps keep towns off the new footprint and spawn several areas", () => {
+    const objects = map_generator.generate_map(["airport"], "german", "luftwaffe_forward");
+    const boxes = collect_airport_boxes(objects);
+    assert.equal(boxes.length, 1);
+    const span_x = boxes[0].max_x - boxes[0].min_x;
+    const span_y = boxes[0].max_y - boxes[0].min_y;
+    assert.ok(span_x > 8000 && span_y > 5000);
+    const areas = objects.filter((o) => o.world_builder_identity === "world_area_airport");
+    assert.ok(areas.length >= 4);
+    const mixed = map_generator.generate_map(["town", "airport"], "german");
+    const town = mixed.find((o) => o.world_builder_identity === "world_area_town");
+    const mixed_boxes = collect_airport_boxes(mixed);
+    assert.ok(town);
+    assert.ok(mixed_boxes.length >= 1);
+    const box = mixed_boxes[0];
+    const tx = town.world_coords[0];
+    const ty = town.world_coords[1];
+    const inside = tx >= box.min_x && tx <= box.max_x && ty >= box.min_y && ty <= box.max_y;
+    assert.equal(inside, false);
+});
+
+test("revetment and flak pit walls block AI line of sight", () => {
+    const world = new World();
+    const observer = world_builder.spawn_object(world, [0, 0], "german_soldier", false);
+    world.add_object(observer);
+    const target = world_builder.spawn_object(world, [0, 500], "soviet_mosin_nagant", false);
+    world.add_object(target);
+    const pit = world_builder.spawn_object(world, [0, 250], "flak_pit_light", false);
+    world.add_object(pit);
+    world.grid_manager.update_wo_object_square(observer);
+    world.grid_manager.update_wo_object_square(target);
+    world.grid_manager.update_wo_object_square(pit);
+    assert.equal(pit.blocks_los, true);
+    assert.equal(pit.is_building, false);
+    const nearby = observer.ai._get_nearby_buildings(600);
+    assert.equal(observer.ai.has_line_of_sight(target, nearby), false);
+
+    const world2 = new World();
+    const observer2 = world_builder.spawn_object(world2, [-500, 0], "german_soldier", false);
+    world2.add_object(observer2);
+    const target2 = world_builder.spawn_object(world2, [500, 0], "soviet_mosin_nagant", false);
+    world2.add_object(target2);
+    const pen = world_builder.spawn_object(world2, [0, 0], "revetment_fighter", false);
+    // Back wall sits on sprite -Y; rotation 90 puts that wall across the X ray.
+    pen.rotation_angle = 90;
+    world2.add_object(pen);
+    const nearby2 = observer2.ai._get_nearby_buildings(800);
+    assert.equal(math_2d.point_inside_building(observer2.world_coords, pen), false);
+    assert.equal(math_2d.point_inside_building(target2.world_coords, pen), false);
+    assert.equal(observer2.ai.has_line_of_sight(target2, nearby2), false);
+});

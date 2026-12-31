@@ -361,9 +361,15 @@ test("spawning keeps the debug menu open and covers every category", () => {
     assert.ok(queued_identities(world).includes("pickle_jar"));
     assert.ok(queued_identities(world).includes("vodka"));
     assert.ok(queued_identities(world).includes("hangar"));
+    const strip = world.add_queue.filter((obj: any) =>
+        String(obj.world_builder_identity).startsWith("airfield_")
+    );
+    // Ground-tab cards already spawned one of each airfield tile, then the
+    // misc strip adds an 8x4 mixed patch.
+    assert.equal(strip.length, 9 + 32);
     assert.equal(
         world.add_queue.filter((obj: any) => obj.world_builder_identity === "concrete_square").length,
-        30
+        0
     );
     const fuel = world.add_queue.find(
         (obj: any) => obj.world_builder_identity === "german_fuel_can"

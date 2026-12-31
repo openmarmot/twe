@@ -67,6 +67,7 @@ export class WorldObject {
     is_rotor: boolean;
     is_towable: boolean;
     is_building: boolean;
+    blocks_los: boolean;
     is_map_pointer: boolean;
     is_furniture: boolean;
     is_ground_texture: boolean;
@@ -209,6 +210,7 @@ export class WorldObject {
         this.is_towable = false; // indicates whether a object can be towed by a vehicle
 
         this.is_building = false;
+        this.blocks_los = false;
         this.is_map_pointer = false;
         this.is_furniture = false;
         this.is_ground_texture = false;

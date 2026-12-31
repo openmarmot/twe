@@ -330,7 +330,11 @@ test("100 generated maps keep fields, fences, haystacks, and windbreaks off road
                 fields.push(obj);
             } else if (id === "wooden_fence" || id === "haystack") {
                 props.push(obj);
-            } else if (id === "concrete_square") {
+            } else if (
+                id === "airfield_grass" || id === "airfield_grass_b" || id === "airfield_grass_c"
+                || id === "airfield_gravel" || id === "airfield_gravel_b" || id === "airfield_gravel_c"
+                || id === "concrete_square"
+            ) {
                 runway.push(obj);
             }
         }
@@ -396,7 +400,7 @@ test("100 generated maps keep fields, fences, haystacks, and windbreaks off road
             }
         }
         if (areas.indexOf("airport") !== -1) {
-            assert.equal(runway.length, 400, "runway tile count changed on map " + n);
+            assert.ok(runway.length >= 700, "landing ground tile count too small on map " + n);
             let min_x = runway[0].world_coords[0];
             let max_x = runway[0].world_coords[0];
             let min_y = runway[0].world_coords[1];
@@ -412,8 +416,8 @@ test("100 generated maps keep fields, fences, haystacks, and windbreaks off road
             const span_x = max_x - min_x;
             const span_y = max_y - min_y;
             assert.ok(
-                (span_x > 7000 && span_y < 400) || (span_y > 7000 && span_x < 400),
-                "runway split or reshaped on map " + n,
+                span_x > 4500 && span_y > 4500,
+                "landing ground split or reshaped on map " + n,
             );
         }
     }

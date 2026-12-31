@@ -108,6 +108,12 @@ const MAP_FIXTURE_IDENTITIES = new Set([
     "airfield_gravel_c",
     "landing_t",
     "slit_trench",
+    "revetment_fighter",
+    "revetment_twin",
+    "flak_pit_light",
+    "flak_pit_heavy",
+    "camo_net",
+    "windsock",
     ...GROUND_DECOR_IDENTITIES,
 ]);
 

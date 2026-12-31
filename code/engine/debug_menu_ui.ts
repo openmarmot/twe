@@ -255,8 +255,8 @@ export const MISC_SPAWNS = [
     },
     {
         id: "concrete_runway",
-        title: "Concrete Runway",
-        detail: "30 concrete_square tiles",
+        title: "Airfield Strip",
+        detail: "mixed grass and worn-track tiles",
         items: [],
         special: "runway",
     },

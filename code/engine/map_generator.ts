@@ -26,6 +26,11 @@ import {
 import { tree_terrain_radius } from "./tree_identities.js";
 import { generate_farm_fields } from "./farm_fields.js";
 import { is_field_identity } from "./farm_identities.js";
+import {
+    airfield_building_side_point,
+    collect_airport_boxes,
+    generate_map_area_airport as layout_airport,
+} from "./airport_layout.js";
 
 export const HOUSE_IDENTITIES = [
     "wooden_cottage",
@@ -267,7 +272,9 @@ export function generate_clutter(map_objects: any[], corridors: any[] = []): any
     return clutter;
 }
 
-export function generate_map(map_areas: any[]): any[] {
+export function generate_map(
+    map_areas: any[], defending_faction: any = null, airfield_type: any = null
+): any[] {
     // entry point
     // generate a map. return a list of map objects
     //
@@ -277,16 +284,25 @@ export function generate_map(map_areas: any[]): any[] {
     const map_objects = [];
 
     const min_world_size = 20000;
+    const has_airport = map_areas.indexOf("airport") !== -1;
 
-    const world_size = Math.max(min_world_size, map_areas.length * 4000);
+    let world_size = Math.max(min_world_size, map_areas.length * 4000);
+    if (has_airport) {
+        world_size = Math.max(world_size, 24000);
+    }
 
-    const coord_list = math_2d.get_random_constrained_coords_v2([0, 0], 8000, 5000, map_areas.length, [], 0);
+    const area_sep = has_airport ? 7000 : 5000;
+    const coord_list = math_2d.get_random_constrained_coords_v2(
+        [0, 0], 8000, area_sep, map_areas.length, [], 0
+    );
     const towns = [];
     const rail_yards = [];
     for (let ai = 0; ai < map_areas.length; ai++) {
         const map_area = map_areas[ai];
         if (map_area === "airport") {
-            const generated = generate_map_area_airport(py_list_pop(coord_list), "airport");
+            const generated = generate_map_area_airport(
+                py_list_pop(coord_list), "airport", defending_faction, airfield_type
+            );
             for (let i = 0; i < generated.length; i++) {
                 map_objects.push(generated[i]);
             }
@@ -316,8 +332,14 @@ export function generate_map(map_areas: any[]): any[] {
     for (let i = 0; i < network.map_objects.length; i++) {
         map_objects.push(network.map_objects[i]);
     }
+    const airfield_roads = connect_roads_to_airfields(
+        map_objects, airport_boxes, network.map_objects
+    );
+    for (let i = 0; i < airfield_roads.length; i++) {
+        map_objects.push(airfield_roads[i]);
+    }
     const corridors = network.corridors.concat(
-        corridors_from_map_objects(network.map_objects)
+        corridors_from_map_objects(network.map_objects.concat(airfield_roads))
     );
 
     for (let ti = 0; ti < network.streets.length; ti++) {
@@ -358,7 +380,7 @@ export function generate_map(map_areas: any[]): any[] {
     }
 
     // generate vegetation (new generator already avoids buildings + roads via sized exclusions)
-    const veg = generate_vegetation(map_objects, world_size, corridors);
+    const veg = generate_vegetation(map_objects, world_size, corridors, airport_boxes);
     for (let i = 0; i < veg.length; i++) {
         map_objects.push(veg[i]);
     }
@@ -373,25 +395,10 @@ export function generate_map(map_areas: any[]): any[] {
     return map_objects;
 }
 
-export function generate_map_area_airport(world_coords: any, name: any): any[] {
-    const map_objects = [];
-    // create a long runway
-    const count = 400;
-    const coords = math_2d.get_column_coords(world_coords, 80, count, 270, 4);
-    for (let _i = 0; _i < count; _i++) {
-        map_objects.push(new MapObject("concrete_square", "", py_list_pop(coords), random.choice([0, 90, 180, 270]), []));
-    }
-
-    // add hangars
-    map_objects.push(new MapObject("hangar", "hangar", [world_coords[0] + 1500, world_coords[1] + 600], 0, []));
-    map_objects.push(new MapObject("hangar", "hangar", [world_coords[0] + 2500, world_coords[1] + 600], 0, []));
-    map_objects.push(new MapObject("hangar", "hangar", [world_coords[0] + 3500, world_coords[1] + 600], 0, []));
-
-    // add a world_area map object so the tactical ai can recognize it, and so it shows up on maps
-    const world_area = new MapObject("world_area_" + "airport", name, world_coords, 0, []);
-    map_objects.push(world_area);
-
-    return map_objects;
+export function generate_map_area_airport(
+    world_coords: any, name: any, defending_faction: any = null, forced_type: any = null
+): any[] {
+    return layout_airport(world_coords, name, defending_faction, forced_type);
 }
 
 export function generate_map_area_rail_yard(world_coords: any, name: any): any[] {
@@ -499,7 +506,7 @@ function town_hits_airport(x: number, y: number, boxes: AirportBox[], pad: numbe
 function nudge_towns_clear_of_airports(towns: any[], boxes: AirportBox[]): void {
     // runway strips run thousands of units from the airport origin, so the
     // 5000 town/airport spawn separation can still leave a town on the strip.
-    const pad = 1600;
+    const pad = 2200;
     for (let ti = 0; ti < towns.length; ti++) {
         const town = towns[ti];
         for (let pass = 0; pass < 8; pass++) {
@@ -538,38 +545,51 @@ function nudge_towns_clear_of_airports(towns: any[], boxes: AirportBox[]): void 
     }
 }
 
-function collect_airport_boxes(map_objects: any[]): AirportBox[] {
-    const boxes: AirportBox[] = [];
-    const airports = [];
-    for (let i = 0; i < map_objects.length; i++) {
-        if (map_objects[i].world_builder_identity === "world_area_airport") {
-            airports.push(map_objects[i]);
-        }
+function connect_roads_to_airfields(
+    map_objects: any[], boxes: AirportBox[], road_objects: any[]
+): any[] {
+    const added = [];
+    if (boxes.length === 0 || road_objects.length === 0) {
+        return added;
     }
-    for (let ai = 0; ai < airports.length; ai++) {
-        const origin = airports[ai].world_coords;
-        let min_x = origin[0];
-        let min_y = origin[1];
-        let max_x = origin[0];
-        let max_y = origin[1];
-        for (let i = 0; i < map_objects.length; i++) {
-            const obj = map_objects[i];
-            const id = obj.world_builder_identity;
-            if (id !== "concrete_square" && id !== "hangar") {
+    for (let bi = 0; bi < boxes.length; bi++) {
+        const box = boxes[bi];
+        const join = airfield_building_side_point(map_objects, box);
+        let best = null;
+        let best_d = Infinity;
+        for (let i = 0; i < road_objects.length; i++) {
+            const road = road_objects[i];
+            const dx = road.world_coords[0] - join[0];
+            const dy = road.world_coords[1] - join[1];
+            const d = dx * dx + dy * dy;
+            if (d < best_d) {
+                best_d = d;
+                best = road.world_coords;
+            }
+        }
+        if (best === null) {
+            continue;
+        }
+        const dist = Math.sqrt(best_d);
+        if (dist < 180 || dist > 9000) {
+            continue;
+        }
+        const steps = Math.max(1, Math.round(dist / 300));
+        const heading = math_2d.get_rotation(join, best);
+        for (let s = 1; s < steps; s++) {
+            const t = s / steps;
+            const x = join[0] + (best[0] - join[0]) * t;
+            const y = join[1] + (best[1] - join[1]) * t;
+            if (
+                x > box.min_x && x < box.max_x
+                && y > box.min_y && y < box.max_y
+            ) {
                 continue;
             }
-            if (math_2d.get_distance(obj.world_coords, origin) > 12000) {
-                continue;
-            }
-            const pad = id === "hangar" ? 420 : 50;
-            min_x = Math.min(min_x, obj.world_coords[0] - pad);
-            min_y = Math.min(min_y, obj.world_coords[1] - pad);
-            max_x = Math.max(max_x, obj.world_coords[0] + pad);
-            max_y = Math.max(max_y, obj.world_coords[1] + pad);
+            added.push(new MapObject("country_track", "", [x, y], heading, []));
         }
-        boxes.push({ min_x: min_x, min_y: min_y, max_x: max_x, max_y: max_y });
     }
-    return boxes;
+    return added;
 }
 
 function face_road_rotation(from: number[], to: number[]): number {
@@ -962,7 +982,8 @@ export function generate_town_industry(
 }
 
 export function generate_vegetation(
-    map_objects: any[], world_size: number, corridors: any[] = []
+    map_objects: any[], world_size: number, corridors: any[] = [],
+    airport_boxes: AirportBox[] = []
 ): any[] {
     // generates vegetation
     // this should be run after buildings are created
@@ -998,6 +1019,21 @@ export function generate_vegetation(
         "grain_mill": 280,
         "ruined_factory": 300,
         "concrete_square": 48,
+        "hangar_camo": 620,
+        "field_hangar_wooden": 680,
+        "tent_hangar": 440,
+        "wooden_barracks_hut": 440,
+        "flight_control_hut": 280,
+        "control_building_brick": 320,
+        "turf_dugout": 150,
+        "soviet_log_shelter": 250,
+        "revetment_fighter": 360,
+        "revetment_twin": 540,
+        "flak_pit_light": 160,
+        "flak_pit_heavy": 240,
+        "camo_net": 80,
+        "windsock": 50,
+        "barbed_wire_fence": 40,
         "field_plowed": 250,
         "field_stubble": 250,
         "field_pasture": 250,
@@ -1021,6 +1057,15 @@ export function generate_vegetation(
     function _clear(x: number, y: number, margin: number): boolean {
         if (point_hits_corridors(x, y, road_corridors, margin)) {
             return false;
+        }
+        for (let bi = 0; bi < airport_boxes.length; bi++) {
+            const box = airport_boxes[bi];
+            if (
+                x >= box.min_x - margin && x <= box.max_x + margin
+                && y >= box.min_y - margin && y <= box.max_y + margin
+            ) {
+                return false;
+            }
         }
         for (let i = 0; i < exclusions.length; i++) {
             const cx = exclusions[i][0];
