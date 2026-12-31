@@ -760,6 +760,66 @@ export class AIFactionTactical {
         }
     }
 
+    clear_vehicle_spawn(vehicle: any): void {
+        // Airport maps put drums and trees close to the fighting. A vehicle
+        // dropped on one of those cannot drive off cleanly.
+        let airport = false;
+        for (let i = 0; i < this.world.world_areas.length; i++) {
+            if (this.world.world_areas[i].area_type === "airport") {
+                airport = true;
+                break;
+            }
+        }
+        if (!airport) {
+            return;
+        }
+        const vehicle_radius = Number(vehicle.collision_radius) || 80;
+        for (let attempt = 0; attempt < 16; attempt++) {
+            let blocked = false;
+            const grids = this.world.grid_manager.get_grid_squares_near_world_coords(
+                vehicle.world_coords, 500
+            );
+            for (const grid of grids) {
+                for (const wo of grid.wo_objects) {
+                    if (wo === vehicle) {
+                        continue;
+                    }
+                    const id = wo.world_builder_identity;
+                    const tree = id === "pinus_sylvestris" || id === "betula_pendula"
+                        || id === "picea_abies" || id === "abies_alba";
+                    const drum = id === "55_gallon_drum" || id === "german_fuel_can"
+                        || id === "vehicle_fuel_tank";
+                    if (!tree && !drum && !wo.collision) {
+                        continue;
+                    }
+                    let radius = Number(wo.collision_radius) || 0;
+                    if (tree) {
+                        radius = 80;
+                    } else if (drum) {
+                        radius = Math.max(radius, 16);
+                    } else if (radius < 20) {
+                        continue;
+                    }
+                    if (math_2d.get_distance(vehicle.world_coords, wo.world_coords)
+                        < vehicle_radius + radius + 20) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (blocked) {
+                    break;
+                }
+            }
+            if (!blocked) {
+                return;
+            }
+            vehicle.world_coords = [
+                vehicle.world_coords[0] + random.randint(-180, 180),
+                vehicle.world_coords[1] + random.randint(-180, 180),
+            ];
+        }
+    }
+
     set_squad_starting_position(squad: any, position: any, threat_direction: any = null): void {
         // Set squad starting positions on the battlefield
 
@@ -801,6 +861,7 @@ export class AIFactionTactical {
             const vehicle = squad.vehicles[v];
             // each vehicle needs its own list; sharing position aliases them all
             vehicle.world_coords = copy(position);
+            this.clear_vehicle_spawn(vehicle);
             // set initial rotation toward threat direction if known
             if (threat_direction !== null) {
                 vehicle.rotation_angle = threat_direction;

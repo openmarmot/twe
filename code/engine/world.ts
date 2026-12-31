@@ -1324,6 +1324,17 @@ export class World {
             candidates.push(...squad.members);
         }
 
+        if (candidates.length === 0) {
+            // Airport maps can have no civilians. An AI test still needs a
+            // camera body, so use any living soldier rather than leaving
+            // world.player null.
+            for (const faction of Object.keys(this.tactical_ai)) {
+                for (const squad of this.tactical_ai[faction].squads) {
+                    candidates.push(...squad.members);
+                }
+            }
+        }
+
         if (candidates.length > 0) {
             this.player = random.choice(candidates);
             this.player.is_player = true;

@@ -20,6 +20,7 @@ import * as world_builder from "../code/engine/world_builder.js";
 import { World } from "../code/engine/world.js";
 import { World_Menu } from "../code/engine/world_menu.js";
 import * as math_2d from "../code/engine/math_2d.js";
+import * as random from "../code/ts_compat/random.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -365,14 +366,15 @@ test("shots into revetments and flak pits are absorbed without crashing", () => 
 
 test("an emptied ammo can stays empty when its inventory is restored", () => {
     const world = new World();
-    const saved = [{
+    const saved: any = {
         world_builder_identity: "german_mg_ammo_can",
         name: "ammo can",
         world_coords: [12, 8],
         rotation: 15,
         inventory: [],
-    }];
-    world_builder.convert_map_objects_to_world_objects(world, saved);
+        inventory_saved: true,
+    };
+    world_builder.convert_map_objects_to_world_objects(world, [saved]);
     const restored = world.grid_manager.get_all_objects().find(
         (obj: any) => obj.world_builder_identity === "german_mg_ammo_can"
     );
@@ -410,5 +412,109 @@ test("german fuel cans and MG ammo cans spawn, render, and can be carried and op
         const menu = new World_Menu(world);
         menu.activate_menu(can);
         assert.equal(menu.active_menu, "storage");
+    }
+});
+
+function load_generated(areas: string[], faction: string, field_type: string | null): any {
+    const objects = map_generator.generate_map(areas, faction, field_type);
+    const world = new World();
+    world_builder.convert_map_objects_to_world_objects(world, objects);
+    return world;
+}
+
+function containers_of(world: any, identity: string): any[] {
+    return world.grid_manager.get_all_objects().filter(
+        (obj: any) => obj.world_builder_identity === identity
+    );
+}
+
+test("generated maps fill default container contents", () => {
+    const cases = [
+        [["airport"], "german", "luftwaffe_forward", ["55_gallon_drum", "german_fuel_can", "german_mg_ammo_can"]],
+        [["town"], "german", null, ["cupboard", "crate_mp40", "crate_random_consumables"]],
+        [["rail_yard"], "german", null, ["cupboard", "crate_random_consumables", "55_gallon_drum"]],
+    ];
+    for (let c = 0; c < cases.length; c++) {
+        const areas = cases[c][0] as string[];
+        const faction = cases[c][1] as string;
+        const field_type = cases[c][2] as string | null;
+        const ids = cases[c][3] as string[];
+        const world = load_generated(areas, faction, field_type);
+        for (let i = 0; i < ids.length; i++) {
+            const found = containers_of(world, ids[i]);
+            if (found.length === 0) {
+                continue;
+            }
+            let filled = 0;
+            for (let n = 0; n < found.length; n++) {
+                if (found[n].ai.inventory.length > 0) {
+                    filled += 1;
+                }
+            }
+            assert.ok(filled > 0, areas.join("+") + " " + ids[i] + " spawned empty");
+        }
+    }
+});
+
+test("airfield trees and supplies stay clear of solids across seeds", () => {
+    const trees = new Set(["pinus_sylvestris", "betula_pendula", "picea_abies", "abies_alba"]);
+    const supplies = new Set([
+        "german_mg_ammo_can", "german_fuel_can", "55_gallon_drum",
+        "crate", "small_crate", "crate_random_consumables",
+    ]);
+    const walls = new Set([
+        "revetment_fighter", "revetment_twin", "soviet_log_shelter",
+        "hangar", "hangar_camo", "field_hangar_wooden", "tent_hangar",
+        "wooden_barracks_hut", "flight_control_hut", "control_building_brick",
+        "flak_pit_light", "flak_pit_heavy", "turf_dugout",
+    ]);
+    const radius: Record<string, number> = {
+        "pinus_sylvestris": 73, "betula_pendula": 60, "picea_abies": 65, "abies_alba": 65,
+        "revetment_fighter": 415, "revetment_twin": 669, "soviet_log_shelter": 289,
+        "hangar": 468, "hangar_camo": 468, "field_hangar_wooden": 746, "tent_hangar": 400,
+        "wooden_barracks_hut": 435, "flight_control_hut": 251, "control_building_brick": 335,
+        "flak_pit_light": 193, "flak_pit_heavy": 303, "turf_dugout": 147,
+        "german_mg_ammo_can": 10, "german_fuel_can": 10, "55_gallon_drum": 15,
+        "crate": 20, "small_crate": 20, "crate_random_consumables": 20,
+    };
+    const types = ["luftwaffe_forward", "fliegerhorst", "soviet_strip"];
+    for (let t = 0; t < types.length; t++) {
+        for (let seed = 1; seed <= 50; seed++) {
+            random.seed(seed * 17 + t);
+            const objects = generate_map_area_airport([0, 0], "airport", null, types[t]);
+            const solids = objects.filter((obj: any) =>
+                trees.has(obj.world_builder_identity) || walls.has(obj.world_builder_identity)
+            );
+            for (let i = 0; i < solids.length; i++) {
+                for (let j = i + 1; j < solids.length; j++) {
+                    const a = solids[i];
+                    const b = solids[j];
+                    const need = (radius[a.world_builder_identity] || 20)
+                        + (radius[b.world_builder_identity] || 20);
+                    const dist = math_2d.get_distance(a.world_coords, b.world_coords);
+                    assert.ok(
+                        dist + 0.01 >= need,
+                        types[t] + " seed " + seed + " " + a.world_builder_identity
+                        + " overlaps " + b.world_builder_identity,
+                    );
+                }
+            }
+            for (let i = 0; i < objects.length; i++) {
+                const supply = objects[i];
+                if (!supplies.has(supply.world_builder_identity)) {
+                    continue;
+                }
+                for (let j = 0; j < solids.length; j++) {
+                    const wall = solids[j];
+                    const need = (radius[supply.world_builder_identity] || 12)
+                        + (radius[wall.world_builder_identity] || 20);
+                    const dist = math_2d.get_distance(supply.world_coords, wall.world_coords);
+                    assert.ok(
+                        dist + 0.01 >= need,
+                        types[t] + " seed " + seed + " supply overlaps " + wall.world_builder_identity,
+                    );
+                }
+            }
+        }
     }
 });

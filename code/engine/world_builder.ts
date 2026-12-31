@@ -2306,8 +2306,13 @@ export function convert_map_objects_to_world_objects(world: any, map_objects: an
 
                 // Saved inventory is authoritative. Spawn-time fills, such as
                 // belts in an ammo can, must not come back after the can was
-                // emptied and saved.
-                if (wo.is_container && Array.isArray(map_object.inventory)) {
+                // emptied and saved. A newly generated map object also has an
+                // empty inventory list, and that still means "use the default".
+                if (
+                    wo.is_container
+                    && map_object.inventory_saved === true
+                    && Array.isArray(map_object.inventory)
+                ) {
                     wo.ai.inventory = [];
                     for (let ai = 0; ai < map_object.inventory.length; ai++) {
                         wo.ai.inventory.push(
@@ -2375,6 +2380,7 @@ export function convert_world_objects_to_map_objects(world: any, map_square: any
             const temp = new MapObject(
                 b.world_builder_identity, b.name, b.world_coords, saved_rotation(b), inventory
             );
+            temp.inventory_saved = true;
             map_square.map_objects.push(temp);
         }
     }

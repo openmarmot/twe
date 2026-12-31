@@ -11,6 +11,10 @@ export class MapObject {
     world_coords: any;
     rotation: any;
     inventory: any;
+    // True only after the world has been saved. New map objects use []
+    // because their contents are not chosen yet, and that must not look
+    // like a container that was emptied and saved.
+    inventory_saved: boolean;
 
     constructor(world_builder_identity: any, name: any, world_coords: any, rotation: any, inventory: any) {
         this.world_builder_identity = world_builder_identity; // string
@@ -19,5 +23,6 @@ export class MapObject {
         this.world_coords = world_coords; // [x,y]
         this.rotation = rotation; // float
         this.inventory = inventory; // array of world_builder_identity strings
+        this.inventory_saved = false;
     }
 }

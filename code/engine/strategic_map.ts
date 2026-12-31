@@ -335,7 +335,7 @@ export class StrategicMap {
             for (let b = 0; b < this.map_size; b++) {
                 const table_name = "map_" + MAP_COLUMN_LETTERS[a] + py_str(b);
                 // create table
-                const create_table_sql = "\n                CREATE TABLE IF NOT EXISTS " + table_name + " (\n                    id INTEGER PRIMARY KEY AUTOINCREMENT,\n                    world_builder_identity TEXT,\n                    name TEXT NOT NULL,\n                    world_coords TEXT,\n                    rotation TEXT,\n                    inventory TEXT\n                );\n                ";
+                const create_table_sql = "\n                CREATE TABLE IF NOT EXISTS " + table_name + " (\n                    id INTEGER PRIMARY KEY AUTOINCREMENT,\n                    world_builder_identity TEXT,\n                    name TEXT NOT NULL,\n                    world_coords TEXT,\n                    rotation TEXT,\n                    inventory TEXT,\n                    inventory_saved INTEGER\n                );\n                ";
 
                 run_create(cursor, conn, create_table_sql);
             }
@@ -595,6 +595,12 @@ export class StrategicMap {
             const map_square = this.map_squares[si];
             const table_name = "map_" + map_square.name;
 
+            try {
+                cursor.execute("ALTER TABLE " + table_name + " ADD COLUMN inventory_saved INTEGER");
+                conn.commit();
+            } catch (_err) {
+                // Column already exists on saves created after this change.
+            }
             const select_all_sql = "SELECT * FROM " + table_name + ";";
             cursor.execute(select_all_sql);
             const rows = cursor.fetchall();
@@ -615,6 +621,9 @@ export class StrategicMap {
                 inventory = split_csv(inventory);
 
                 const map_object = new MapObject(world_builder_identity, name, world_coords, rotation, inventory);
+                // Saves written before this column existed have no flag.
+                // Those rows are treated as unsaved so default contents return.
+                map_object.inventory_saved = row.length > 6 && Number(row[6]) === 1;
                 // Loaded coords and rotation went through float(), so a whole
                 // value such as 100.0 saves as "100.0", not "100".
                 py_mark_float(map_object, "world_coords");
@@ -727,6 +736,12 @@ export class StrategicMap {
             const map = this.map_squares[mi];
 
             const table_name = "map_" + map.name;
+            try {
+                cursor.execute("ALTER TABLE " + table_name + " ADD COLUMN inventory_saved INTEGER");
+                conn.commit();
+            } catch (_err) {
+                // Column already exists on saves created after this change.
+            }
 
             // clear table data first
             const delete_sql = "\n            DELETE FROM " + table_name + ";\n            ";
@@ -750,18 +765,19 @@ export class StrategicMap {
                         "world_coords": world_coords,
                         "rotation": rotation,
                         "inventory": inventory,
+                        "inventory_saved": b.inventory_saved === true ? 1 : 0,
                     }
                 );
             }
             if (data_list.length > 0) {
                 // SQL command to insert multiple rows
-                const insert_sql = "\n                INSERT INTO " + table_name + " (world_builder_identity, name, world_coords, rotation, inventory)\n                VALUES (?, ?, ?, ?, ?)\n                ";
+                const insert_sql = "\n                INSERT INTO " + table_name + " (world_builder_identity, name, world_coords, rotation, inventory, inventory_saved)\n                VALUES (?, ?, ?, ?, ?, ?)\n                ";
 
                 const rows = [];
                 for (let i = 0; i < data_list.length; i++) {
                     const item = data_list[i];
                     rows.push([item["world_builder_identity"], item["name"], item["world_coords"],
-                        item["rotation"], item["inventory"]]);
+                        item["rotation"], item["inventory"], item["inventory_saved"]]);
                 }
 
                 cursor.executemany(insert_sql, rows);

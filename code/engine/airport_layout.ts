@@ -47,32 +47,36 @@ const FOOTPRINT_IDS = new Set([
 ]);
 
 const SOLID_RADIUS: Record<string, number> = {
-    "hangar": 460,
-    "hangar_camo": 460,
-    "field_hangar_wooden": 680,
-    "tent_hangar": 460,
-    "wooden_barracks_hut": 470,
-    "flight_control_hut": 240,
-    "control_building_brick": 330,
-    "turf_dugout": 130,
-    "soviet_log_shelter": 230,
-    "revetment_fighter": 340,
-    "revetment_twin": 520,
-    "flak_pit_light": 140,
-    "flak_pit_heavy": 220,
-    "windsock": 40,
-    "barbed_wire_fence": 50,
-    "55_gallon_drum": 18,
-    "german_fuel_can": 12,
-    "german_mg_ammo_can": 12,
-    "vehicle_fuel_tank": 28,
-    "bomb_sc250": 22,
+    "hangar": 468,
+    "hangar_camo": 468,
+    "field_hangar_wooden": 746,
+    "tent_hangar": 400,
+    "wooden_barracks_hut": 435,
+    "flight_control_hut": 251,
+    "control_building_brick": 335,
+    "turf_dugout": 147,
+    "soviet_log_shelter": 289,
+    "revetment_fighter": 415,
+    "revetment_twin": 669,
+    "flak_pit_light": 193,
+    "flak_pit_heavy": 303,
+    "windsock": 110,
+    "barbed_wire_fence": 70,
+    "55_gallon_drum": 15,
+    "german_fuel_can": 10,
+    "german_mg_ammo_can": 10,
+    "vehicle_fuel_tank": 16,
+    "bomb_sc250": 16,
     "bomb_fab100": 16,
-    "bomb_fab250": 22,
-    "bomb_fab500": 28,
-    "crate": 18,
-    "small_crate": 12,
-    "crate_random_consumables": 18,
+    "bomb_fab250": 16,
+    "bomb_fab500": 16,
+    "crate": 20,
+    "small_crate": 20,
+    "crate_random_consumables": 20,
+    "pinus_sylvestris": 73,
+    "betula_pendula": 60,
+    "picea_abies": 65,
+    "abies_alba": 65,
 };
 
 type Solid = { x: number; y: number; r: number; id: string };
@@ -281,14 +285,20 @@ function lay_taxi(
         const t = s / steps;
         const along = along0 + (along1 - along0) * t;
         const across = across0 + (across1 - across0) * t;
-        const next_t = Math.min(1, (s + 1) / steps);
-        const ndx = (along0 + (along1 - along0) * next_t) - along;
-        const ndy = (across0 + (across1 - across0) * next_t) - across;
+        // The last tile has no next point. Use the segment direction so it
+        // does not fall back to rotation 0.
+        const dir_t = s < steps ? (s + 1) / steps : (s - 1) / steps;
+        const ndx = (along0 + (along1 - along0) * dir_t) - along;
+        const ndy = (across0 + (across1 - across0) * dir_t) - across;
+        const sign = s < steps ? 1 : -1;
         const world_a = local_to_world(frame.origin, frame.heading, along, across);
         const world_b = local_to_world(frame.origin, frame.heading, along + ndx, across + ndy);
         add_object(
             frame, pick_mixed(ids), "", along, across,
-            track_rotation_along(world_b[0] - world_a[0], world_b[1] - world_a[1])
+            track_rotation_along(
+                sign * (world_b[0] - world_a[0]),
+                sign * (world_b[1] - world_a[1]),
+            )
         );
     }
 }
@@ -349,7 +359,7 @@ function tree_clear(frame: FieldFrame, along: number, across: number): boolean {
         const other = frame.solids[i];
         const dx = coords[0] - other.x;
         const dy = coords[1] - other.y;
-        const need = other.r + 70;
+        const need = other.r + 73 + 16;
         if (dx * dx + dy * dy < need * need) {
             return false;
         }
@@ -402,10 +412,10 @@ function place_revetments(
     const edge = edge_sign * (AIRFIELD_HALF_WIDE - 180);
     let along = -AIRFIELD_HALF_LONG + 700;
     let tries = 0;
-    while (placed.length < count && tries < count * 16) {
+    while (placed.length < count && tries < count * 40) {
         tries += 1;
         const twin = random.random() < twin_chance;
-        const identity = twin ? "revetment_twin" : "revetment_fighter";
+        let identity = twin ? "revetment_twin" : "revetment_fighter";
         const radius = SOLID_RADIUS[identity];
         const set_back = random.random() < 0.35 ? random.randint(80, 260) : 0;
         const jitter_across = edge + edge_sign * (random.randint(-120, 180) + set_back);
@@ -414,10 +424,18 @@ function place_revetments(
             along += random.randint(900, 1400);
             continue;
         }
-        if (try_solid(
+        let placed_here = try_solid(
             frame, identity, identity, jitter_along, jitter_across,
             rotation_facing_field(frame, jitter_along, jitter_across, random.randint(-12, 12))
-        )) {
+        );
+        if (!placed_here && identity === "revetment_twin") {
+            identity = "revetment_fighter";
+            placed_here = try_solid(
+                frame, identity, identity, jitter_along, jitter_across,
+                rotation_facing_field(frame, jitter_along, jitter_across, random.randint(-12, 12))
+            );
+        }
+        if (placed_here) {
             placed.push([jitter_along, jitter_across]);
             if (random.random() < 0.55) {
                 add_object(
@@ -430,12 +448,12 @@ function place_revetments(
             }
             scatter_clutter(
                 frame, "german_mg_ammo_can", "ammo can",
-                jitter_along, jitter_across - edge_sign * 300, random.randint(1, 3), 70
+                jitter_along, jitter_across - edge_sign * (SOLID_RADIUS[identity] + 80), random.randint(1, 3), 70
             );
             if (frame.field_type !== "soviet_strip") {
                 scatter_clutter(
                     frame, "german_fuel_can", "fuel can",
-                    jitter_along + 80, jitter_across - edge_sign * 320, random.randint(2, 4), 80
+                    jitter_along + 80, jitter_across - edge_sign * (SOLID_RADIUS[identity] + 90), random.randint(2, 4), 80
                 );
             }
         }
@@ -469,7 +487,7 @@ function place_light_flak(frame: FieldFrame, count: number): void {
             placed += 1;
             scatter_clutter(
                 frame, "german_mg_ammo_can", "ammo can",
-                spots[i][0] + 180, spots[i][1], random.randint(2, 4), 50
+                spots[i][0] + SOLID_RADIUS["flak_pit_light"] + 50, spots[i][1], random.randint(2, 4), 50
             );
         }
     }
@@ -481,26 +499,28 @@ function place_heavy_battery(frame: FieldFrame, along: number, across: number): 
         frame, "flight_control_hut", "fire control post",
         along, across, rotation_facing_field(frame, along, across, 0)
     );
+    let placed_pits = 0;
     for (let i = 0; i < pits; i++) {
-        const ang = (i / pits) * Math.PI * 2 + random.uniform(-0.12, 0.12);
-        const rad = random.uniform(520, 680);
-        if (!try_solid(
-            frame, "flak_pit_heavy", "heavy flak pit",
-            along + Math.cos(ang) * rad,
-            across + Math.sin(ang) * rad,
-            random.choice(TILE_ROTS),
-        )) {
-            try_solid(
+        let pit_placed = false;
+        let ang = (i / pits) * Math.PI * 2;
+        let rad = 820;
+        for (let attempt = 0; attempt < 8 && !pit_placed; attempt++) {
+            ang = ((i + attempt * 0.35) / pits) * Math.PI * 2 + random.uniform(-0.12, 0.12);
+            rad = random.uniform(760, 980);
+            pit_placed = try_solid(
                 frame, "flak_pit_heavy", "heavy flak pit",
-                along + Math.cos(ang) * (rad + 180),
-                across + Math.sin(ang) * (rad + 180),
+                along + Math.cos(ang) * rad,
+                across + Math.sin(ang) * rad,
                 random.choice(TILE_ROTS),
             );
         }
+        if (pit_placed) {
+            placed_pits += 1;
+        }
         scatter_clutter(
             frame, "german_mg_ammo_can", "ammo can",
-            along + Math.cos(ang) * (rad + 220),
-            across + Math.sin(ang) * (rad + 220),
+            along + Math.cos(ang) * (rad + SOLID_RADIUS["flak_pit_heavy"] + 40),
+            across + Math.sin(ang) * (rad + SOLID_RADIUS["flak_pit_heavy"] + 40),
             random.randint(2, 3), 50
         );
     }
@@ -865,7 +885,7 @@ function generate_soviet_strip(frame: FieldFrame): void {
             place_trees_behind(frame, jitter_along, jitter_across, random.randint(2, 5));
             scatter_clutter(
                 frame, "german_mg_ammo_can", "ammo can",
-                jitter_along, jitter_across - shelter_sign * 220, random.randint(1, 3), 60
+                jitter_along, jitter_across - shelter_sign * (SOLID_RADIUS["soviet_log_shelter"] + 80), random.randint(1, 3), 60
             );
             placed += 1;
         }
