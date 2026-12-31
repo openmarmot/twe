@@ -311,6 +311,48 @@ test("every generated airport has a dirt road from the main road to the field", 
     }
 });
 
+test("airport centers and runway headings vary and stay inside the map", () => {
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const headings = new Set<number>();
+    const map_half = 24000;
+    for (let seed = 1; seed <= 36; seed++) {
+        random.seed(seed * 31);
+        const objects = map_generator.generate_map(["airport"], "german", "luftwaffe_forward");
+        const area = objects.find((o) => o.world_builder_identity === "world_area_airport" && o.name === "airport");
+        assert.ok(area);
+        xs.push(area.world_coords[0]);
+        ys.push(area.world_coords[1]);
+        const box = collect_airport_boxes(objects)[0];
+        assert.ok(box.min_x >= -map_half && box.max_x <= map_half);
+        assert.ok(box.min_y >= -map_half && box.max_y <= map_half);
+        const strip = objects.filter((o) => String(o.world_builder_identity).startsWith("airfield_worn_track"));
+        assert.ok(strip.length >= 2);
+        let best = strip[0];
+        let far = strip[0];
+        let best_d = -1;
+        for (let i = 0; i < strip.length; i++) {
+            for (let j = i + 1; j < strip.length; j++) {
+                const d = math_2d.get_distance(strip[i].world_coords, strip[j].world_coords);
+                if (d > best_d) {
+                    best_d = d;
+                    best = strip[i];
+                    far = strip[j];
+                }
+            }
+        }
+        const heading = Math.round(math_2d.get_rotation(best.world_coords, far.world_coords) / 15) * 15;
+        headings.add(((heading % 180) + 180) % 180);
+    }
+    const span_x = Math.max(...xs) - Math.min(...xs);
+    const span_y = Math.max(...ys) - Math.min(...ys);
+    assert.ok(span_x > 12000, "airport x positions stayed bunched: " + span_x);
+    assert.ok(span_y > 12000, "airport y positions stayed bunched: " + span_y);
+    assert.ok(Math.min(...xs) < -8000 || Math.max(...xs) > 8000);
+    assert.ok(Math.min(...ys) < -8000 || Math.max(...ys) > 8000);
+    assert.ok(headings.size >= 4, "runway headings did not vary: " + [...headings].join(","));
+});
+
 test("generated airport maps keep towns off the new footprint and spawn several areas", () => {
     const objects = map_generator.generate_map(["airport"], "german", "luftwaffe_forward");
     const boxes = collect_airport_boxes(objects);
@@ -396,12 +438,12 @@ test("revetment openings and hangar doors face the field center", () => {
                 continue;
             }
             const long_axis = math_2d.get_vector_rotation([0, 1], obj.rotation);
-            // Runway is along the field heading. Heading 0 or 90 is stored
-            // only on the tiles, so accept a long axis parallel to either
-            // world axis: the generator only uses those two headings.
-            const along_x = Math.abs(long_axis[0]) > Math.abs(long_axis[1]);
-            const along_y = Math.abs(long_axis[1]) > Math.abs(long_axis[0]);
-            assert.equal(along_x || along_y, true);
+            const landing = objects.find((item) => item.world_builder_identity === "landing_t");
+            assert.ok(landing);
+            const rad = landing.rotation * Math.PI / 180;
+            const runway = [Math.cos(rad), Math.sin(rad)];
+            const cross = Math.abs(long_axis[0] * runway[1] - long_axis[1] * runway[0]);
+            assert.ok(cross < 0.2, field_type + " barracks are not parallel to the runway");
         }
     }
 });

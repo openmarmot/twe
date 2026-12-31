@@ -349,8 +349,9 @@ function lay_concrete_apron(
 }
 
 function barracks_rotation(frame: FieldFrame): number {
-    // Long axis is sprite +X. Keep that axis parallel to the runway.
-    return math_2d.get_normalized_angle(frame.heading);
+    // Sprite +X maps to [cos(r), -sin(r)]. The runway runs along
+    // [cos(heading), sin(heading)], so the hut rotation is the negative heading.
+    return math_2d.get_normalized_angle(-frame.heading);
 }
 
 function tree_clear(frame: FieldFrame, along: number, across: number): boolean {
@@ -938,7 +939,7 @@ export function generate_map_area_airport(
 
     const frame: FieldFrame = {
         origin: [world_coords[0], world_coords[1]],
-        heading: random.choice([0, 90]),
+        heading: random.randint(0, 359),
         objects: [],
         solids: [],
         field_type: field_type,

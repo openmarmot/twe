@@ -280,6 +280,26 @@ export function generate_clutter(map_objects: any[], corridors: any[] = []): any
     return clutter;
 }
 
+function pick_airport_coords(avoid: number[][], world_size: number): number[] {
+    // Keep the whole keep-out box inside the map. Measured boxes reach about
+    // 7200 from the field center, so 9000 leaves a margin inside world_size.
+    const limit = Math.max(2000, world_size - 9000);
+    for (let attempt = 0; attempt < 80; attempt++) {
+        const coords = [random.randint(-limit, limit), random.randint(-limit, limit)];
+        let clear = true;
+        for (let i = 0; i < avoid.length; i++) {
+            if (math_2d.get_distance(coords, avoid[i]) < 7000) {
+                clear = false;
+                break;
+            }
+        }
+        if (clear) {
+            return coords;
+        }
+    }
+    return [random.randint(-limit, limit), random.randint(-limit, limit)];
+}
+
 export function generate_map(
     map_areas: any[], defending_faction: any = null, airfield_type: any = null
 ): any[] {
@@ -305,11 +325,16 @@ export function generate_map(
     );
     const towns = [];
     const rail_yards = [];
+    const placed_area_coords = [];
     for (let ai = 0; ai < map_areas.length; ai++) {
         const map_area = map_areas[ai];
         if (map_area === "airport") {
+            // Airport centers are independent of the main road, which is laid
+            // afterward. Keep the keep-out box inside the map half-extent.
+            const airport_coords = pick_airport_coords(placed_area_coords, world_size);
+            placed_area_coords.push(airport_coords);
             const generated = generate_map_area_airport(
-                py_list_pop(coord_list), "airport", defending_faction, airfield_type
+                airport_coords, "airport", defending_faction, airfield_type
             );
             for (let i = 0; i < generated.length; i++) {
                 map_objects.push(generated[i]);
@@ -320,6 +345,7 @@ export function generate_map(
                 map_objects.push(generated[i]);
                 if (generated[i].world_builder_identity === "world_area_rail_yard") {
                     rail_yards.push(generated[i]);
+                    placed_area_coords.push(generated[i].world_coords);
                 }
             }
         } else if (map_area === "town") {
@@ -328,6 +354,7 @@ export function generate_map(
                 map_objects.push(generated[i]);
                 if (generated[i].world_builder_identity === "world_area_town") {
                     towns.push(generated[i]);
+                    placed_area_coords.push(generated[i].world_coords);
                 }
             }
         }
