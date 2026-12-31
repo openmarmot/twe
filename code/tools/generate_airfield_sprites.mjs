@@ -1547,37 +1547,55 @@ function generate_turf_dugout() {
     return pair;
 }
 
-function generate_ground_tile(kind) {
-    const size = kind === "airfield_gravel" ? 160 : 80;
+const GROUND_TILE = 512;
+const GROUND_VARIANTS = ["", "_b", "_c"];
+
+function ground_noise(x, y, size, scale, seed, octaves) {
+    return fbm_wrap(x * scale, y * scale, size * scale, seed, octaves);
+}
+
+function generate_ground_tile(kind, variant) {
+    const size = GROUND_TILE;
     const canvas = new Canvas(size, size);
+    const seed = 310 + variant * 29
+        + (kind === "airfield_grass" ? 0 : kind === "airfield_worn_track" ? 70 : 140);
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
             let c;
             if (kind === "airfield_grass") {
-                const n = fbm_wrap(x * 0.07, y * 0.07, size * 0.07, 131, 4);
-                c = mix(PAL.grass_dark, PAL.grass_light, n);
-                const pass = Math.sin((y / size) * Math.PI * 2);
-                c = shade(c, pass * 0.018);
-                if (hash2(x, y, 132) > 0.96) {
-                    c = mix(c, PAL.dirt, 0.18);
-                }
+                const mid = ground_noise(x, y, size, 0.070, seed, 3);
+                const fine = ground_noise(x, y, size, 0.190, seed + 9, 2);
+                const grain = ground_noise(x, y, size, 0.420, seed + 4, 2);
+                const t = clamp(
+                    0.50 + (mid - 0.5) * 0.42 + (fine - 0.5) * 0.38 + (grain - 0.5) * 0.22,
+                    0.22,
+                    0.78,
+                );
+                c = mix([72, 82, 54], [94, 102, 68], t);
             } else if (kind === "airfield_worn_track") {
-                const n = fbm_wrap(x * 0.08, y * 0.06, size * 0.08, 141, 4);
-                const edge = fbm_wrap(x * 0.05, y * 0.05, size * 0.05, 143, 3);
-                const dirt = mix(PAL.dirt, PAL.dirt_dark, n);
-                const grass = mix(PAL.grass_dark, PAL.grass, n);
-                const blend = clamp((edge - 0.34) * 1.8, 0, 1);
-                c = mix(grass, dirt, blend);
-                const rut = fbm_wrap(x * 0.04, y * 0.11, size * 0.04, 144, 2);
-                if (blend > 0.6 && rut > 0.62) {
-                    c = shade(c, -0.05);
+                const mid = ground_noise(x, y, size, 0.075, seed, 3);
+                const fine = ground_noise(x, y, size, 0.200, seed + 8, 2);
+                const grain = ground_noise(x, y, size, 0.440, seed + 3, 2);
+                const t = clamp(
+                    0.50 + (mid - 0.5) * 0.40 + (fine - 0.5) * 0.36 + (grain - 0.5) * 0.22,
+                    0.22,
+                    0.78,
+                );
+                c = mix([100, 84, 62], [126, 108, 80], t);
+                const grass_n = ground_noise(x, y, size, 0.160, seed + 12, 2);
+                if (grass_n > 0.70) {
+                    c = mix(c, [86, 94, 62], Math.min(0.16, (grass_n - 0.70) * 0.7));
                 }
             } else {
-                const n = fbm_wrap(x * 0.09, y * 0.09, size * 0.09, 151, 4);
-                c = mix(PAL.gravel, PAL.gravel_dark, n);
-                if (hash2(x, y, 152) > 0.88) {
-                    c = shade(c, (hash2(x, y, 153) - 0.5) * 0.2);
-                }
+                const mid = ground_noise(x, y, size, 0.090, seed, 3);
+                const fine = ground_noise(x, y, size, 0.240, seed + 10, 2);
+                const grain = ground_noise(x, y, size, 0.520, seed + 6, 2);
+                const t = clamp(
+                    0.50 + (mid - 0.5) * 0.32 + (fine - 0.5) * 0.40 + (grain - 0.5) * 0.28,
+                    0.22,
+                    0.78,
+                );
+                c = mix([106, 102, 92], [134, 128, 114], t);
             }
             canvas.set(x, y, c, 255);
         }
@@ -1619,9 +1637,11 @@ function main() {
     const trench = generate_slit_trench();
     write_single("slit_trench", trench.canvas);
     write_single("barbed_wire_fence", generate_barbed_wire_fence().canvas);
-    write_single("airfield_grass", generate_ground_tile("airfield_grass").canvas);
-    write_single("airfield_worn_track", generate_ground_tile("airfield_worn_track").canvas);
-    write_single("airfield_gravel", generate_ground_tile("airfield_gravel").canvas);
+    for (const kind of ["airfield_grass", "airfield_worn_track", "airfield_gravel"]) {
+        for (let variant = 0; variant < GROUND_VARIANTS.length; variant++) {
+            write_single(kind + GROUND_VARIANTS[variant], generate_ground_tile(kind, variant).canvas);
+        }
+    }
 }
 
 main();

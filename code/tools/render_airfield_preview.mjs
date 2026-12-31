@@ -346,6 +346,74 @@ function tile_fill(sheet, img, x0, y0, cols, rows) {
     }
 }
 
+function hash_pick(col, row, seed) {
+    let n = Math.imul(col + 3, 374761393) + Math.imul(row + 7, 668265263) + Math.imul(seed, 1274126177);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return (n ^ (n >>> 16)) >>> 0;
+}
+
+function rotate_square(img, turns) {
+    const t = ((turns % 4) + 4) % 4;
+    if (t === 0) {
+        return img;
+    }
+    const out = { w: img.w, h: img.h, rgba: Buffer.alloc(img.w * img.h * 4) };
+    for (let y = 0; y < img.h; y++) {
+        for (let x = 0; x < img.w; x++) {
+            let sx = x;
+            let sy = y;
+            if (t === 1) {
+                sx = y;
+                sy = img.h - 1 - x;
+            } else if (t === 2) {
+                sx = img.w - 1 - x;
+                sy = img.h - 1 - y;
+            } else {
+                sx = img.w - 1 - y;
+                sy = x;
+            }
+            const di = (y * img.w + x) * 4;
+            const si = (sy * img.w + sx) * 4;
+            img.rgba.copy(out.rgba, di, si, si + 4);
+        }
+    }
+    return out;
+}
+
+function tile_fill_mixed(sheet, variants, x0, y0, cols, rows, seed, mix_tiles) {
+    for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+            const pick = mix_tiles ? hash_pick(col, row, seed) : 0;
+            const img = variants[pick % variants.length];
+            const turns = mix_tiles ? (hash_pick(col, row, seed + 19) % 4) : 0;
+            sheet.blit(rotate_square(img, turns), x0 + col * img.w, y0 + row * img.h);
+        }
+    }
+}
+
+function blit_patch_scaled(sheet, variants, x0, y0, cols, rows, seed, mix_tiles, scale) {
+    const tile = variants[0].w;
+    const patch = {
+        w: cols * tile,
+        h: rows * tile,
+        rgba: Buffer.alloc(cols * tile * rows * tile * 4),
+    };
+    const tmp = new Sheet(patch.w, patch.h);
+    tile_fill_mixed(tmp, variants, 0, 0, cols, rows, seed, mix_tiles);
+    patch.rgba = tmp.rgba;
+    const dw = Math.round(patch.w * scale);
+    const dh = Math.round(patch.h * scale);
+    for (let y = 0; y < dh; y++) {
+        for (let x = 0; x < dw; x++) {
+            const sx = Math.min(patch.w - 1, Math.floor(x / scale));
+            const sy = Math.min(patch.h - 1, Math.floor(y / scale));
+            const si = (sy * patch.w + sx) * 4;
+            sheet.blend(x0 + x, y0 + y, patch.rgba[si], patch.rgba[si + 1], patch.rgba[si + 2], 255);
+        }
+    }
+    return [dw, dh];
+}
+
 function main() {
     const buildings = [
         ["field_hangar_wooden", "WOODEN FIELD HANGAR"],
@@ -377,7 +445,11 @@ function main() {
     sprites.barrel = load("code/images/barrel.png");
     sprites.crate = load("code/images/crate.png");
     sprites.airfield_grass = load("code/images/airfield_grass.png");
+    sprites.airfield_grass_b = load("code/images/airfield_grass_b.png");
+    sprites.airfield_grass_c = load("code/images/airfield_grass_c.png");
     sprites.airfield_worn_track = load("code/images/airfield_worn_track.png");
+    sprites.airfield_worn_track_b = load("code/images/airfield_worn_track_b.png");
+    sprites.airfield_worn_track_c = load("code/images/airfield_worn_track_c.png");
     sprites.flight_control_hut_outside = sprites.flight_control_hut_outside;
     sprites.landing_t = load("code/images/landing_t.png");
     sprites.windsock = load("code/images/windsock.png");
@@ -430,10 +502,10 @@ function main() {
     draw_text(vignette, "LUFTWAFFE FORWARD FIELD CORNER", 28, 18, 3);
     const vx = 28;
     const vy = 52;
-    tile_fill(vignette, sprites.airfield_grass, vx, vy, 21, 15);
-    for (let i = 0; i < 12; i++) {
-        vignette.blit(sprites.airfield_worn_track, vx + 80 + i * 80, vy + 1040);
-    }
+    const grass_variants = [sprites.airfield_grass, sprites.airfield_grass_b, sprites.airfield_grass_c];
+    const track_variants = [sprites.airfield_worn_track, sprites.airfield_worn_track_b, sprites.airfield_worn_track_c];
+    tile_fill_mixed(vignette, grass_variants, vx, vy, 4, 3, 41, true);
+    tile_fill_mixed(vignette, track_variants, vx + 80, vy + 1040, 3, 1, 43, true);
     vignette.blit(sprites.tree, vx + 24, vy + 24);
     vignette.blit(sprites.tree, vx + 120, vy + 16);
     vignette.blit(sprites.tree, vx + 210, vy + 36);
@@ -466,7 +538,9 @@ function main() {
     sprites.barbed_wire_fence = load("code/images/barbed_wire_fence.png");
     sprites.slit_trench = load("code/images/slit_trench.png");
     sprites.airfield_gravel = load("code/images/airfield_gravel.png");
-    const zoom = new Sheet(1600, 2600);
+    sprites.airfield_gravel_b = load("code/images/airfield_gravel_b.png");
+    sprites.airfield_gravel_c = load("code/images/airfield_gravel_c.png");
+    const zoom = new Sheet(1600, 3200);
     draw_text(zoom, "AIRFIELD SMALL PROPS  2X CROP", 28, 20, 3);
     let zy = 60;
     let zx = 28;
@@ -474,19 +548,39 @@ function main() {
     for (let i = 0; i < zoom_items.length; i++) {
         const [name, label] = zoom_items[i];
         const img = sprites[name];
-        const zw = img.w * 2;
-        const zh = img.h * 2;
+        const zoom_scale = img.w >= 512 ? 1 : 2;
+        const zw = img.w * zoom_scale;
+        const zh = img.h * zoom_scale;
         if (zx + zw > 1560) {
             zx = 28;
             zy += row_h + 36;
             row_h = 0;
         }
         draw_text(zoom, label, zx, zy, 2);
-        zoom.blit_scaled(img, zx, zy + 20, 2);
+        zoom.blit_scaled(img, zx, zy + 20, zoom_scale);
         zx += zw + 28;
         row_h = Math.max(row_h, zh + 20);
     }
     write_preview("airfield_props_preview_2x.png", zoom.w, zoom.h, zoom.rgba);
+
+    const gravel_variants = [sprites.airfield_gravel, sprites.airfield_gravel_b, sprites.airfield_gravel_c];
+    const ground = new Sheet(2140, 3280);
+    draw_text(ground, "AIRFIELD GROUND TILES  8X8 PATCH", 28, 20, 3);
+    draw_text(ground, "LEFT SINGLE TILE    RIGHT MIXED VARIANTS AND ROTATION", 28, 50, 2);
+    const ground_rows = [
+        ["GRASS", grass_variants, 51],
+        ["WORN TRACK", track_variants, 53],
+        ["GRAVEL", gravel_variants, 55],
+    ];
+    let gy = 82;
+    for (const [label, variants, seed] of ground_rows) {
+        draw_text(ground, label + " SINGLE", 28, gy, 2);
+        draw_text(ground, label + " MIXED", 1100, gy, 2);
+        blit_patch_scaled(ground, variants, 28, gy + 22, 8, 8, seed, false, 0.5);
+        blit_patch_scaled(ground, variants, 1100, gy + 22, 8, 8, seed, true, 0.5);
+        gy += 1060;
+    }
+    write_preview("airfield_ground_tiles_preview.png", ground.w, ground.h, ground.rgba);
 }
 
 main();

@@ -40,8 +40,14 @@ const STATIC_WITH_IMAGE = [
     "slit_trench",
     "barbed_wire_fence",
     "airfield_grass",
+    "airfield_grass_b",
+    "airfield_grass_c",
     "airfield_worn_track",
+    "airfield_worn_track_b",
+    "airfield_worn_track_c",
     "airfield_gravel",
+    "airfield_gravel_b",
+    "airfield_gravel_c",
 ];
 
 after(() => {
@@ -119,6 +125,32 @@ function decode_png(file_path: string): { w: number, h: number, rgba: Buffer } {
 
 function pixel_alpha(img: { w: number, rgba: Buffer }, px: number, py: number): number {
     return img.rgba[(Math.round(py) * img.w + Math.round(px)) * 4 + 3];
+}
+
+function pixel_rgb(img: { w: number, rgba: Buffer }, x: number, y: number): number[] {
+    const i = (y * img.w + x) * 4;
+    return [img.rgba[i], img.rgba[i + 1], img.rgba[i + 2]];
+}
+
+function rgb_delta(a: number[], b: number[]): number {
+    return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+}
+
+function assert_tile_seamless(file_path: string): void {
+    const img = decode_png(file_path);
+    let seam = 0;
+    let interior = 0;
+    for (let y = 0; y < img.h; y++) {
+        seam += rgb_delta(pixel_rgb(img, 0, y), pixel_rgb(img, img.w - 1, y));
+        interior += rgb_delta(pixel_rgb(img, 1, y), pixel_rgb(img, 0, y));
+    }
+    for (let x = 0; x < img.w; x++) {
+        seam += rgb_delta(pixel_rgb(img, x, 0), pixel_rgb(img, x, img.h - 1));
+        interior += rgb_delta(pixel_rgb(img, x, 1), pixel_rgb(img, x, 0));
+    }
+    const samples = img.w + img.h;
+    assert.ok(seam / samples < 18, file_path + " wrap seam is too sharp");
+    assert.ok(seam / samples <= interior / samples + 8, file_path + " wrap seam exceeds interior contrast");
 }
 
 function first_opaque_from_top(img: { w: number, h: number, rgba: Buffer }, px: number): number {
@@ -462,18 +494,25 @@ test("camo net, landing T, and ground tiles have no collision", () => {
     assert.equal(landing.collision, false);
     assert.equal(landing.is_ground_texture, true);
 
-    const grass = png_info(path.join(ROOT, "code", "images", "airfield_grass.png"));
-    const track = png_info(path.join(ROOT, "code", "images", "airfield_worn_track.png"));
-    const gravel = png_info(path.join(ROOT, "code", "images", "airfield_gravel.png"));
-    assert.equal(grass.w, 80);
-    assert.equal(track.w, 80);
-    assert.equal(gravel.w, 160);
-    assert.equal(gravel.h, 160);
-
-    for (const identity of ["airfield_grass", "airfield_worn_track", "airfield_gravel"]) {
+    const ground_ids = [
+        "airfield_grass",
+        "airfield_grass_b",
+        "airfield_grass_c",
+        "airfield_worn_track",
+        "airfield_worn_track_b",
+        "airfield_worn_track_c",
+        "airfield_gravel",
+        "airfield_gravel_b",
+        "airfield_gravel_c",
+    ];
+    for (const identity of ground_ids) {
+        const info = png_info(path.join(ROOT, "code", "images", identity + ".png"));
+        assert.equal(info.w, 512);
+        assert.equal(info.h, 512);
         const tile = world_builder.spawn_object(world, [0, 0], identity, false);
         assert.equal(tile.collision, false);
         assert.equal(tile.is_ground_texture, true);
+        assert_tile_seamless(path.join(ROOT, "code", "images", identity + ".png"));
     }
 });
 

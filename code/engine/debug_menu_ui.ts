@@ -184,9 +184,15 @@ export const GROUND_SPAWNS = [
     { id: "meadow_patch", title: "Meadow Patch", identity: "meadow_patch", dx: 80 },
     { id: "grass_tuft", title: "Grass Tuft", identity: "grass_tuft", dx: 40 },
     { id: "low_scrub", title: "Low Scrub", identity: "low_scrub", dx: 40 },
-    { id: "airfield_grass", title: "Airfield Grass", identity: "airfield_grass", dx: 50 },
-    { id: "airfield_worn_track", title: "Worn Track", identity: "airfield_worn_track", dx: 50 },
-    { id: "airfield_gravel", title: "Airfield Gravel", identity: "airfield_gravel", dx: 50 },
+    { id: "airfield_grass", title: "Airfield Grass", identity: "airfield_grass", dx: 270 },
+    { id: "airfield_grass_b", title: "Airfield Grass B", identity: "airfield_grass_b", dx: 270 },
+    { id: "airfield_grass_c", title: "Airfield Grass C", identity: "airfield_grass_c", dx: 270 },
+    { id: "airfield_worn_track", title: "Worn Track", identity: "airfield_worn_track", dx: 270 },
+    { id: "airfield_worn_track_b", title: "Worn Track B", identity: "airfield_worn_track_b", dx: 270 },
+    { id: "airfield_worn_track_c", title: "Worn Track C", identity: "airfield_worn_track_c", dx: 270 },
+    { id: "airfield_gravel", title: "Airfield Gravel", identity: "airfield_gravel", dx: 270 },
+    { id: "airfield_gravel_b", title: "Airfield Gravel B", identity: "airfield_gravel_b", dx: 270 },
+    { id: "airfield_gravel_c", title: "Airfield Gravel C", identity: "airfield_gravel_c", dx: 270 },
 ];
 
 export const AIRFIELD_SPAWNS = [

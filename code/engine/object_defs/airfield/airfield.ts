@@ -292,7 +292,19 @@ export const barbed_wire_fence = make_static(
 export const airfield_grass = make_ground(
     "airfield_grass",
     "airfield grass",
-    "Mowed airfield grass with faint mower banding",
+    "Mowed airfield grass with subtle organic variation",
+);
+
+export const airfield_grass_b = make_ground(
+    "airfield_grass_b",
+    "airfield grass",
+    "Mowed airfield grass with subtle organic variation",
+);
+
+export const airfield_grass_c = make_ground(
+    "airfield_grass_c",
+    "airfield grass",
+    "Mowed airfield grass with subtle organic variation",
 );
 
 export const airfield_worn_track = make_ground(
@@ -301,8 +313,32 @@ export const airfield_worn_track = make_ground(
     "A worn dirt takeoff and taxi track",
 );
 
+export const airfield_worn_track_b = make_ground(
+    "airfield_worn_track_b",
+    "worn takeoff track",
+    "A worn dirt takeoff and taxi track",
+);
+
+export const airfield_worn_track_c = make_ground(
+    "airfield_worn_track_c",
+    "worn takeoff track",
+    "A worn dirt takeoff and taxi track",
+);
+
 export const airfield_gravel = make_ground(
     "airfield_gravel",
+    "airfield gravel",
+    "Rolled sand and gravel for a Soviet strip",
+);
+
+export const airfield_gravel_b = make_ground(
+    "airfield_gravel_b",
+    "airfield gravel",
+    "Rolled sand and gravel for a Soviet strip",
+);
+
+export const airfield_gravel_c = make_ground(
+    "airfield_gravel_c",
     "airfield gravel",
     "Rolled sand and gravel for a Soviet strip",
 );
