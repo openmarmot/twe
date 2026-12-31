@@ -1,7 +1,7 @@
 import { WorldObject } from "../../world_object.js";
 import { AIBuilding } from "../../../ai/ai_building.js";
 import { register_object } from "../../object_registry.js";
-import { add_polyline_circles } from "./building_collision.js";
+import { add_sprite_polyline_circles } from "./building_collision.js";
 
 export const create = register_object("ruined_factory")(function create(world: any, world_coords: any): any {
     void world_coords;
@@ -10,15 +10,15 @@ export const create = register_object("ruined_factory")(function create(world: a
     );
     z.name = "ruined factory";
     z.description = "A shell-damaged industrial hall";
-    z.collision_radius = 272;
+    z.collision_radius = 304;
     z.weight = 10000;
     z.is_building = true;
     const hw = 241.8;
     const hh = 145.1;
-    add_polyline_circles(z, [[-hw, -hh], [hw * 0.42, -hh]], 18);
-    add_polyline_circles(z, [[-hw, -hh], [-hw, hh]], 18);
-    add_polyline_circles(z, [[-hw, hh], [hw * 0.18, hh]], 18);
-    add_polyline_circles(z, [[hw, -hh * 0.35], [hw, hh * 0.22]], 18);
-    add_polyline_circles(z, [[hw * 0.55, -hh], [hw, -hh]], 16);
+    add_sprite_polyline_circles(z, [[-hw, -hh], [hw * 0.42, -hh]], 18);
+    add_sprite_polyline_circles(z, [[-hw, -hh], [-hw, hh]], 18);
+    add_sprite_polyline_circles(z, [[-hw, hh], [hw * 0.18, hh]], 18);
+    add_sprite_polyline_circles(z, [[hw, -hh * 0.35], [hw, hh * 0.22]], 18);
+    add_sprite_polyline_circles(z, [[hw * 0.55, -hh], [hw, -hh]], 16);
     return z;
 });

@@ -133,7 +133,7 @@ test("overhanging building collision lookups still see wings in neighbor squares
     assert.equal(occupant.grid_square === hangar.grid_square, false);
     assert.equal(occupant.ai.in_building, true);
 
-    const shot = world_builder.spawn_object(world, [1125, 500], "projectile", false);
+    const shot = world_builder.spawn_object(world, [1288, 500], "projectile", false);
     world.add_object(shot);
     const objects = world.grid_manager.get_projectile_collision_objects(shot);
     assert.equal(objects.includes(hangar), true);
@@ -142,7 +142,7 @@ test("overhanging building collision lookups still see wings in neighbor squares
 
     const hall = world_builder.spawn_object(world, [900, 2500], "factory_hall", false);
     world.add_object(hall);
-    const hall_shot = world_builder.spawn_object(world, [1060, 2500], "projectile", false);
+    const hall_shot = world_builder.spawn_object(world, [1188, 2500], "projectile", false);
     world.add_object(hall_shot);
     const hall_objects = world.grid_manager.get_projectile_collision_objects(hall_shot);
     assert.equal(hall_objects.includes(hall), true);

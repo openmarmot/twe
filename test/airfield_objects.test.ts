@@ -572,8 +572,12 @@ test("hangar_camo keeps hangar sprite size and uses sprite-aligned walls", () =>
     assert.equal(collide_sprite(camo, camo_png, camo_png.w / 2, camo_png.h / 2), false);
     assert.equal(collide_sprite(camo, camo_png, camo_png.w / 2, camo_png.h / 2 - 230), true);
     assert.equal(collide_sprite(camo, camo_png, camo_png.w / 2 - 385, camo_png.h / 2), true);
-    // Original hangar still stores unswapped extents; camo hangar does not copy that.
-    assert.notEqual(camo.bounding_circles[0][0][0], hangar.bounding_circles[0][0][0]);
+    hangar.rotation_angle = 0;
+    assert.equal(collide_sprite(hangar, hangar_png, hangar_png.w / 2, hangar_png.h / 2), false);
+    assert.equal(collide_sprite(hangar, hangar_png, hangar_png.w / 2, hangar_png.h / 2 - 230), true);
+    assert.equal(collide_sprite(hangar, hangar_png, hangar_png.w / 2 - 385, hangar_png.h / 2), true);
+    assert.equal(camo.bounding_circles[0][0][0], hangar.bounding_circles[0][0][0]);
+    assert.equal(camo.bounding_circles[0][0][1], hangar.bounding_circles[0][0][1]);
 
     const hangar_inside = decode_png(path.join(ROOT, "code", "images", "hangar_inside.png"));
     const camo_inside = decode_png(path.join(ROOT, "code", "images", "hangar_camo_inside.png"));
