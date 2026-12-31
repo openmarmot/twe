@@ -1043,11 +1043,21 @@ export function collect_airport_boxes(map_objects: any[]): AirportBox[] {
 
 export function airfield_building_side_point(map_objects: any[], box: AirportBox): number[] {
     // Prefer a hangar / shelter / control building as the road join.
-    const prefer = [
-        "hangar", "hangar_camo", "field_hangar_wooden", "tent_hangar",
-        "control_building_brick", "flight_control_hut", "soviet_log_shelter",
-        "wooden_barracks_hut",
-    ];
+    // Soviet strips have no hangars, so the road ends on the shelter or dugout side.
+    let soviet = false;
+    for (let i = 0; i < map_objects.length; i++) {
+        const id = map_objects[i].world_builder_identity;
+        if (id === "soviet_log_shelter" || id === "turf_dugout") {
+            soviet = true;
+            break;
+        }
+    }
+    const prefer = soviet
+        ? ["turf_dugout", "soviet_log_shelter", "flight_control_hut"]
+        : [
+            "hangar", "hangar_camo", "field_hangar_wooden", "tent_hangar",
+            "control_building_brick", "flight_control_hut", "wooden_barracks_hut",
+        ];
     for (let p = 0; p < prefer.length; p++) {
         for (let i = 0; i < map_objects.length; i++) {
             if (map_objects[i].world_builder_identity !== prefer[p]) {

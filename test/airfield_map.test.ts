@@ -238,6 +238,79 @@ test("defending faction picks the matching field type", () => {
     assert.ok(german.has("luftwaffe_forward"));
 });
 
+function dirt_road_identity(id: string): boolean {
+    return id === "dirt_road" || id === "dirt_road_end" || id === "dirt_road_join"
+        || id === "dirt_road_t" || id === "dirt_road_cross";
+}
+
+test("every generated airport has a dirt road from the main road to the field", () => {
+    const types = ["luftwaffe_forward", "fliegerhorst", "soviet_strip"];
+    for (let t = 0; t < types.length; t++) {
+        const faction = types[t] === "soviet_strip" ? "soviet" : "german";
+        const objects = map_generator.generate_map(["airport"], faction, types[t]);
+        const mains = objects.filter((o) =>
+            o.world_builder_identity === "main_road"
+            || o.world_builder_identity === "main_road_end"
+            || o.world_builder_identity === "main_road_t"
+            || o.world_builder_identity === "main_road_cross"
+        );
+        const dirt = objects.filter((o) => dirt_road_identity(o.world_builder_identity));
+        assert.ok(mains.length > 0, types[t] + " has no main road");
+        assert.ok(dirt.length >= 3, types[t] + " has no dirt access road");
+        let start = -1;
+        for (let i = 0; i < dirt.length; i++) {
+            for (let m = 0; m < mains.length; m++) {
+                if (math_2d.get_distance(dirt[i].world_coords, mains[m].world_coords) < 260) {
+                    start = i;
+                    break;
+                }
+            }
+            if (start >= 0) {
+                break;
+            }
+        }
+        assert.ok(start >= 0, types[t] + " dirt road does not meet the main road");
+        const seen = new Set<number>();
+        const queue = [start];
+        seen.add(start);
+        while (queue.length > 0) {
+            const i = queue.pop() as number;
+            for (let j = 0; j < dirt.length; j++) {
+                if (seen.has(j)) {
+                    continue;
+                }
+                if (math_2d.get_distance(dirt[i].world_coords, dirt[j].world_coords) < 280) {
+                    seen.add(j);
+                    queue.push(j);
+                }
+            }
+        }
+        const box = collect_airport_boxes(objects)[0];
+        let reached = false;
+        for (const index of seen) {
+            const c = dirt[index].world_coords;
+            if (
+                c[0] >= box.min_x - 200 && c[0] <= box.max_x + 200
+                && c[1] >= box.min_y - 200 && c[1] <= box.max_y + 200
+            ) {
+                reached = true;
+                break;
+            }
+        }
+        assert.equal(reached, true, types[t] + " dirt road does not reach the airfield");
+        const landing = objects.filter((o) => {
+            const id = o.world_builder_identity;
+            return id.startsWith("airfield_") || id === "concrete_square";
+        });
+        for (const index of seen) {
+            for (let i = 0; i < landing.length; i++) {
+                const dist = math_2d.get_distance(dirt[index].world_coords, landing[i].world_coords);
+                assert.ok(dist > 160, types[t] + " dirt road runs onto the landing ground");
+            }
+        }
+    }
+});
+
 test("generated airport maps keep towns off the new footprint and spawn several areas", () => {
     const objects = map_generator.generate_map(["airport"], "german", "luftwaffe_forward");
     const boxes = collect_airport_boxes(objects);
