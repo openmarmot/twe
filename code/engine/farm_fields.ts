@@ -58,6 +58,7 @@ const BUILDING_IDS = [
     "flight_control_hut",
     "control_building_brick",
     "turf_dugout",
+    "soviet_log_shelter",
 ];
 
 function is_building_identity(identity: any): boolean {

@@ -5,6 +5,9 @@ December 31 2026
 - added Eastern Front airfield objects and procedural top-down art: wooden field hangar, tent hangar, camouflaged hangar, fighter and twin revetments, camo net, barracks hut, flight control hut, brick control building, landing T, windsock, light and heavy flak pits, fuel and bomb dumps, slit trench, barbed wire, Soviet log shelter, turf dugout, and grass/track/gravel ground tiles
 - airfield buildings use outside/inside sprites, wall bounding circles, world_builder registration, and Buildings & Terrain / Misc debug spawn entries; the airport map generator is unchanged
 - added 1x airfield preview sheets and spawn/collision tests for the new objects
+- airfield collision now follows sprite walls at every rotation, covers the full wall extent, keeps revetment interiors closed, and leaves tent, barracks, and flight-control doorways open
+- reworked airfield sprites toward the village and factory building standard, including plank and tarred-felt roofs, organic revetments, a glazed control cupola, top-down barbed wire, and a Soviet log shelter interior
+- airfield preview sheets write to screenshots/ and stay compact, with the vignette keeping the landing T, control hut, and dumps apart
 
 -------------------------------
 December 29 2026

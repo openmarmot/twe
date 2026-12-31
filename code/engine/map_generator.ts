@@ -62,7 +62,8 @@ export function is_building_identity(identity: any): boolean {
         || identity === "wooden_barracks_hut"
         || identity === "flight_control_hut"
         || identity === "control_building_brick"
-        || identity === "turf_dugout";
+        || identity === "turf_dugout"
+        || identity === "soviet_log_shelter";
 }
 
 function pick_industrial(): string {

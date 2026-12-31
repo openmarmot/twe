@@ -412,17 +412,24 @@ const PAL = {
 };
 
 function plank_roof(x, y, base, seed) {
-    const pw = 6;
+    const pw = 7;
+    const board = 26;
     const lx = ((x % pw) + pw) % pw;
-    const n = hash2(Math.floor(x / pw), Math.floor(y / 18), seed);
-    let c = mix(base, shade(base, (n - 0.5) * 0.2), 0.85);
-    if (lx < 0.8) {
-        c = shade(c, -0.16);
+    const ly = ((y % board) + board) % board;
+    const n = hash2(Math.floor(x / pw), Math.floor(y / board), seed);
+    let c = mix(base, shade(base, (n - 0.5) * 0.16), 0.92);
+    if (lx < 1.05) {
+        c = shade(c, -0.24);
+    } else if (lx > pw - 1.15) {
+        c = shade(c, 0.07);
     }
-    const grain = fbm(x * 0.12, y * 0.03, seed + 2, 3);
-    c = mix(c, shade(c, (grain - 0.5) * 0.16), 0.65);
-    if (hash2(Math.floor(x / 22), Math.floor(y / 16), seed + 11) > 0.82) {
-        c = mix(c, PAL.tar, 0.28);
+    if (ly < 1.05) {
+        c = shade(c, -0.14);
+    }
+    const grain = Math.sin(y * 0.42 + n * 7) * 0.035;
+    c = shade(c, grain);
+    if (hash2(Math.floor(x / pw), Math.floor(y / board), seed + 11) > 0.9) {
+        c = mix(c, PAL.tar, 0.22);
     }
     return c;
 }
@@ -497,12 +504,12 @@ function concrete_floor(x, y, seed) {
 }
 
 function canvas_tex(x, y, seed) {
-    const n = fbm(x * 0.035, y * 0.035, seed, 4);
-    let c = mix(PAL.canvas, PAL.canvas_fade, n);
-    const weave = ((x + y) % 5 === 0) ? -0.05 : 0.02;
+    const n = fbm(x * 0.02, y * 0.02, seed, 3);
+    let c = mix(PAL.canvas, PAL.canvas_fade, 0.25 + n * 0.35);
+    const weave = ((x % 3) === 0 || (y % 3) === 0) ? -0.035 : 0.015;
     c = shade(c, weave);
-    if (n > 0.62) {
-        c = mix(c, PAL.canvas_dark, 0.28);
+    if (n > 0.72) {
+        c = mix(c, PAL.canvas_dark, 0.16);
     }
     return c;
 }
@@ -541,12 +548,19 @@ function sandbag_tex(x, y, seed) {
 }
 
 function log_wall(x, y, seed) {
-    const course = 6;
+    const course = 7;
     const ly = ((y % course) + course) % course;
-    const n = hash2(Math.floor(y / course), Math.floor(x / 20), seed);
-    let c = mix(PAL.log, shade(PAL.log, (n - 0.5) * 0.18), 0.85);
-    if (ly < 1 || ly > course - 1.2) {
-        c = shade(c, -0.2);
+    const n = hash2(Math.floor(y / course), Math.floor(x / 18), seed);
+    let c = mix(PAL.log, shade(PAL.log, (n - 0.5) * 0.22), 0.88);
+    if (ly < 1.2) {
+        c = shade(c, -0.28);
+    } else if (ly < 2.4) {
+        c = shade(c, 0.10);
+    } else if (ly > course - 1.3) {
+        c = shade(c, -0.16);
+    }
+    if (((x + Math.floor(y / course) * 9) % 22) < 1) {
+        c = shade(c, -0.12);
     }
     return c;
 }
@@ -643,6 +657,66 @@ function paint_oil(canvas, cx, cy, rx, ry, seed) {
     }
 }
 
+function felt_course(x, y, seed) {
+    const strip_h = 11;
+    const row = Math.floor(y / strip_h);
+    const ly = ((y % strip_h) + strip_h) % strip_h;
+    const n = hash2(row, Math.floor(x / 28), seed);
+    let c = mix(PAL.felt, PAL.tar, 0.35 + n * 0.4);
+    if (ly < 1.2) {
+        c = shade(c, 0.10);
+    } else if (ly > strip_h - 1.6) {
+        c = shade(c, -0.18);
+    }
+    if (((x + row * 7) % 28) < 1) {
+        c = shade(c, -0.12);
+    }
+    const weather = fbm(x * 0.03, y * 0.03, seed + 4, 3);
+    if (weather > 0.66) {
+        c = mix(c, PAL.soot, 0.22);
+    }
+    return c;
+}
+
+function paint_battend_roof(canvas, r, seed, kind) {
+    const ridge_y = (r.y0 + r.y1) / 2;
+    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
+        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
+            if (!in_rect(x + 0.5, y + 0.5, r)) {
+                continue;
+            }
+            let tex = kind === "plank"
+                ? plank_roof(x, y, PAL.plank, seed)
+                : felt_course(x, y, seed);
+            const t = (y - r.y0) / Math.max(1, r.y1 - r.y0);
+            tex = shade(tex, t < 0.5 ? 0.09 : -0.11);
+            if (Math.abs(y + 0.5 - ridge_y) < 2.1) {
+                tex = shade(PAL.tar, 0.06);
+            }
+            if (((x - r.x0) % 46) < 1.4) {
+                tex = shade(tex, -0.16);
+            }
+            const edge = dist_to_rect_edge(x + 0.5, y + 0.5, r);
+            if (edge < 3.2) {
+                tex = timber_wall(x, y, seed + 2);
+            }
+            canvas.set(x, y, tex, 255);
+        }
+    }
+}
+
+function paint_crate(canvas, x, y, w, h) {
+    canvas.fill_rect(x, y, x + w, y + h, PAL.crate, 255);
+    canvas.fill_rect(x, y, x + w, y + 2, PAL.crate_dark, 255);
+    canvas.fill_rect(x, y, x + 2, y + h, PAL.crate_dark, 255);
+    draw_line(canvas, x + 2, y + h / 2, x + w - 2, y + h / 2, PAL.crate_dark, 180, 0);
+}
+
+function paint_bench(canvas, x, y, w, h) {
+    canvas.fill_rect(x, y, x + w, y + h, PAL.timber, 255);
+    canvas.fill_rect(x, y, x + w, y + 1, PAL.timber_light, 255);
+}
+
 function generate_field_hangar_wooden() {
     const w = meters(45);
     const h = meters(30);
@@ -660,62 +734,32 @@ function generate_field_hangar_wooden() {
         y1: r.y1 + 1,
     };
     draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 10);
-    paint_rect_fill(pair.outside, r, (x, y) => plank_roof(x, y, PAL.plank, 21), 21);
-    // tar patches and ridge
-    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
-        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (!in_rect(x + 0.5, y + 0.5, r)) {
-                continue;
-            }
-            const t = (y - r.y0) / h;
-            let c = pair.outside.get(x, y);
-            let rgb = [c[0], c[1], c[2]];
-            rgb = shade(rgb, t < 0.5 ? 0.06 : -0.08);
-            if (Math.abs(y - cy) < 2.2) {
-                rgb = shade(PAL.tar, 0.04);
-            }
-            const weather = fbm(x * 0.02, y * 0.02, 22, 3);
-            if (weather > 0.64) {
-                rgb = mix(rgb, PAL.tar, 0.35);
-            }
-            pair.outside.set(x, y, rgb, 255);
-        }
-    }
-    // visible roof bracing / truss lines
-    for (let i = 1; i < 8; i++) {
-        const x = r.x0 + (w * i) / 8;
-        draw_line(pair.outside, x, r.y0 + 6, x, r.y1 - 6, PAL.beam, 160, 1);
-    }
-    for (let i = 1; i < 5; i++) {
-        const y = r.y0 + (h * i) / 5;
-        draw_line(pair.outside, r.x0 + 6, y, r.x1 - 6, y, PAL.timber_dark, 120, 0);
-    }
-    // wall lip
-    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
-        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (!in_rect(x + 0.5, y + 0.5, r)) {
-                continue;
-            }
-            if (dist_to_rect_edge(x + 0.5, y + 0.5, r) < 4) {
-                pair.outside.set(x, y, timber_wall(x, y, 23), 255);
-            }
-        }
-    }
-    // wide door opening on the south long side, leaves parked open
-    for (let y = Math.floor(r.y1 - 16); y <= Math.ceil(r.y1); y++) {
+    paint_battend_roof(pair.outside, r, 21, "plank");
+    for (let y = Math.floor(r.y1 - 18); y <= Math.ceil(r.y1); y++) {
         for (let x = Math.floor(door.x0); x <= Math.ceil(door.x1); x++) {
-            pair.outside.set(x, y, shade(PAL.dirt_floor, -0.08), 255);
+            pair.outside.set(x, y, shade(PAL.dirt_floor, -0.10), 255);
         }
     }
-    pair.outside.fill_rect(door.x0 - 14, r.y1 - 22, door.x0 + 8, r.y1 + 4, PAL.timber_dark, 255);
-    pair.outside.fill_rect(door.x1 - 8, r.y1 - 22, door.x1 + 14, r.y1 + 4, PAL.timber_dark, 255);
+    pair.outside.fill_rect(door.x0 - 16, r.y1 - 26, door.x0 + 6, r.y1 + 3, PAL.timber_dark, 255);
+    pair.outside.fill_rect(door.x1 - 6, r.y1 - 26, door.x1 + 16, r.y1 + 3, PAL.timber_dark, 255);
+    for (let y = Math.floor(r.y1 - 14); y <= Math.ceil(r.y1); y++) {
+        for (let x = Math.floor(door.x0 + 8); x <= Math.ceil(door.x1 - 8); x++) {
+            pair.outside.set(x, y, shade(PAL.dirt_floor, -0.18), 255);
+        }
+    }
 
-    paint_building_shell(pair.inside, r, wall_t, timber_wall, dirt_floor, 24, [door]);
+    paint_building_shell(pair.inside, r, wall_t, timber_wall, concrete_floor, 24, [door]);
     for (let i = 1; i < 8; i++) {
         const x = Math.round(r.x0 + (w * i) / 8);
         pair.inside.fill_rect(x - 2, r.y0 + wall_t, x + 2, r.y1 - wall_t, PAL.beam, 255);
     }
-    paint_oil(pair.inside, cx - 40, cy + 20, 36, 22, 25);
+    paint_bench(pair.inside, r.x0 + 28, cy - 40, 70, 12);
+    paint_bench(pair.inside, r.x0 + 28, cy + 8, 70, 12);
+    paint_crate(pair.inside, r.x1 - 90, cy + 24, 32, 20);
+    paint_crate(pair.inside, r.x1 - 52, cy + 30, 26, 18);
+    paint_crate(pair.inside, r.x1 - 88, cy - 36, 24, 16);
+    paint_oil(pair.inside, cx - 40, cy + 20, 42, 26, 25);
+    pair.inside.fill_rect(cx - 6, r.y0 + wall_t + 8, cx + 6, r.y1 - wall_t - 8, PAL.beam, 160);
     return pair;
 }
 
@@ -729,10 +773,10 @@ function generate_tent_hangar() {
     const cy = size / 2;
     const r = rect_centered(cx, cy, w, h);
     const wall_t = 8;
-    const door = { x0: cx - meters(6), y0: r.y1 - wall_t - 1, x1: cx + meters(6), y1: r.y1 + 1 };
+    const door_w = meters(12);
+    const door = { x0: cx - door_w / 2, y0: r.y1 - wall_t - 1, x1: cx + door_w / 2, y1: r.y1 + 1 };
     draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 8);
 
-    // guy ropes and pegs first so canvas sits on top
     const pegs = [
         [r.x0 - meters(3.2), r.y0 - meters(2.4)],
         [r.x1 + meters(3.2), r.y0 - meters(2.4)],
@@ -749,38 +793,56 @@ function generate_tent_hangar() {
     ];
     for (const canvas of [pair.outside, pair.inside]) {
         for (let i = 0; i < pegs.length; i++) {
-            draw_line(canvas, anchors[i][0], anchors[i][1], pegs[i][0], pegs[i][1], PAL.rope, 210, 0);
-            canvas.fill_circle(pegs[i][0], pegs[i][1], 2.4, PAL.timber_dark, 255);
+            draw_line(canvas, anchors[i][0], anchors[i][1], pegs[i][0], pegs[i][1], PAL.rope, 230, 0);
+            canvas.fill_circle(pegs[i][0], pegs[i][1], 2.8, PAL.timber_dark, 255);
+            canvas.fill_circle(pegs[i][0], pegs[i][1], 1.3, PAL.timber, 255);
         }
     }
 
-    paint_rect_fill(pair.outside, r, canvas_tex, 31);
     for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
         for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
             if (!in_rect(x + 0.5, y + 0.5, r)) {
                 continue;
             }
+            const panel = Math.floor((x - r.x0) / 36);
+            let c = canvas_tex(x, y, 31 + panel);
+            const sag = Math.sin((x - r.x0) * 0.055) * 3.2 + Math.sin((x - r.x0) * 0.13) * 1.1;
             const t = (y - r.y0) / h;
-            let c = pair.outside.get(x, y);
-            pair.outside.set(x, y, shade([c[0], c[1], c[2]], t < 0.5 ? 0.07 : -0.09), 255);
-            if (Math.abs(y - cy) < 2) {
-                pair.outside.set(x, y, shade(PAL.canvas_dark, 0.05), 255);
+            const ridge = Math.abs(y + 0.5 - cy - sag * 0.25);
+            c = shade(c, t < 0.5 ? 0.10 : -0.12);
+            c = shade(c, Math.max(0, 1 - ridge / (h * 0.5)) * 0.04);
+            if (Math.abs(y + 0.5 - cy - sag) < 2.4) {
+                c = shade(PAL.canvas_dark, 0.02);
             }
-            if (dist_to_rect_edge(x + 0.5, y + 0.5, r) < 3.2) {
-                pair.outside.set(x, y, shade(PAL.canvas_dark, -0.04), 255);
+            if (((x - r.x0) % 36) < 1.6) {
+                c = shade(c, -0.20);
             }
+            if (dist_to_rect_edge(x + 0.5, y + 0.5, r) < 4.2) {
+                c = shade(PAL.canvas_dark, -0.08);
+            }
+            const in_door = y > r.y1 - 18 && x > door.x0 && x < door.x1;
+            if (in_door) {
+                c = shade(PAL.dirt_floor, -0.12);
+            }
+            pair.outside.set(x, y, c, 255);
         }
     }
-    // ridge poles
-    draw_line(pair.outside, r.x0 + 8, cy, r.x1 - 8, cy, PAL.timber, 180, 1);
+    pair.outside.fill_rect(door.x0 - 5, r.y1 - 20, door.x0 + 3, r.y1 + 1, PAL.canvas_dark, 255);
+    pair.outside.fill_rect(door.x1 - 3, r.y1 - 20, door.x1 + 5, r.y1 + 1, PAL.canvas_dark, 255);
 
     paint_building_shell(pair.inside, r, wall_t, (x, y) => shade(canvas_tex(x, y, 32), -0.08), dirt_floor, 32, [door]);
-    pair.inside.fill_circle(cx, cy, 4, PAL.timber, 255);
+    pair.inside.fill_circle(cx, cy, 5, PAL.timber, 255);
+    pair.inside.fill_rect(cx - 3, r.y0 + 16, cx + 3, r.y1 - 16, PAL.timber_dark, 220);
+    paint_crate(pair.inside, r.x0 + 24, cy + 20, 26, 16);
+    paint_crate(pair.inside, r.x0 + 54, cy + 26, 20, 14);
+    paint_bench(pair.inside, r.x1 - 80, cy - 10, 42, 9);
     return pair;
 }
 
-function paint_camo_on_hangar(src) {
+function paint_camo_on_roof(src) {
     const out = new Canvas(src.w, src.h);
+    const cx = src.w / 2;
+    const cy = src.h / 2;
     for (let y = 0; y < src.h; y++) {
         for (let x = 0; x < src.w; x++) {
             const p = src.get(x, y);
@@ -788,19 +850,24 @@ function paint_camo_on_hangar(src) {
                 continue;
             }
             let rgb = [p[0], p[1], p[2]];
-            const n = fbm(x * 0.018, y * 0.018, 41, 4);
-            const n2 = fbm(x * 0.045, y * 0.04, 42, 3);
-            if (n > 0.52) {
-                rgb = mix(rgb, [62, 74, 48], 0.55 + (n - 0.52) * 0.5);
-            } else if (n < 0.38) {
-                rgb = mix(rgb, [92, 72, 48], 0.48);
-            }
-            if (n2 > 0.66) {
-                rgb = mix(rgb, [54, 58, 46], 0.4);
-            }
-            // keep panel seams readable
-            if (Math.abs(p[0] - p[1]) < 8 && p[0] > 140) {
-                rgb = mix(rgb, [p[0], p[1], p[2]], 0.25);
+            const roof = Math.abs(x + 0.5 - cx) < 372 && Math.abs(y + 0.5 - cy) < 214;
+            if (roof) {
+                const wx = x + (fbm(x * 0.018, y * 0.018, 41, 3) - 0.5) * 46;
+                const wy = y + (fbm(x * 0.018, y * 0.018, 42, 3) - 0.5) * 46;
+                const n1 = fbm(wx * 0.011, wy * 0.013, 43, 4);
+                const n2 = fbm(wx * 0.016, wy * 0.014, 47, 3);
+                const n3 = fbm(wx * 0.021, wy * 0.019, 53, 3);
+                if (n1 > 0.54) {
+                    rgb = mix([46, 62, 38], [70, 86, 48], n3);
+                } else if (n2 > 0.50) {
+                    rgb = mix([92, 70, 42], [118, 90, 54], n3);
+                } else if (n3 > 0.62) {
+                    rgb = mix(rgb, [58, 56, 40], 0.55);
+                }
+                const seam = ((y % 28) + 28) % 28;
+                if (seam < 1.2) {
+                    rgb = shade(rgb, -0.10);
+                }
             }
             out.set(x, y, rgb, p[3]);
         }
@@ -809,8 +876,17 @@ function paint_camo_on_hangar(src) {
 }
 
 function generate_hangar_camo() {
-    const outside = paint_camo_on_hangar(decode_png(path.join(OUT_DIR, "hangar_outside.png")));
-    const inside = paint_camo_on_hangar(decode_png(path.join(OUT_DIR, "hangar_inside.png")));
+    const outside = paint_camo_on_roof(decode_png(path.join(OUT_DIR, "hangar_outside.png")));
+    const inside = decode_png(path.join(OUT_DIR, "hangar_inside.png"));
+    const cx = inside.w / 2;
+    const cy = inside.h / 2;
+    paint_bench(inside, cx - 210, cy - 40, 70, 12);
+    paint_bench(inside, cx - 210, cy + 10, 70, 12);
+    paint_crate(inside, cx + 160, cy - 50, 32, 22);
+    paint_crate(inside, cx + 198, cy - 42, 26, 18);
+    paint_crate(inside, cx + 150, cy + 36, 28, 20);
+    paint_oil(inside, cx - 20, cy + 30, 48, 28, 88);
+    inside.fill_rect(cx - 8, cy - 150, cx + 8, cy + 150, shade(PAL.concrete, -0.08), 180);
     return { outside, inside, size: outside.w };
 }
 
@@ -820,61 +896,134 @@ function generate_revetment(inner_w_m, inner_h_m, wall_m, seed) {
     const wall = meters(wall_m);
     const outer_w = inner_w + wall * 2;
     const outer_h = inner_h + wall;
-    const size = even_canvas(Math.max(outer_w, outer_h) + 28);
+    const size = even_canvas(Math.max(outer_w, outer_h) + 48);
     const canvas = new Canvas(size, size);
     const cx = size / 2;
-    const cy = size / 2 + wall * 0.15;
+    const cy = size / 2;
     const outer = rect_centered(cx, cy, outer_w, outer_h);
     const inner = {
         x0: outer.x0 + wall,
         y0: outer.y0 + wall,
         x1: outer.x1 - wall,
-        y1: outer.y1 + 2,
+        y1: outer.y1 + 4,
     };
-    draw_eave_shadow(canvas, (x, y) => {
-        if (!in_rect(x + 0.5, y + 0.5, outer)) {
+    const corner = wall * 0.95;
+
+    function jag(px, py, s) {
+        return (fbm(px * 0.018, py * 0.018, s, 4) - 0.5) * 28
+            + (fbm(px * 0.07, py * 0.07, s + 3, 3) - 0.5) * 10;
+    }
+
+    function in_outer(x, y) {
+        const px = x + 0.5;
+        const py = y + 0.5;
+        const j = jag(px, py, seed);
+        const x0 = outer.x0 - j * 0.35;
+        const x1 = outer.x1 + j * 0.35;
+        const y0 = outer.y0 - j * 0.25;
+        const y1 = outer.y1 + 2;
+        if (px < x0 || px > x1 || py < y0 || py > y1) {
             return false;
         }
-        if (in_rect(x + 0.5, y + 0.5, inner) && y + 0.5 > inner.y0) {
-            return false;
+        if (px < x0 + corner && py < y0 + corner) {
+            const dx = px - (x0 + corner);
+            const dy = py - (y0 + corner);
+            return dx * dx + dy * dy <= (corner + j * 0.4) * (corner + j * 0.4);
+        }
+        if (px > x1 - corner && py < y0 + corner) {
+            const dx = px - (x1 - corner);
+            const dy = py - (y0 + corner);
+            return dx * dx + dy * dy <= (corner + j * 0.4) * (corner + j * 0.4);
+        }
+        if (py > y1 - 10) {
+            return px >= x0 + 8 && px <= x1 - 8;
         }
         return true;
-    }, 8);
+    }
 
-    for (let y = Math.floor(outer.y0); y <= Math.ceil(outer.y1); y++) {
-        for (let x = Math.floor(outer.x0); x <= Math.ceil(outer.x1); x++) {
-            if (!in_rect(x + 0.5, y + 0.5, outer)) {
+    function in_interior(x, y) {
+        const px = x + 0.5;
+        const py = y + 0.5;
+        const j = jag(px, py, seed + 9) * 0.55;
+        const x0 = inner.x0 + j;
+        const x1 = inner.x1 - j;
+        const y0 = inner.y0 + j * 0.6;
+        if (py < y0) {
+            return false;
+        }
+        if (px < x0 || px > x1) {
+            return false;
+        }
+        if (px < x0 + corner * 0.45 && py < y0 + corner * 0.45) {
+            const dx = px - (x0 + corner * 0.45);
+            const dy = py - (y0 + corner * 0.45);
+            return dx * dx + dy * dy <= (corner * 0.45) * (corner * 0.45);
+        }
+        if (px > x1 - corner * 0.45 && py < y0 + corner * 0.45) {
+            const dx = px - (x1 - corner * 0.45);
+            const dy = py - (y0 + corner * 0.45);
+            return dx * dx + dy * dy <= (corner * 0.45) * (corner * 0.45);
+        }
+        return true;
+    }
+
+    draw_eave_shadow(canvas, (x, y) => in_outer(x, y) && !in_interior(x, y), 9);
+
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            if (!in_outer(x, y)) {
                 continue;
             }
-            const in_interior = x + 0.5 >= inner.x0 && x + 0.5 <= inner.x1
-                && y + 0.5 >= inner.y0;
-            if (in_interior) {
+            if (in_interior(x, y)) {
                 canvas.set(x, y, dirt_floor(x, y, seed), 255);
                 continue;
             }
-            // sloped earth wall: outer sod, inner cut earth
-            const dx_out = Math.min(x - outer.x0, outer.x1 - x);
-            const dy_out = y - outer.y0;
-            const slope = Math.min(dx_out, dy_out, wall);
-            let c = earth_tex(x, y, seed + 1);
-            if (slope > wall * 0.55) {
-                c = sod_tex(x, y, seed + 2);
-            }
-            const lip = Math.min(
-                Math.abs(x - inner.x0),
-                Math.abs(x - inner.x1),
-                Math.abs(y - inner.y0),
+            const px = x + 0.5;
+            const py = y + 0.5;
+            const j = jag(px, py, seed);
+            const dist_outer = Math.min(
+                px - (outer.x0 - j * 0.35),
+                (outer.x1 + j * 0.35) - px,
+                py - (outer.y0 - j * 0.25),
+                (outer.y1 + 2) - py,
             );
-            if (lip < 3 && y < inner.y1) {
-                c = shade(c, -0.12);
+            let dist_inner;
+            if (py >= inner.y0) {
+                dist_inner = Math.min(px - (inner.x0 + j * 0.4), (inner.x1 - j * 0.4) - px);
+            } else {
+                dist_inner = (inner.y0 + j * 0.3) - py;
+            }
+            const crest = Math.min(Math.max(0, dist_outer), Math.max(0, dist_inner)) / Math.max(1, wall * 0.42);
+            let c = earth_tex(x, y, seed + 1);
+            if (crest > 0.55) {
+                c = shade(mix(c, PAL.earth_light, 0.28), 0.10);
+            } else if (dist_inner < dist_outer) {
+                c = shade(c, -0.22);
+            } else {
+                c = shade(c, -0.14);
+            }
+            if (py < outer.y0 + wall * 0.35) {
+                c = shade(c, 0.06);
+            }
+            const sod_patch = fbm(px * 0.038, py * 0.042, seed + 6, 3);
+            if (sod_patch > 0.58) {
+                c = mix(c, sod_tex(x, y, seed + 7), 0.42 + (sod_patch - 0.58) * 0.6);
+            }
+            if (hash2(x, y, seed + 5) > 0.94) {
+                c = mix(c, PAL.earth_light, 0.32);
             }
             canvas.set(x, y, c, 255);
         }
     }
-    // worn tracks into the pen
-    for (let y = Math.round(inner.y1 - 8); y < Math.min(size - 2, inner.y1 + 18); y++) {
-        for (let x = Math.round(cx - inner_w * 0.18); x < cx + inner_w * 0.18; x++) {
-            canvas.blend(x, y, PAL.dirt_dark, 50);
+    for (let i = 0; i < 55; i++) {
+        const sx = outer.x0 + hash2(i, 1, seed + 8) * outer_w;
+        const sy = outer.y0 + hash2(i, 2, seed + 8) * outer_h;
+        if (in_interior(sx, sy) || !in_outer(sx, sy)) {
+            continue;
+        }
+        canvas.blend_circle(sx, sy, 3 + hash2(i, 3, seed) * 6, PAL.earth_dark, 80);
+        if (hash2(i, 4, seed) > 0.55) {
+            canvas.blend_circle(sx + 4, sy - 3, 4, PAL.sod, 70);
         }
     }
     return { canvas, size, outer, inner, wall };
@@ -892,40 +1041,41 @@ function generate_camo_net() {
         [r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1],
         [cx, r.y0], [cx, r.y1], [r.x0, cy], [r.x1, cy], [cx, cy],
     ];
+    for (let x = r.x0; x <= r.x1; x += 6) {
+        draw_line(canvas, x, r.y0, x, r.y1, PAL.rope, 90, 0);
+    }
+    for (let y = r.y0; y <= r.y1; y += 6) {
+        draw_line(canvas, r.x0, y, r.x1, y, PAL.rope, 90, 0);
+    }
+    for (let i = 0; i < 140; i++) {
+        const x = r.x0 + hash2(i, 1, 53) * w;
+        const y = r.y0 + hash2(i, 2, 53) * h;
+        const rad = 8 + hash2(i, 3, 53) * 16;
+        const col = hash2(i, 4, 53) > 0.45 ? PAL.foliage : PAL.foliage_light;
+        canvas.blend_circle(x, y, rad, col, 190);
+        canvas.blend_circle(x + 3, y - 2, rad * 0.45, PAL.foliage_dark, 140);
+    }
     for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
         for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
             if (!in_rect(x + 0.5, y + 0.5, r)) {
                 continue;
             }
-            const n = fbm(x * 0.05, y * 0.05, 51, 4);
-            const hole = hash2(x, y, 52);
-            if (hole < 0.18) {
+            if (hash2(x, y, 52) < 0.06) {
                 continue;
             }
-            let rgb = mix(PAL.foliage, PAL.foliage_light, n);
-            if (n < 0.4) {
-                rgb = mix(rgb, PAL.foliage_dark, 0.4);
-            }
-            const a = Math.round(38 + n * 62);
-            canvas.blend(x, y, rgb, a);
+            const n = fbm(x * 0.11, y * 0.11, 51, 3);
+            const leaf = hash2(x, y, 54) > 0.82;
+            canvas.blend(
+                x,
+                y,
+                leaf ? PAL.foliage_light : mix(PAL.foliage_dark, PAL.foliage, n),
+                Math.round(90 + n * 90),
+            );
         }
     }
-    // net mesh
-    for (let x = r.x0; x <= r.x1; x += 7) {
-        draw_line(canvas, x, r.y0, x, r.y1, PAL.rope, 50, 0);
-    }
-    for (let y = r.y0; y <= r.y1; y += 7) {
-        draw_line(canvas, r.x0, y, r.x1, y, PAL.rope, 50, 0);
-    }
     for (let i = 0; i < poles.length; i++) {
-        canvas.fill_circle(poles[i][0], poles[i][1], 3.2, PAL.timber_dark, 255);
+        canvas.fill_circle(poles[i][0], poles[i][1], 3.4, PAL.timber_dark, 255);
         canvas.fill_circle(poles[i][0], poles[i][1], 1.6, PAL.timber, 255);
-    }
-    // extra foliage clumps
-    for (let i = 0; i < 28; i++) {
-        const x = r.x0 + hash2(i, 1, 53) * w;
-        const y = r.y0 + hash2(i, 2, 53) * h;
-        canvas.blend_circle(x, y, 8 + hash2(i, 3, 53) * 10, PAL.foliage, 90);
     }
     return { canvas, size };
 }
@@ -939,39 +1089,28 @@ function generate_wooden_barracks_hut() {
     const cy = size / 2;
     const r = rect_centered(cx, cy, w, h);
     const wall_t = 8;
-    const door = { x0: cx - 10, y0: r.y1 - wall_t - 1, x1: cx + 10, y1: r.y1 + 1 };
+    const door = { x0: cx - 24, y0: r.y1 - wall_t - 1, x1: cx + 24, y1: r.y1 + 1 };
     draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 8);
-    paint_rect_fill(pair.outside, r, tar_felt, 61);
-    // module joints
+    paint_battend_roof(pair.outside, r, 61, "felt");
+    pair.outside.fill_rect(door.x0, r.y1 - 12, door.x1, r.y1 + 1, shade(PAL.timber_dark, -0.08), 255);
+    pair.outside.fill_rect(door.x0 + 3, r.y1 - 10, door.x1 - 3, r.y1, shade(PAL.dirt_floor, -0.16), 255);
     for (let i = 1; i < 3; i++) {
         const x = r.x0 + (w * i) / 3;
-        draw_line(pair.outside, x, r.y0, x, r.y1, PAL.tar, 200, 1);
+        draw_line(pair.outside, x, r.y0, x, r.y1, PAL.tar, 210, 1);
     }
-    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
-        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (in_rect(x + 0.5, y + 0.5, r) && dist_to_rect_edge(x + 0.5, y + 0.5, r) < 3.5) {
-                pair.outside.set(x, y, timber_wall(x, y, 62), 255);
-            }
-        }
-    }
-    // chimney
-    pair.outside.fill_rect(r.x0 + w * 0.18, cy - 6, r.x0 + w * 0.18 + 10, cy + 6, PAL.brick, 255);
-    pair.outside.fill_rect(r.x0 + w * 0.18 + 2, cy - 4, r.x0 + w * 0.18 + 8, cy + 4, PAL.soot, 255);
+    pair.outside.fill_rect(r.x0 + w * 0.18, cy - 7, r.x0 + w * 0.18 + 11, cy + 7, PAL.brick, 255);
+    pair.outside.fill_rect(r.x0 + w * 0.18 + 2, cy - 5, r.x0 + w * 0.18 + 9, cy + 5, PAL.soot, 255);
+    pair.outside.fill_circle(r.x0 + w * 0.62, cy - 2, 4.2, PAL.iron, 255);
 
-    const windows = [
-        { x0: r.x0 + 28, y0: r.y0, x1: r.x0 + 42, y1: r.y0 + 7 },
-        { x0: r.x0 + w * 0.4, y0: r.y0, x1: r.x0 + w * 0.4 + 14, y1: r.y0 + 7 },
-        { x0: r.x0 + w * 0.72, y0: r.y0, x1: r.x0 + w * 0.72 + 14, y1: r.y0 + 7 },
-        { x0: r.x0 + 28, y0: r.y1 - 7, x1: r.x0 + 42, y1: r.y1 },
-        { x0: r.x0 + w * 0.72, y0: r.y1 - 7, x1: r.x0 + w * 0.72 + 14, y1: r.y1 },
-    ];
-    paint_building_shell(pair.inside, r, wall_t, timber_wall, wood_floor, 63, [door, ...windows]);
-    // module partitions
+    paint_building_shell(pair.inside, r, wall_t, timber_wall, wood_floor, 63, [door]);
     for (let i = 1; i < 3; i++) {
         const x = r.x0 + (w * i) / 3;
-        pair.inside.fill_rect(x - 3, r.y0 + wall_t, x + 3, cy - 10, PAL.timber_dark, 255);
-        pair.inside.fill_rect(x - 3, cy + 10, x + 3, r.y1 - wall_t, PAL.timber_dark, 255);
+        pair.inside.fill_rect(x - 3, r.y0 + wall_t, x + 3, cy - 12, PAL.timber_dark, 255);
+        pair.inside.fill_rect(x - 3, cy + 12, x + 3, r.y1 - wall_t, PAL.timber_dark, 255);
     }
+    paint_bench(pair.inside, r.x0 + 30, cy - 8, 40, 8);
+    paint_bench(pair.inside, r.x0 + w * 0.42, cy - 8, 40, 8);
+    paint_crate(pair.inside, r.x1 - 50, cy + 10, 20, 14);
     return pair;
 }
 
@@ -980,34 +1119,29 @@ function generate_flight_control_hut() {
     const h = meters(9);
     const size = even_canvas(Math.max(w, h) + meters(6) + 36);
     const pair = make_pair(size);
-    const cx = size / 2 - 8;
-    const cy = size / 2 + 6;
+    const cx = size / 2;
+    const cy = size / 2;
     const r = rect_centered(cx, cy, w, h);
     const wall_t = 8;
-    const door = { x0: cx - 9, y0: r.y1 - wall_t - 1, x1: cx + 9, y1: r.y1 + 1 };
+    const door = { x0: cx - 24, y0: r.y1 - wall_t - 1, x1: cx + 24, y1: r.y1 + 1 };
     draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 8);
-    paint_rect_fill(pair.outside, r, tar_felt, 71);
-    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
-        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (in_rect(x + 0.5, y + 0.5, r) && dist_to_rect_edge(x + 0.5, y + 0.5, r) < 3.4) {
-                pair.outside.set(x, y, timber_wall(x, y, 72), 255);
-            }
-        }
-    }
-    // observation platform on the north-east roof corner
+    paint_battend_roof(pair.outside, r, 71, "felt");
+    pair.outside.fill_rect(door.x0, r.y1 - 12, door.x1, r.y1 + 1, shade(PAL.timber_dark, -0.08), 255);
+    pair.outside.fill_rect(door.x0 + 3, r.y1 - 10, door.x1 - 3, r.y1, shade(PAL.dirt_floor, -0.16), 255);
+    pair.outside.fill_circle(r.x0 + 22, cy, 4.4, PAL.iron, 255);
     const plat = { x0: r.x1 - meters(3.2), y0: r.y0 - meters(1.6), x1: r.x1 + meters(0.4), y1: r.y0 + meters(2.2) };
     paint_rect_fill(pair.outside, plat, (x, y) => plank_roof(x, y, PAL.timber_light, 73), 73);
     pair.outside.fill_rect(plat.x0, plat.y0, plat.x1, plat.y0 + 2, PAL.timber_dark, 255);
     pair.outside.fill_rect(plat.x0, plat.y1 - 2, plat.x1, plat.y1, PAL.timber_dark, 255);
     pair.outside.fill_rect(plat.x0, plat.y0, plat.x0 + 2, plat.y1, PAL.timber_dark, 255);
     pair.outside.fill_rect(plat.x1 - 2, plat.y0, plat.x1, plat.y1, PAL.timber_dark, 255);
-    // antenna mast
     const mast_x = plat.x0 + 8;
     const mast_y = plat.y0 + 8;
     pair.outside.fill_circle(mast_x, mast_y, 3.4, PAL.iron, 255);
     pair.outside.fill_circle(mast_x, mast_y, 1.6, PAL.steel, 255);
-    draw_line(pair.outside, mast_x, mast_y, mast_x + 16, mast_y - 10, PAL.steel, 220, 0);
-    draw_line(pair.outside, mast_x, mast_y, mast_x - 12, mast_y - 8, PAL.steel, 180, 0);
+    draw_line(pair.outside, mast_x, mast_y, mast_x + 22, mast_y - 14, PAL.steel, 240, 1);
+    draw_line(pair.outside, mast_x, mast_y, mast_x - 16, mast_y - 12, PAL.steel, 220, 1);
+    draw_line(pair.outside, mast_x, mast_y, mast_x + 4, mast_y - 20, PAL.steel, 230, 1);
 
     paint_building_shell(pair.inside, r, wall_t, timber_wall, wood_floor, 74, [
         door,
@@ -1015,7 +1149,28 @@ function generate_flight_control_hut() {
         { x0: r.x1 - 7, y0: cy - 8, x1: r.x1, y1: cy + 8 },
     ]);
     pair.inside.fill_rect(cx - 16, cy - 10, cx + 16, cy + 8, PAL.timber, 255);
+    paint_bench(pair.inside, cx - 28, cy + 16, 24, 7);
     return pair;
+}
+
+function clay_course(x, y, seed) {
+    const tw = 8;
+    const th = 6;
+    const row = Math.floor(y / th);
+    const ox = (row & 1) * (tw / 2);
+    const lx = ((x + ox) % tw + tw) % tw;
+    const ly = ((y % th) + th) % th;
+    const n = hash2(Math.floor((x + ox) / tw), row, seed);
+    let c = mix(PAL.brick, shade(PAL.brick, (n - 0.5) * 0.16), 0.85);
+    if (ly < 1.1) {
+        c = shade(c, 0.10);
+    } else if (ly > th - 1.3) {
+        c = shade(c, -0.16);
+    }
+    if (lx < 0.8) {
+        c = shade(c, -0.12);
+    }
+    return c;
 }
 
 function generate_control_building_brick() {
@@ -1027,26 +1182,73 @@ function generate_control_building_brick() {
     const cy = size / 2;
     const r = rect_centered(cx, cy, w, h);
     const wall_t = 10;
-    const door = { x0: cx - 12, y0: r.y1 - wall_t - 1, x1: cx + 12, y1: r.y1 + 1 };
+    const door = { x0: cx - 18, y0: r.y1 - wall_t - 1, x1: cx + 18, y1: r.y1 + 1 };
     draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 9);
-    paint_rect_fill(pair.outside, r, tar_felt, 81);
     for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
         for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (in_rect(x + 0.5, y + 0.5, r) && dist_to_rect_edge(x + 0.5, y + 0.5, r) < 5) {
-                pair.outside.set(x, y, brick_wall(x, y, 82), 255);
+            if (!in_rect(x + 0.5, y + 0.5, r)) {
+                continue;
+            }
+            let c = clay_course(x, y, 81);
+            const t = (y - r.y0) / h;
+            c = shade(c, t < 0.5 ? 0.07 : -0.09);
+            if (Math.abs(y - cy) < 1.8) {
+                c = shade(PAL.brick_dark, -0.04);
+            }
+            if (dist_to_rect_edge(x + 0.5, y + 0.5, r) < 5) {
+                c = brick_wall(x, y, 82);
+            }
+            pair.outside.set(x, y, c, 255);
+        }
+    }
+    const tw = meters(3.6);
+    const tcx = cx + meters(3.2);
+    const tcy = cy - meters(1.4);
+    const tower_r = tw / 2;
+    for (let y = Math.floor(tcy - tower_r - 3); y <= Math.ceil(tcy + tower_r + 3); y++) {
+        for (let x = Math.floor(tcx - tower_r - 3); x <= Math.ceil(tcx + tower_r + 3); x++) {
+            const d = Math.hypot(x + 0.5 - tcx, y + 0.5 - tcy);
+            if (d <= tower_r) {
+                const pane = mix(PAL.glass, [156, 176, 172], fbm(x * 0.07, y * 0.07, 83, 2) * 0.28);
+                pair.outside.set(x, y, shade(pane, d > tower_r - 4 ? -0.08 : 0.04), 255);
+            } else if (d <= tower_r + 2.4) {
+                pair.outside.set(x, y, PAL.iron, 255);
             }
         }
     }
-    // glazed tower
-    const tw = meters(3.4);
-    const tower = rect_centered(cx + meters(3.2), cy - meters(1.4), tw, tw);
-    paint_rect_fill(pair.outside, tower, (x, y) => mix(PAL.glass, PAL.field_gray, fbm(x * 0.1, y * 0.1, 83, 2) * 0.3), 83);
-    pair.outside.fill_rect(tower.x0, tower.y0, tower.x1, tower.y0 + 2, PAL.iron, 255);
-    pair.outside.fill_rect(tower.x0, tower.y1 - 2, tower.x1, tower.y1, PAL.iron, 255);
-    pair.outside.fill_rect(tower.x0, tower.y0, tower.x0 + 2, tower.y1, PAL.iron, 255);
-    pair.outside.fill_rect(tower.x1 - 2, tower.y0, tower.x1, tower.y1, PAL.iron, 255);
-    draw_line(pair.outside, tower.x0, (tower.y0 + tower.y1) / 2, tower.x1, (tower.y0 + tower.y1) / 2, PAL.iron, 220, 0);
-    draw_line(pair.outside, (tower.x0 + tower.x1) / 2, tower.y0, (tower.x0 + tower.x1) / 2, tower.y1, PAL.iron, 220, 0);
+    for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        draw_line(
+            pair.outside,
+            tcx,
+            tcy,
+            tcx + Math.cos(ang) * (tower_r - 1),
+            tcy + Math.sin(ang) * (tower_r - 1),
+            PAL.iron,
+            230,
+            0,
+        );
+    }
+    pair.outside.fill_circle(tcx, tcy, 3.2, PAL.steel, 255);
+    for (let a = 0; a < 64; a++) {
+        const ang = (a / 64) * Math.PI * 2;
+        pair.outside.set(
+            Math.round(tcx + Math.cos(ang) * (tower_r + 4.4)),
+            Math.round(tcy + Math.sin(ang) * (tower_r + 4.4)),
+            PAL.steel,
+            255,
+        );
+    }
+    for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        pair.outside.fill_circle(
+            tcx + Math.cos(ang) * (tower_r + 4.4),
+            tcy + Math.sin(ang) * (tower_r + 4.4),
+            1.5,
+            PAL.iron,
+            255,
+        );
+    }
 
     paint_building_shell(pair.inside, r, wall_t, brick_wall, wood_floor, 84, [
         door,
@@ -1055,6 +1257,8 @@ function generate_control_building_brick() {
         { x0: r.x0, y0: cy - 10, x1: r.x0 + 8, y1: cy + 10 },
     ]);
     pair.inside.fill_rect(cx - 4, r.y0 + wall_t, cx + 4, r.y1 - wall_t, PAL.brick_dark, 255);
+    paint_bench(pair.inside, r.x0 + 28, cy + 18, 36, 8);
+    paint_crate(pair.inside, r.x1 - 48, cy - 20, 22, 16);
     return pair;
 }
 
@@ -1072,8 +1276,8 @@ function generate_landing_t() {
             for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) {
                 const n = fbm(x * 0.08, y * 0.08, 91, 3);
                 let c = mix(PAL.white, PAL.white_dirty, n * 0.45);
-                if (hash2(x, y, 92) > 0.93) {
-                    c = mix(c, PAL.dirt, 0.25);
+                if (((x - x0) % 18) < 1.1 || ((y - y0) % 16) < 1.1) {
+                    c = shade(c, -0.12);
                 }
                 canvas.set(x, y, c, 255);
             }
@@ -1081,26 +1285,41 @@ function generate_landing_t() {
     }
     paint_cloth(cx - span / 2, cy - stem_h / 2, cx + span / 2, cy - stem_h / 2 + bar_h);
     paint_cloth(cx - stem_w / 2, cy - stem_h / 2, cx + stem_w / 2, cy + stem_h / 2);
+    const pegs = [
+        [cx - span / 2, cy - stem_h / 2],
+        [cx + span / 2, cy - stem_h / 2],
+        [cx - span / 2, cy - stem_h / 2 + bar_h],
+        [cx + span / 2, cy - stem_h / 2 + bar_h],
+        [cx, cy + stem_h / 2],
+        [cx - stem_w / 2, cy],
+        [cx + stem_w / 2, cy],
+    ];
+    for (let i = 0; i < pegs.length; i++) {
+        canvas.fill_circle(pegs[i][0], pegs[i][1], 2.2, PAL.timber_dark, 255);
+    }
     return { canvas, size };
 }
 
 function generate_windsock() {
     const size = even_canvas(meters(6.5));
     const canvas = new Canvas(size, size);
-    const cx = size / 2 - meters(1.4);
+    const cx = size / 2 - 37;
     const cy = size / 2;
-    canvas.fill_circle(cx, cy, 4.2, PAL.iron, 255);
-    canvas.fill_circle(cx, cy, 2.2, PAL.steel, 255);
-    // sock streaming +X
-    for (let i = 0; i < 28; i++) {
-        const t = i / 27;
-        const x = cx + 6 + t * meters(3.6);
-        const half = lerp(7.5, 3.2, t);
+    canvas.fill_circle(cx, cy, 7.5, PAL.earth_dark, 180);
+    canvas.fill_circle(cx, cy, 5.2, PAL.iron, 255);
+    canvas.fill_circle(cx, cy, 2.4, PAL.steel, 255);
+    const sock_len = meters(3.6);
+    for (let i = 0; i <= sock_len; i++) {
+        const t = i / sock_len;
+        const x = cx + 7 + i;
+        const half = lerp(8.2, 3.4, t);
         const stripe = (Math.floor(t * 6) % 2) === 0;
         const col = stripe ? [168, 72, 48] : PAL.white_dirty;
-        for (let y = cy - half; y <= cy + half; y++) {
-            const edge = Math.abs(y - cy) / half;
-            canvas.set(Math.round(x), Math.round(y), shade(col, -edge * 0.12), 230);
+        for (let y = Math.floor(cy - half); y <= Math.ceil(cy + half); y++) {
+            const edge = Math.abs(y + 0.5 - cy) / half;
+            if (edge <= 1) {
+                canvas.set(Math.round(x), y, shade(col, -edge * 0.14), 240);
+            }
         }
     }
     return { canvas, size };
@@ -1128,28 +1347,42 @@ function generate_flak_pit(inner_d_m, heavy, seed) {
             if (d > outer_r) {
                 continue;
             }
-            let ang = Math.atan2(dy, dx);
+            const ang = Math.atan2(dy, dx);
             const in_gap = Math.abs(ang - Math.PI / 2) < gap;
             if (d < inner_r || (in_gap && d < outer_r)) {
                 canvas.set(x, y, dirt_floor(x, y, seed), 255);
+            } else if (heavy) {
+                canvas.set(x, y, earth_tex(x, y, seed + 1), 255);
+            }
+        }
+    }
+    const rings = heavy ? 3 : 2;
+    for (let ring = 0; ring < rings; ring++) {
+        const rr = inner_r + 6 + ring * 9;
+        const count = Math.round((Math.PI * 2 * rr) / 11);
+        for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2 + ring * 0.12;
+            if (Math.abs(ang - Math.PI / 2) < gap) {
                 continue;
             }
-            let c = heavy ? earth_tex(x, y, seed + 1) : sandbag_tex(x, y, seed + 1);
-            if (heavy && d > inner_r + wall * 0.45) {
-                c = mix(c, sandbag_tex(x, y, seed + 2), 0.45);
-            }
-            canvas.set(x, y, c, 255);
+            const sx = cx + Math.cos(ang) * rr;
+            const sy = cy + Math.sin(ang) * rr;
+            const shade_amt = Math.sin(ang) * 0.10;
+            const tx = -Math.sin(ang);
+            const ty = Math.cos(ang);
+            canvas.fill_circle(sx, sy, 5.8, shade(PAL.sandbag_dark, shade_amt - 0.04), 255);
+            canvas.fill_circle(sx + tx * 2.2, sy + ty * 2.2, 4.4, shade(PAL.sandbag_dark, shade_amt), 255);
+            canvas.fill_circle(sx - tx * 2.0, sy - ty * 2.0, 4.6, shade(PAL.sandbag, 0.04 + shade_amt), 255);
+            canvas.fill_circle(sx - 1.1, sy - 1.1, 2.2, shade(PAL.sandbag, 0.16 + shade_amt), 255);
         }
     }
     if (heavy) {
-        // ammo niches
         for (const a of [-0.4, 0.4, Math.PI]) {
             const nx = cx + Math.cos(a) * (inner_r + wall * 0.35);
             const ny = cy + Math.sin(a) * (inner_r + wall * 0.35);
             canvas.fill_circle(nx, ny, meters(0.7), PAL.dirt_dark, 255);
-            canvas.fill_rect(nx - 6, ny - 4, nx + 6, ny + 4, PAL.crate, 255);
+            paint_crate(canvas, nx - 6, ny - 4, 12, 8);
         }
-        // entrance ramp
         for (let y = cy + inner_r - 4; y < cy + outer_r + 10; y++) {
             for (let x = cx - meters(1.3); x < cx + meters(1.3); x++) {
                 canvas.set(Math.round(x), Math.round(y), shade(PAL.dirt, -0.04), 255);
@@ -1174,50 +1407,60 @@ function generate_dump(kind) {
                 continue;
             }
             const edge = dist_to_rect_edge(x + 0.5, y + 0.5, r);
-            if (edge < meters(1.3)) {
-                canvas.set(x, y, earth_tex(x, y, 101), 255);
-            } else {
-                canvas.set(x, y, dirt_floor(x, y, 102), 255);
-            }
+            canvas.set(x, y, edge < meters(1.3) ? earth_tex(x, y, 101) : dirt_floor(x, y, 102), 255);
         }
     }
     if (kind === "fuel") {
         const drum_r = meters(0.29);
-        let n = 0;
-        for (let row = 0; row < 5; row++) {
-            for (let col = 0; col < 8; col++) {
-                const x = r.x0 + meters(2.2) + col * meters(1.25) + (row & 1) * meters(0.4);
-                const y = r.y0 + meters(2.0) + row * meters(1.35);
-                if (x > r.x1 - meters(1.8) || y > r.y1 - meters(1.8)) {
-                    continue;
-                }
-                const rust = hash2(col, row, 103) > 0.55;
-                canvas.fill_circle(x, y, drum_r + 1.2, PAL.shadow, 80);
-                canvas.fill_circle(x, y, drum_r, rust ? PAL.drum_rust : PAL.drum, 255);
-                canvas.fill_circle(x, y, drum_r * 0.45, shade(rust ? PAL.drum_rust : PAL.drum, 0.12), 255);
-                n += 1;
+        for (let i = 0; i < 34; i++) {
+            const x = r.x0 + meters(2.0) + hash2(i, 1, 103) * (w - meters(4.2));
+            const y = r.y0 + meters(1.8) + hash2(i, 2, 103) * (h - meters(3.8));
+            const fallen = hash2(i, 3, 103) > 0.82;
+            const rust = hash2(i, 4, 103) > 0.55;
+            const col = rust ? PAL.drum_rust : PAL.drum;
+            if (fallen) {
+                canvas.fill_rect(x, y, x + drum_r * 2.4, y + drum_r * 1.3, col, 255);
+                canvas.fill_circle(x, y + drum_r * 0.65, drum_r * 0.7, shade(col, 0.1), 255);
+            } else {
+                canvas.fill_circle(x, y, drum_r + 1.1, PAL.shadow, 70);
+                canvas.fill_circle(x, y, drum_r, col, 255);
+                canvas.fill_circle(x, y, drum_r * 0.42, shade(col, 0.12), 255);
             }
         }
         paint_oil(canvas, cx - 10, cy + 8, 40, 24, 104);
         paint_oil(canvas, cx + 28, cy - 12, 26, 16, 105);
-        void n;
     } else {
-        for (let i = 0; i < 14; i++) {
-            const x = r.x0 + meters(2.0) + (i % 5) * meters(1.7);
-            const y = r.y0 + meters(2.0) + Math.floor(i / 5) * meters(1.8);
-            canvas.fill_rect(x, y, x + meters(1.4), y + meters(0.9), PAL.crate, 255);
-            canvas.fill_rect(x, y, x + meters(1.4), y + 2, PAL.crate_dark, 255);
-            canvas.fill_rect(x, y, x + 2, y + meters(0.9), PAL.crate_dark, 255);
+        for (let i = 0; i < 12; i++) {
+            const x = r.x0 + meters(1.8) + (i % 4) * meters(1.8) + hash2(i, 1, 106) * 6;
+            const y = r.y0 + meters(1.8) + Math.floor(i / 4) * meters(1.7);
+            paint_crate(canvas, x, y, meters(1.35), meters(0.85));
         }
-        // bomb trolleys
+        function bomb(bx, by, len) {
+            const body = [62, 70, 54];
+            canvas.fill_rect(bx, by - 6.2, bx + len * 0.70, by + 6.2, body, 255);
+            canvas.fill_circle(bx + len * 0.70, by, 6.4, body, 255);
+            canvas.fill_circle(bx + len * 0.82, by, 3.4, shade(body, 0.12), 255);
+            canvas.fill_rect(bx - 8, by - 9.5, bx + 3, by - 3.4, PAL.iron, 255);
+            canvas.fill_rect(bx - 8, by + 3.4, bx + 3, by + 9.5, PAL.iron, 255);
+            canvas.fill_rect(bx + len * 0.30, by - 7.2, bx + len * 0.38, by + 7.2, [168, 148, 62], 255);
+            canvas.fill_rect(bx + 4, by - 2.2, bx + len * 0.55, by - 0.6, shade(body, 0.16), 255);
+        }
         function trolley(tx, ty) {
-            canvas.fill_rect(tx, ty, tx + meters(2.2), ty + meters(0.7), PAL.iron, 255);
-            canvas.fill_circle(tx + 4, ty + meters(0.7), 3, PAL.steel, 255);
-            canvas.fill_circle(tx + meters(2.2) - 4, ty + meters(0.7), 3, PAL.steel, 255);
-            canvas.fill_rect(tx + 6, ty - 5, tx + meters(1.8), ty + 2, [70, 74, 62], 255);
+            canvas.fill_rect(tx, ty - 5, tx + meters(2.6), ty + 5, PAL.iron, 255);
+            canvas.fill_rect(tx + 3, ty - 3.2, tx + meters(2.6) - 3, ty + 3.2, PAL.steel, 255);
+            canvas.fill_circle(tx + 6, ty - 7, 4.2, [36, 36, 38], 255);
+            canvas.fill_circle(tx + 6, ty + 7, 4.2, [36, 36, 38], 255);
+            canvas.fill_circle(tx + meters(2.6) - 6, ty - 7, 4.2, [36, 36, 38], 255);
+            canvas.fill_circle(tx + meters(2.6) - 6, ty + 7, 4.2, [36, 36, 38], 255);
+            canvas.fill_circle(tx + 6, ty - 7, 1.6, PAL.steel, 255);
+            canvas.fill_circle(tx + meters(2.6) - 6, ty + 7, 1.6, PAL.steel, 255);
+            bomb(tx + 12, ty, meters(2.1));
         }
-        trolley(r.x0 + meters(2.4), r.y1 - meters(2.6));
-        trolley(r.x0 + meters(6.2), r.y1 - meters(2.6));
+        trolley(r.x0 + meters(1.8), r.y1 - meters(2.5));
+        trolley(r.x0 + meters(6.4), r.y1 - meters(2.3));
+        bomb(r.x0 + meters(1.8), r.y0 + meters(6.55), meters(2.0));
+        bomb(r.x0 + meters(5.0), r.y0 + meters(6.85), meters(1.9));
+        bomb(r.x0 + meters(8.2), r.y0 + meters(6.45), meters(1.8));
     }
     return { canvas, size };
 }
@@ -1225,11 +1468,11 @@ function generate_dump(kind) {
 function generate_slit_trench() {
     const w = meters(12);
     const h = meters(4.2);
-    const size_w = even_canvas(w + 16);
-    const size_h = even_canvas(h + 16);
+    const size_w = even_canvas(w + 28);
+    const size_h = even_canvas(h + 36);
     const canvas = new Canvas(size_w, size_h);
     const pts = [];
-    const x0 = 10;
+    const x0 = 16;
     const y_mid = size_h / 2;
     const segs = 6;
     for (let i = 0; i <= segs; i++) {
@@ -1237,31 +1480,71 @@ function generate_slit_trench() {
         const y = y_mid + ((i % 2) === 0 ? -meters(1.1) : meters(1.1));
         pts.push([x, y]);
     }
-    for (let i = 0; i < pts.length - 1; i++) {
-        draw_line(canvas, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], PAL.earth_dark, 255, 7);
-        draw_line(canvas, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], [48, 40, 30], 255, 4);
+    function dist_to_trench(px, py) {
+        let best = 1e9;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const x1 = pts[i][0];
+            const y1 = pts[i][1];
+            const x2 = pts[i + 1][0];
+            const y2 = pts[i + 1][1];
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len2 = dx * dx + dy * dy;
+            let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+            t = clamp(t, 0, 1);
+            const d = Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+            if (d < best) {
+                best = d;
+            }
+        }
+        return best;
     }
-    // spoil banks
-    for (let i = 0; i < pts.length - 1; i++) {
-        draw_line(canvas, pts[i][0], pts[i][1] - 8, pts[i + 1][0], pts[i + 1][1] - 8, PAL.earth, 140, 2);
+    for (let y = 0; y < size_h; y++) {
+        for (let x = 0; x < size_w; x++) {
+            const d = dist_to_trench(x + 0.5, y + 0.5);
+            const n = fbm(x * 0.08, y * 0.08, 161, 3);
+            if (d < 5.2) {
+                canvas.set(x, y, shade([34, 28, 22], (n - 0.5) * 0.08), 255);
+            } else if (d < 8.4) {
+                const timber = ((Math.floor(x + y) % 5) === 0) ? PAL.timber_dark : PAL.timber;
+                canvas.set(x, y, shade(timber, -0.06), 255);
+            } else if (d < 16 + n * 4) {
+                const berm = mix(PAL.earth_light, PAL.earth, n);
+                canvas.set(x, y, shade(berm, d < 11 ? 0.06 : -0.04), Math.round(210 - (d - 8) * 8));
+            }
+        }
     }
     return { canvas, size: size_w };
 }
 
 function generate_barbed_wire_fence() {
     const w = 120;
-    const h = 28;
+    const h = 36;
     const canvas = new Canvas(w, h);
-    const posts = [8, 40, 72, 104];
-    for (let i = 0; i < posts.length; i++) {
-        canvas.fill_rect(posts[i] - 2, 4, posts[i] + 2, 24, PAL.timber_dark, 255);
-        canvas.fill_rect(posts[i] - 1, 5, posts[i] + 1, 23, PAL.timber, 255);
+    const posts = [10, 42, 74, 106];
+    for (const y of [12, 18, 24]) {
+        draw_line(canvas, 2, y, w - 3, y, PAL.iron, 240, 0);
+        for (let x = 5; x < w - 5; x += 6) {
+            canvas.set(x, y - 1, PAL.steel, 230);
+            canvas.set(x + 2, y + 1, PAL.steel, 210);
+        }
     }
-    for (const y of [8, 14, 20]) {
-        draw_line(canvas, 2, y, w - 3, y, PAL.iron, 230, 0);
-        for (let x = 4; x < w - 4; x += 6) {
-            canvas.set(x, y - 1, PAL.steel, 220);
-            canvas.set(x + 1, y + 1, PAL.steel, 220);
+    for (let i = 0; i < posts.length; i++) {
+        canvas.fill_rect(posts[i] - 3, 15, posts[i] + 3, 21, PAL.timber_dark, 255);
+        canvas.fill_rect(posts[i] - 2, 16, posts[i] + 2, 20, PAL.timber, 255);
+        canvas.set(posts[i], 18, PAL.timber_light, 255);
+    }
+    for (let i = 0; i < 5; i++) {
+        const ox = 20 + i * 20;
+        for (let a = 0; a < 28; a++) {
+            const ang = (a / 28) * Math.PI * 2;
+            const wobble = Math.sin(ang * 3 + i) * 0.8;
+            canvas.set(
+                Math.round(ox + Math.cos(ang) * (7.2 + wobble)),
+                Math.round(18 + Math.sin(ang) * (6.4 + wobble)),
+                PAL.iron,
+                230,
+            );
         }
     }
     return { canvas, size: w };
@@ -1271,102 +1554,117 @@ function generate_soviet_log_shelter() {
     const w = meters(15);
     const h = meters(13);
     const size = even_canvas(Math.max(w, h) + 28);
-    const canvas = new Canvas(size, size);
+    const pair = make_pair(size);
     const cx = size / 2;
     const cy = size / 2;
     const r = rect_centered(cx, cy, w, h);
     const wall = meters(1.4);
-    draw_eave_shadow(canvas, (x, y) => in_rect(x + 0.5, y + 0.5, r), 8);
-    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
-        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (!in_rect(x + 0.5, y + 0.5, r)) {
-                continue;
-            }
-            const open_front = y > r.y1 - wall && x > r.x0 + wall && x < r.x1 - wall;
-            const edge = dist_to_rect_edge(x + 0.5, y + 0.5, r);
-            if (open_front) {
-                canvas.set(x, y, dirt_floor(x, y, 111), 255);
-            } else if (edge < wall) {
-                let c = mix(earth_tex(x, y, 112), log_wall(x, y, 113), 0.45);
-                canvas.set(x, y, c, 255);
-            } else {
-                canvas.set(x, y, dirt_floor(x, y, 111), 255);
+    const door = meters(3.2);
+    draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 8);
+    for (const canvas of [pair.outside, pair.inside]) {
+        for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
+            for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
+                if (!in_rect(x + 0.5, y + 0.5, r)) {
+                    continue;
+                }
+                const open_front = y > r.y1 - wall && x > cx - door && x < cx + door;
+                const edge = dist_to_rect_edge(x + 0.5, y + 0.5, r);
+                if (open_front) {
+                    canvas.set(x, y, dirt_floor(x, y, 111), 255);
+                } else if (edge < wall) {
+                    canvas.set(x, y, log_wall(x, y, 113), 255);
+                } else {
+                    canvas.set(x, y, dirt_floor(x, y, 111), 255);
+                }
             }
         }
     }
-    // branch-covered net roof, semi open so interior reads
-    for (let y = Math.floor(r.y0 + wall); y <= Math.ceil(r.y1 - 4); y++) {
+    for (let y = Math.floor(r.y0 + wall); y <= Math.ceil(r.y0 + h * 0.62); y++) {
         for (let x = Math.floor(r.x0 + wall); x <= Math.ceil(r.x1 - wall); x++) {
             const n = fbm(x * 0.06, y * 0.06, 114, 3);
-            if (hash2(x, y, 115) < 0.22) {
+            if (hash2(x, y, 115) < 0.18) {
                 continue;
             }
-            canvas.blend(x, y, mix(PAL.foliage, PAL.timber, n * 0.55), Math.round(110 + n * 80));
+            pair.outside.blend(x, y, mix(PAL.foliage, PAL.timber, n * 0.4), Math.round(120 + n * 70));
         }
     }
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 36; i++) {
         const x = r.x0 + wall + hash2(i, 1, 116) * (w - wall * 2);
-        const y = r.y0 + wall + hash2(i, 2, 116) * (h - wall * 2);
-        draw_line(canvas, x, y, x + 10 + hash2(i, 3, 116) * 16, y + (hash2(i, 4, 116) - 0.5) * 10, PAL.timber_dark, 180, 0);
+        const y = r.y0 + wall + hash2(i, 2, 116) * (h * 0.52);
+        const len = 16 + hash2(i, 3, 116) * 28;
+        draw_line(pair.outside, x, y, x + len, y + (hash2(i, 4, 116) - 0.5) * 12, PAL.timber_dark, 230, 1);
+        draw_line(pair.outside, x + 4, y + 2, x + len * 0.6, y + 6, PAL.timber, 180, 0);
     }
-    return { canvas, size };
+    paint_crate(pair.inside, r.x0 + 28, cy, 22, 14);
+    return pair;
 }
 
 function generate_turf_dugout() {
     const w = meters(8);
     const h = meters(5);
-    const size = even_canvas(Math.max(w, h) + 36);
+    const size = even_canvas(Math.max(w, h) + 40);
     const pair = make_pair(size);
     const cx = size / 2;
     const cy = size / 2 - 4;
-    const r = rect_centered(cx, cy, w, h);
+    const rx = w / 2;
+    const ry = h / 2;
     const wall_t = 9;
-    const door = { x0: cx - 8, y0: r.y1 - wall_t - 1, x1: cx + 8, y1: r.y1 + 1 };
-    draw_eave_shadow(pair.outside, (x, y) => in_rect(x + 0.5, y + 0.5, r), 8);
-    paint_rect_fill(pair.outside, r, sod_tex, 121);
-    for (let y = Math.floor(r.y0); y <= Math.ceil(r.y1); y++) {
-        for (let x = Math.floor(r.x0); x <= Math.ceil(r.x1); x++) {
-            if (in_rect(x + 0.5, y + 0.5, r) && dist_to_rect_edge(x + 0.5, y + 0.5, r) < 4) {
-                pair.outside.set(x, y, earth_tex(x, y, 122), 255);
+    draw_eave_shadow(pair.outside, (x, y) => {
+        const dx = (x + 0.5 - cx) / rx;
+        const dy = (y + 0.5 - cy) / ry;
+        return dx * dx + dy * dy <= 1.05;
+    }, 8);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const dx = (x + 0.5 - cx) / rx;
+            const dy = (y + 0.5 - cy) / ry;
+            const d = dx * dx + dy * dy;
+            if (d > 1.05) {
+                continue;
             }
+            let c = d > 0.72 ? earth_tex(x, y, 122) : sod_tex(x, y, 121);
+            c = shade(c, dy < 0 ? 0.07 : -0.08);
+            pair.outside.set(x, y, c, 255);
         }
     }
-    // entrance steps
-    for (let i = 0; i < 4; i++) {
-        pair.outside.fill_rect(cx - 10, r.y1 + i * 3, cx + 10, r.y1 + i * 3 + 2, shade(PAL.earth_dark, -i * 0.04), 255);
-        pair.inside.fill_rect(cx - 10, r.y1 + i * 3, cx + 10, r.y1 + i * 3 + 2, shade(PAL.earth_dark, -i * 0.04), 255);
+    for (let i = 0; i < 5; i++) {
+        pair.outside.fill_rect(cx - 12, cy + ry - 4 + i * 3, cx + 12, cy + ry - 2 + i * 3, shade([42, 34, 26], -i * 0.03), 255);
+        pair.inside.fill_rect(cx - 12, cy + ry - 4 + i * 3, cx + 12, cy + ry - 2 + i * 3, shade([42, 34, 26], -i * 0.03), 255);
     }
+    const r = rect_centered(cx, cy, w * 0.86, h * 0.78);
+    const door = { x0: cx - 18, y0: r.y1 - wall_t - 1, x1: cx + 18, y1: r.y1 + 1 };
     paint_building_shell(pair.inside, r, wall_t, earth_tex, dirt_floor, 123, [door]);
-    pair.inside.fill_rect(r.x0 + 14, cy - 8, r.x0 + 28, cy + 10, PAL.timber, 255);
+    paint_bench(pair.inside, r.x0 + 16, cy - 6, 22, 7);
     return pair;
 }
 
 function generate_ground_tile(kind) {
-    const size = 80;
+    const size = kind === "airfield_gravel" ? 160 : 80;
     const canvas = new Canvas(size, size);
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
             let c;
             if (kind === "airfield_grass") {
-                const n = fbm_wrap(x * 0.08, y * 0.08, size * 0.08, 131, 4);
+                const n = fbm_wrap(x * 0.07, y * 0.07, size * 0.07, 131, 4);
                 c = mix(PAL.grass_dark, PAL.grass_light, n);
-                const band = Math.sin((y / size) * Math.PI * 4);
-                c = shade(c, band * 0.045);
-                if (hash2(x, y, 132) > 0.94) {
-                    c = mix(c, PAL.dirt, 0.25);
+                const pass = Math.sin((y / size) * Math.PI * 2);
+                c = shade(c, pass * 0.018);
+                if (hash2(x, y, 132) > 0.96) {
+                    c = mix(c, PAL.dirt, 0.18);
                 }
             } else if (kind === "airfield_worn_track") {
-                const n = fbm_wrap(x * 0.09, y * 0.07, size * 0.09, 141, 4);
-                c = mix(PAL.dirt, PAL.dirt_dark, n);
-                const rut = Math.abs(((x + 8) % 28) - 14);
-                if (rut < 3) {
-                    c = shade(c, -0.10);
-                }
-                if (hash2(x, y, 142) > 0.92) {
-                    c = mix(c, PAL.gravel, 0.3);
+                const n = fbm_wrap(x * 0.08, y * 0.06, size * 0.08, 141, 4);
+                const edge = fbm_wrap(x * 0.05, y * 0.05, size * 0.05, 143, 3);
+                const dirt = mix(PAL.dirt, PAL.dirt_dark, n);
+                const grass = mix(PAL.grass_dark, PAL.grass, n);
+                const blend = clamp((edge - 0.34) * 1.8, 0, 1);
+                c = mix(grass, dirt, blend);
+                const rut = fbm_wrap(x * 0.04, y * 0.11, size * 0.04, 144, 2);
+                if (blend > 0.6 && rut > 0.62) {
+                    c = shade(c, -0.05);
                 }
             } else {
-                const n = fbm_wrap(x * 0.11, y * 0.11, size * 0.11, 151, 4);
+                const n = fbm_wrap(x * 0.09, y * 0.09, size * 0.09, 151, 4);
                 c = mix(PAL.gravel, PAL.gravel_dark, n);
                 if (hash2(x, y, 152) > 0.88) {
                     c = shade(c, (hash2(x, y, 153) - 0.5) * 0.2);
@@ -1398,6 +1696,7 @@ function main() {
     write_pair("flight_control_hut", generate_flight_control_hut());
     write_pair("control_building_brick", generate_control_building_brick());
     write_pair("turf_dugout", generate_turf_dugout());
+    write_pair("soviet_log_shelter", generate_soviet_log_shelter());
 
     const fighter = generate_revetment(17, 14, 3.2, 201);
     write_single("revetment_fighter", fighter.canvas);
@@ -1413,7 +1712,6 @@ function main() {
     const trench = generate_slit_trench();
     write_single("slit_trench", trench.canvas);
     write_single("barbed_wire_fence", generate_barbed_wire_fence().canvas);
-    write_single("soviet_log_shelter", generate_soviet_log_shelter().canvas);
     write_single("airfield_grass", generate_ground_tile("airfield_grass").canvas);
     write_single("airfield_worn_track", generate_ground_tile("airfield_worn_track").canvas);
     write_single("airfield_gravel", generate_ground_tile("airfield_gravel").canvas);

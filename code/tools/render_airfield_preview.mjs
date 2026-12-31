@@ -10,9 +10,8 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const OUT = "/opt/cursor/artifacts/airfield_objects_preview.png";
-const OUT_ZOOM = "/opt/cursor/artifacts/airfield_props_preview_2x.png";
-const OUT_VIGNETTE = "/opt/cursor/artifacts/airfield_vignette_preview.png";
+const SCREENSHOT_DIR = path.join(ROOT, "screenshots");
+const ARTIFACT_DIR = "/opt/cursor/artifacts";
 const GROUND = [128, 102, 77];
 
 function paeth(a, b, c) {
@@ -131,6 +130,17 @@ function png_chunk(type, data) {
     return Buffer.concat([len, type_buf, data, crc_buf]);
 }
 
+function write_preview(name, w, h, rgba) {
+    const repo_path = path.join(SCREENSHOT_DIR, name);
+    write_png(repo_path, w, h, rgba);
+    console.log("wrote", path.relative(ROOT, repo_path), w + "x" + h);
+    if (fs.existsSync(ARTIFACT_DIR)) {
+        const artifact_path = path.join(ARTIFACT_DIR, name);
+        write_png(artifact_path, w, h, rgba);
+        console.log("wrote", artifact_path, w + "x" + h);
+    }
+}
+
 function write_png(file_path, w, h, rgba) {
     const raw = Buffer.alloc((w * 4 + 1) * h);
     for (let y = 0; y < h; y++) {
@@ -219,6 +229,21 @@ class Sheet {
             }
         }
         return [out_w, out_h];
+    }
+
+    blit_fit(img, dx, dy, max_w, max_h) {
+        const scale = Math.min(1, max_w / img.w, max_h / img.h);
+        const dw = Math.max(1, Math.round(img.w * scale));
+        const dh = Math.max(1, Math.round(img.h * scale));
+        for (let y = 0; y < dh; y++) {
+            for (let x = 0; x < dw; x++) {
+                const sx = Math.min(img.w - 1, Math.floor(x / scale));
+                const sy = Math.min(img.h - 1, Math.floor(y / scale));
+                const si = (sy * img.w + sx) * 4;
+                this.blend(dx + x, dy + y, img.rgba[si], img.rgba[si + 1], img.rgba[si + 2], img.rgba[si + 3]);
+            }
+        }
+        return [dw, dh];
     }
 
     blit_scaled(img, dx, dy, scale) {
@@ -323,37 +348,29 @@ function tile_fill(sheet, img, x0, y0, cols, rows) {
 
 function main() {
     const buildings = [
-        ["field_hangar_wooden", "WOODEN FIELD HANGAR  45x30 M"],
-        ["tent_hangar", "TENT HANGAR  22x18 M"],
-        ["hangar_camo", "CAMOUFLAGED HANGAR  SAME AS HANGAR"],
-        ["wooden_barracks_hut", "WOODEN BARRACKS HUT  30x8.1 M"],
-        ["flight_control_hut", "FLIGHT CONTROL HUT  12x9 M"],
-        ["control_building_brick", "BRICK CONTROL BUILDING  20x12 M"],
-        ["turf_dugout", "TURF DUGOUT  8x5 M"],
+        ["field_hangar_wooden", "WOODEN FIELD HANGAR"],
+        ["tent_hangar", "TENT HANGAR"],
+        ["hangar_camo", "CAMOUFLAGED HANGAR"],
+        ["wooden_barracks_hut", "WOODEN BARRACKS HUT"],
+        ["flight_control_hut", "FLIGHT CONTROL HUT"],
+        ["control_building_brick", "BRICK CONTROL BUILDING"],
+        ["turf_dugout", "TURF DUGOUT"],
+        ["soviet_log_shelter", "SOVIET LOG SHELTER"],
     ];
-    const props = [
-        ["revetment_fighter", "FIGHTER REVETMENT  17x14 M INTERIOR"],
-        ["revetment_twin", "TWIN REVETMENT  30x27 M INTERIOR"],
-        ["camo_net", "CAMO NET  15x12 M"],
-        ["soviet_log_shelter", "SOVIET LOG SHELTER  15x13 M"],
-        ["flak_pit_light", "LIGHT FLAK PIT  6 M INNER"],
-        ["flak_pit_heavy", "HEAVY FLAK PIT  10 M INNER"],
+    const large_props = [
+        ["revetment_fighter", "FIGHTER REVETMENT"],
+        ["revetment_twin", "TWIN REVETMENT"],
+        ["flak_pit_heavy", "HEAVY FLAK PIT"],
         ["fuel_drum_dump", "FUEL DRUM DUMP"],
         ["bomb_crate_dump", "BOMB CRATE DUMP"],
-        ["landing_t", "LANDING T  10 M"],
-        ["windsock", "WINDSOCK"],
-        ["slit_trench", "SLIT TRENCH"],
-        ["barbed_wire_fence", "BARBED WIRE FENCE"],
-        ["airfield_grass", "AIRFIELD GRASS TILE"],
-        ["airfield_worn_track", "WORN TRACK TILE"],
-        ["airfield_gravel", "AIRFIELD GRAVEL TILE"],
+        ["camo_net", "CAMO NET"],
     ];
     const sprites = {};
     for (const [name] of buildings) {
         sprites[name + "_outside"] = load("code/images/" + name + "_outside.png");
         sprites[name + "_inside"] = load("code/images/" + name + "_inside.png");
     }
-    for (const [name] of props) {
+    for (const [name] of large_props) {
         sprites[name] = load("code/images/" + name + ".png");
     }
     sprites.hangar_outside = load("code/images/hangar_outside.png");
@@ -361,100 +378,83 @@ function main() {
     sprites.tree = load("code/images/pinus_sylvestris.png");
     sprites.barrel = load("code/images/barrel.png");
     sprites.crate = load("code/images/crate.png");
+    sprites.airfield_grass = load("code/images/airfield_grass.png");
+    sprites.airfield_worn_track = load("code/images/airfield_worn_track.png");
+    sprites.flight_control_hut_outside = sprites.flight_control_hut_outside;
+    sprites.landing_t = load("code/images/landing_t.png");
+    sprites.windsock = load("code/images/windsock.png");
+    sprites.flak_pit_light = load("code/images/flak_pit_light.png");
+    sprites.revetment_fighter = sprites.revetment_fighter;
+    sprites.camo_net = sprites.camo_net;
+    sprites.fuel_drum_dump = sprites.fuel_drum_dump;
+    sprites.bomb_crate_dump = sprites.bomb_crate_dump;
 
-    const sheet = new Sheet(3600, 10000);
-    draw_text(sheet, "EASTERN FRONT AIRFIELD OBJECTS  1X GAME SCALE", 40, 28, 3);
-    draw_text(sheet, "OUTSIDE / INSIDE    SCALE: T-34 CHASSIS AND EXISTING HANGAR", 40, 62, 2);
+    const sheet = new Sheet(1680, 1680);
+    draw_text(sheet, "EASTERN FRONT AIRFIELD OBJECTS", 28, 20, 3);
+    draw_text(sheet, "OUTSIDE / INSIDE    LARGE PROPS AT REDUCED SCALE", 28, 50, 2);
 
-    let y = 100;
+    let y = 82;
     for (let i = 0; i < buildings.length; i++) {
         const [name, label] = buildings[i];
-        const out = sprites[name + "_outside"];
-        const inn = sprites[name + "_inside"];
-        draw_text(sheet, label, 40, y, 2);
-        sheet.blit(out, 40, y + 24);
-        sheet.blit(inn, 56 + out.w, y + 24);
-        y += Math.max(out.h, inn.h) + 48;
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const x = 28 + col * 820;
+        const yy = y + row * 280;
+        draw_text(sheet, label, x, yy, 2);
+        sheet.blit_fit(sprites[name + "_outside"], x, yy + 22, 380, 240);
+        sheet.blit_fit(sprites[name + "_inside"], x + 400, yy + 22, 380, 240);
     }
+    y += 4 * 280 + 8;
 
-    draw_text(sheet, "EXISTING HANGAR", 40, y, 2);
-    sheet.blit(sprites.hangar_outside, 40, y + 24);
-    draw_text(sheet, "T-34 CHASSIS", 880, y, 2);
-    sheet.blit(sprites.t34, 880, y + 24);
-    y += sprites.hangar_outside.h + 56;
+    draw_text(sheet, "EXISTING HANGAR", 28, y, 2);
+    sheet.blit_fit(sprites.hangar_outside, 28, y + 22, 300, 180);
+    draw_text(sheet, "T-34 CHASSIS", 360, y, 2);
+    sheet.blit(sprites.t34, 360, y + 22);
+    y += 210;
 
-    let px = 40;
-    let py = y;
+    let px = 28;
     let prop_row_h = 0;
-    for (let i = 0; i < props.length; i++) {
-        const [name, label] = props[i];
+    for (let i = 0; i < large_props.length; i++) {
+        const [name, label] = large_props[i];
         const img = sprites[name];
-        if (px + img.w > 3520) {
-            px = 40;
-            py += prop_row_h + 48;
+        const fitted_w = Math.min(img.w, 250);
+        if (px + fitted_w > 1640) {
+            px = 28;
+            y += prop_row_h + 36;
             prop_row_h = 0;
         }
-        draw_text(sheet, label, px, py, 2);
-        sheet.blit(img, px, py + 24);
-        px += img.w + 36;
-        prop_row_h = Math.max(prop_row_h, img.h + 24);
+        draw_text(sheet, label, px, y, 2);
+        const fitted = sheet.blit_fit(img, px, y + 20, 250, 200);
+        px += Math.max(fitted[0], 150) + 28;
+        prop_row_h = Math.max(prop_row_h, fitted[1] + 20);
     }
-    y = py + prop_row_h + 56;
+    write_preview("airfield_objects_preview.png", sheet.w, sheet.h, sheet.rgba);
 
-    draw_text(sheet, "LUFTWAFFE FORWARD FIELD CORNER", 40, y, 3);
-    y += 36;
-    tile_fill(sheet, sprites.airfield_grass, 40, y, 28, 17);
+    const vignette = new Sheet(1760, 1280);
+    draw_text(vignette, "LUFTWAFFE FORWARD FIELD CORNER", 28, 18, 3);
+    const vx = 28;
+    const vy = 52;
+    tile_fill(vignette, sprites.airfield_grass, vx, vy, 21, 15);
     for (let i = 0; i < 12; i++) {
-        sheet.blit(sprites.airfield_worn_track, 200 + i * 80, y + 1040);
+        vignette.blit(sprites.airfield_worn_track, vx + 80 + i * 80, vy + 1040);
     }
-    sheet.blit(sprites.tree, 80, y + 40);
-    sheet.blit(sprites.tree, 200, y + 20);
-    sheet.blit(sprites.tree, 320, y + 50);
-    sheet.blit(sprites.tree, 130, y + 150);
-    sheet.blit(sprites["revetment_fighter"], 80, y + 220);
-    sheet.blit(sprites.camo_net, 160, y + 280);
-    sheet.blit(sprites["revetment_fighter"], 760, y + 220);
-    sheet.blit(sprites.camo_net, 840, y + 280);
-    sheet.blit(sprites["flight_control_hut_outside"], 1520, y + 80);
-    sheet.blit(sprites.landing_t, 1600, y + 420);
-    sheet.blit(sprites.windsock, 1900, y + 460);
-    sheet.blit(sprites.fuel_drum_dump, 1520, y + 700);
-    sheet.blit(sprites.bomb_crate_dump, 2000, y + 720);
-    sheet.blit(sprites.flak_pit_light, 80, y + 980);
-    sheet.blit(sprites.t34, 440, y + 1040, 20);
-    sheet.blit(sprites.barrel, 1940, y + 980);
-    sheet.blit(sprites.crate, 2180, y + 980);
-    y += 17 * 80 + 40;
-    write_png(OUT, sheet.w, sheet.h, sheet.rgba);
-    console.log("wrote", OUT, sheet.w + "x" + sheet.h, "content_h", y);
-
-    const vignette = new Sheet(2400, 1500);
-    draw_text(vignette, "LUFTWAFFE FORWARD FIELD CORNER", 40, 24, 3);
-    const vx = 40;
-    const vy = 64;
-    tile_fill(vignette, sprites.airfield_grass, vx, vy, 28, 17);
-    for (let i = 0; i < 12; i++) {
-        vignette.blit(sprites.airfield_worn_track, vx + 160 + i * 80, vy + 1040);
-    }
-    vignette.blit(sprites.tree, vx + 40, vy + 40);
-    vignette.blit(sprites.tree, vx + 160, vy + 20);
-    vignette.blit(sprites.tree, vx + 280, vy + 50);
-    vignette.blit(sprites.tree, vx + 90, vy + 150);
-    vignette.blit(sprites["revetment_fighter"], vx + 40, vy + 220);
-    vignette.blit(sprites.camo_net, vx + 120, vy + 280);
-    vignette.blit(sprites["revetment_fighter"], vx + 720, vy + 220);
-    vignette.blit(sprites.camo_net, vx + 800, vy + 280);
-    vignette.blit(sprites["flight_control_hut_outside"], vx + 1480, vy + 80);
-    vignette.blit(sprites.landing_t, vx + 1560, vy + 420);
-    vignette.blit(sprites.windsock, vx + 1860, vy + 460);
-    vignette.blit(sprites.fuel_drum_dump, vx + 1480, vy + 700);
-    vignette.blit(sprites.bomb_crate_dump, vx + 1960, vy + 720);
-    vignette.blit(sprites.flak_pit_light, vx + 40, vy + 980);
-    vignette.blit(sprites.t34, vx + 400, vy + 1040, 20);
-    vignette.blit(sprites.barrel, vx + 1900, vy + 980);
-    vignette.blit(sprites.crate, vx + 2140, vy + 980);
-    write_png(OUT_VIGNETTE, vignette.w, vignette.h, vignette.rgba);
-    console.log("wrote", OUT_VIGNETTE, vignette.w + "x" + vignette.h);
+    vignette.blit(sprites.tree, vx + 24, vy + 24);
+    vignette.blit(sprites.tree, vx + 120, vy + 16);
+    vignette.blit(sprites.tree, vx + 210, vy + 36);
+    vignette.blit(sprites["revetment_fighter"], vx + 36, vy + 150);
+    vignette.blit(sprites.camo_net, vx + 110, vy + 210);
+    vignette.blit(sprites["revetment_fighter"], vx + 720, vy + 150);
+    vignette.blit(sprites.camo_net, vx + 794, vy + 210);
+    vignette.blit(sprites.flight_control_hut_outside, vx + 1180, vy + 36);
+    vignette.blit(sprites.landing_t, vx + 980, vy + 900);
+    vignette.blit(sprites.windsock, vx + 1280, vy + 980);
+    vignette.blit(sprites.fuel_drum_dump, vx + 40, vy + 700);
+    vignette.blit(sprites.bomb_crate_dump, vx + 1400, vy + 700);
+    vignette.blit(sprites.flak_pit_light, vx + 460, vy + 720);
+    vignette.blit(sprites.t34, vx + 280, vy + 1040, 20);
+    vignette.blit(sprites.barrel, vx + 1280, vy + 1080);
+    vignette.blit(sprites.crate, vx + 1340, vy + 1090);
+    write_preview("airfield_vignette_preview.png", vignette.w, vignette.h, vignette.rgba);
 
     const zoom_items = [
         ["landing_t", "LANDING T"],
@@ -469,28 +469,30 @@ function main() {
         ["airfield_gravel", "GRAVEL TILE"],
     ];
     sprites.turf_dugout_outside = load("code/images/turf_dugout_outside.png");
-    const zoom = new Sheet(2200, 2800);
-    draw_text(zoom, "AIRFIELD SMALL PROPS  2X CROP", 40, 28, 3);
-    let zy = 80;
-    let zx = 40;
+    sprites.barbed_wire_fence = load("code/images/barbed_wire_fence.png");
+    sprites.slit_trench = load("code/images/slit_trench.png");
+    sprites.airfield_gravel = load("code/images/airfield_gravel.png");
+    const zoom = new Sheet(1600, 2600);
+    draw_text(zoom, "AIRFIELD SMALL PROPS  2X CROP", 28, 20, 3);
+    let zy = 60;
+    let zx = 28;
     let row_h = 0;
     for (let i = 0; i < zoom_items.length; i++) {
         const [name, label] = zoom_items[i];
         const img = sprites[name];
         const zw = img.w * 2;
         const zh = img.h * 2;
-        if (zx + zw > 2140) {
-            zx = 40;
-            zy += row_h + 48;
+        if (zx + zw > 1560) {
+            zx = 28;
+            zy += row_h + 36;
             row_h = 0;
         }
         draw_text(zoom, label, zx, zy, 2);
-        zoom.blit_scaled(img, zx, zy + 24, 2);
-        zx += zw + 40;
-        row_h = Math.max(row_h, zh + 24);
+        zoom.blit_scaled(img, zx, zy + 20, 2);
+        zx += zw + 28;
+        row_h = Math.max(row_h, zh + 20);
     }
-    write_png(OUT_ZOOM, zoom.w, zoom.h, zoom.rgba);
-    console.log("wrote", OUT_ZOOM, zoom.w + "x" + zoom.h);
+    write_preview("airfield_props_preview_2x.png", zoom.w, zoom.h, zoom.rgba);
 }
 
 main();

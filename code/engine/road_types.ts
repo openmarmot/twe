@@ -211,6 +211,7 @@ export const BUILDING_SPRITE_HALF: Record<string, number> = {
     "flight_control_hut": 257,
     "control_building_brick": 289,
     "turf_dugout": 124,
+    "soviet_log_shelter": 213,
 };
 
 export function building_half_extent(identity: string): number {
