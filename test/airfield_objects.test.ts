@@ -298,6 +298,7 @@ test("revetment collision matches sprite walls, interior, and opening", () => {
         const img = png_info(path.join(ROOT, "code", "images", spec.png));
         const obj = world_builder.spawn_object(world, [i * 4000, 0], spec.identity, false);
         obj.rotation_angle = 0;
+        math_2d.bake_building_wall_circles(obj);
         assert.equal(obj.is_building, false);
         assert.ok(obj.bounding_circles.length >= 8);
         assert.ok(obj.collision_radius + 0.01 >= wall_extent(obj));
@@ -326,6 +327,7 @@ test("revetment collision matches sprite walls, interior, and opening", () => {
         ];
         for (const ang of [0, 90, 180, 270]) {
             obj.rotation_angle = ang;
+            math_2d.bake_building_wall_circles(obj);
             for (let f = 0; f < features.length; f++) {
                 const hit = collide_local_feature(obj, features[f][0], features[f][1]);
                 assert.equal(hit, features[f][2], spec.identity + " rot " + ang);
@@ -348,6 +350,7 @@ test("windsock, hangar, and barracks collision match sprite coordinates", () => 
     assert.equal(collide_sprite(sock, sock_img, sock_img.w / 2 + 28, mast_py), false);
     for (const ang of [0, 90, 180, 270]) {
         sock.rotation_angle = ang;
+        math_2d.bake_building_wall_circles(sock);
         assert.equal(collide_local_feature(sock, -37, 0), true);
         assert.equal(collide_local_feature(sock, 28, 0), false);
     }
@@ -355,6 +358,7 @@ test("windsock, hangar, and barracks collision match sprite coordinates", () => 
     const hangar_img = png_info(path.join(ROOT, "code", "images", "field_hangar_wooden_outside.png"));
     const hangar = world_builder.spawn_object(world, [2000, 0], "field_hangar_wooden", false);
     hangar.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(hangar);
     const hangar_half_w = 22.5 * M_TO_PX;
     const hangar_half_h = 15 * M_TO_PX;
     assert.equal(collide_sprite(hangar, hangar_img, hangar_img.w / 2, hangar_img.h / 2), false);
@@ -371,6 +375,7 @@ test("windsock, hangar, and barracks collision match sprite coordinates", () => 
     const barracks_img = png_info(path.join(ROOT, "code", "images", "wooden_barracks_hut_outside.png"));
     const barracks = world_builder.spawn_object(world, [4000, 0], "wooden_barracks_hut", false);
     barracks.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(barracks);
     const barracks_half_h = 4.05 * M_TO_PX;
     assert.equal(collide_sprite(barracks, barracks_img, barracks_img.w / 2, barracks_img.h / 2), false);
     assert.equal(

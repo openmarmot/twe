@@ -8,6 +8,7 @@ December 31 2026
 - HE bursts on the outside wall unless large HE breaches thin timber or canvas; APHE and breaching bursts spawn just past the wall exit; blast weakens only when a wall stands between the burst and the target
 - grenades still bounce off walls and can enter through a doorway, doorway collision gaps match the sprite openings, the church northwest tower corner stays solid, and soldier pass-through stays at the master rates
 - prone soldiers are checked once per bullet, vehicle ricochets follow the deflected heading, and PzGr_30_HEAT is labeled copper
+- building wall circles are transformed into world space once at spawn, and projectile checks skip buildings whose overall radius misses the swept path
 - windsock and landing T rotation follow the renderer counterclockwise turn, so the sock points downwind and the landing T cross arm sits upwind
 - quick battles pick a month, a temperature for that month, and a wind direction and speed, show them on the force selection screen, point windsocks downwind, and turn the landing T into the wind
 - campaign saves keep each map square's weather in SQLite, and an older save without that table rolls weather on load

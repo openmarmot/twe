@@ -12,7 +12,32 @@ import * as penetration_calculator from "./penetration_calculator.js";
 import * as wall_materials from "./wall_materials.js";
 import * as world_builder from "./world_builder.js";
 
-export function union_collision_objects(world: any, coords_a: number[], coords_b: number[]): any[] {
+function coords_in_square(square: any, coords: number[]): boolean {
+    return (
+        coords[0] >= square.top_left[0]
+        && coords[0] < square.bottom_right[0]
+        && coords[1] >= square.top_left[1]
+        && coords[1] < square.bottom_right[1]
+    );
+}
+
+export function union_collision_objects(
+    world: any,
+    coords_a: number[],
+    coords_b: number[],
+    mover: any = null,
+): any[] {
+    // Most shots stay inside one grid square. Use that square's list and
+    // skip a second lookup. The square list already includes overhanging
+    // buildings.
+    const square = mover !== null ? mover.grid_square : null;
+    if (
+        square !== null
+        && coords_in_square(square, coords_a)
+        && coords_in_square(square, coords_b)
+    ) {
+        return square.get_projectile_collision_objects();
+    }
     const list_a = world.grid_manager.get_projectile_collision_objects_at(coords_a);
     const list_b = world.grid_manager.get_projectile_collision_objects_at(coords_b);
     if (list_a === list_b) {
@@ -149,7 +174,7 @@ export function resolve_swept_projectile(
     p2: number[],
 ): void {
     const world = projectile.world;
-    const objects = union_collision_objects(world, p1, p2);
+    const objects = union_collision_objects(world, p1, p2, projectile);
     const hits = math_2d.collect_swept_hits(
         p1, p2, objects, projectile.ai.ignore_list, projectile
     );
@@ -268,7 +293,7 @@ export function first_swept_hit(
     p2: number[],
     ignore_list: any[],
 ): any {
-    const objects = union_collision_objects(mover.world, p1, p2);
+    const objects = union_collision_objects(mover.world, p1, p2, mover);
     const hits = math_2d.collect_swept_hits(p1, p2, objects, ignore_list, mover);
     for (let i = 0; i < hits.length; i++) {
         const hit = hits[i];

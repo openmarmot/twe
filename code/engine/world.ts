@@ -491,6 +491,12 @@ export class World {
 
         world_object.in_world = true;
 
+        // Buildings keep the pose they spawn with. Bake wall circles once
+        // here, after map load has applied the final rotation.
+        if (world_object.bounding_circles && world_object.bounding_circles.length > 0) {
+            math_2d.bake_building_wall_circles(world_object);
+        }
+
         // init the grid square
         this.grid_manager.update_wo_object_square(world_object);
 

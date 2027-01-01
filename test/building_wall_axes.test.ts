@@ -324,6 +324,7 @@ test("village and industrial wall circles follow the outside sprite", () => {
         const img = decode_png(path.join(ROOT, "code", "images", identity + "_outside.png"));
         const obj = world_builder.spawn_object(world, [i * 4000, 0], identity, false);
         obj.rotation_angle = 0;
+        math_2d.bake_building_wall_circles(obj);
         assert.ok(obj.bounding_circles.length >= 4, identity);
         assert.ok(
             obj.collision_radius + 0.01 >= wall_extent(obj),
@@ -353,6 +354,7 @@ test("village and industrial wall circles follow the outside sprite", () => {
         }
         for (const ang of [0, 90, 180, 270]) {
             obj.rotation_angle = ang;
+            math_2d.bake_building_wall_circles(obj);
             for (let f = 0; f < features.length; f++) {
                 const feature = features[f];
                 assert.equal(
@@ -370,16 +372,19 @@ test("projectiles pass doorways and hit long walls", () => {
 
     const barn = place(world, [0, 0], "barn");
     barn.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(barn);
     assert.equal(fire_path(world, barn, [0, 180], [0, 0]), false, "barn doorway");
     assert.equal(fire_path(world, barn, [0, -180], [0, -40]), true, "barn north wall");
 
     const hall = place(world, [2000, 0], "factory_hall");
     hall.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(hall);
     assert.equal(fire_path(world, hall, [1640, 0], [2000, 0]), false, "factory_hall west door");
     assert.equal(fire_path(world, hall, [2000, -240], [2000, -80]), true, "factory_hall north wall");
 
     const hangar = place(world, [5000, 0], "hangar");
     hangar.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(hangar);
     // Hangar walls are closed, so a shot along the short side outside the
     // south wall stays clear, while a shot into the long north wall hits.
     assert.equal(fire_path(world, hangar, [4700, 300], [5300, 300]), false, "hangar miss beside short wall");
@@ -391,16 +396,19 @@ test("LOS stays clear through doorways and stops at walls", () => {
 
     const barn = place(world, [0, 0], "barn");
     barn.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(barn);
     assert.equal(math_2d.segment_hits_building([0, 180], [0, 0], barn), false, "barn doorway LOS");
     assert.equal(math_2d.segment_hits_building([0, -180], [0, 0], barn), true, "barn wall LOS");
 
     const hall = place(world, [2000, 0], "factory_hall");
     hall.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(hall);
     assert.equal(math_2d.segment_hits_building([1640, 0], [2000, 0], hall), false, "factory_hall door LOS");
     assert.equal(math_2d.segment_hits_building([2000, -240], [2000, 0], hall), true, "factory_hall wall LOS");
 
     const hangar = place(world, [5000, 0], "hangar");
     hangar.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(hangar);
     assert.equal(
         math_2d.segment_hits_building([4700, 300], [5300, 300], hangar),
         false,

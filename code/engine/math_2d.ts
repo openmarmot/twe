@@ -269,7 +269,10 @@ export function calculate_relative_position(coords: number[], rotation: number, 
 }
 
 export function check_collision_bounding_circles(collision_coord: number[], collision_object: any): boolean {
-    const circles = world_wall_circles(collision_object);
+    const circles = collision_object.world_wall_circles;
+    if (circles == null) {
+        return false;
+    }
     for (let i = 0; i < circles.length; i++) {
         const circle = circles[i];
         const dx = collision_coord[0] - circle[0];
@@ -527,7 +530,10 @@ export function building_wall_crossings(p1: number[], p2: number[], building: an
     }
     const intervals: number[][] = [];
     if (py_bool(building.bounding_circles)) {
-        const circles = world_wall_circles(building);
+        const circles = building.world_wall_circles;
+        if (circles == null) {
+            return [];
+        }
         const min_x = (p1[0] < p2[0] ? p1[0] : p2[0]);
         const max_x = (p1[0] > p2[0] ? p1[0] : p2[0]);
         const min_y = (p1[1] < p2[1] ? p1[1] : p2[1]);
@@ -621,6 +627,15 @@ export function collect_swept_hits(
             continue;
         }
         if (b.is_building || b.blocks_los || (object_has_wall_circles(b) && b.wall_material)) {
+            // Broad phase: skip wall-circle tests when the swept segment
+            // misses the building's overall radius.
+            const reach = building_footprint_radius(b);
+            if (
+                reach <= 0
+                || segment_intersects_circle(p1, p2, b.world_coords, reach) === false
+            ) {
+                continue;
+            }
             const crossings = building_wall_crossings(p1, p2, b);
             for (let i = 0; i < crossings.length; i++) {
                 hits.push({
@@ -697,28 +712,23 @@ export function ensure_building_collision_cache(building: any): void {
     building._collision_cache_ready = true;
 }
 
-export function world_wall_circles(building: any): number[][] {
-    // World-space wall circles [x, y, radius]. Rebuilt only when the
-    // building moves or turns, so projectile and LOS tests skip the
-    // per-circle rotation every frame.
-    if (building == null || !py_bool(building.bounding_circles)) {
-        return [];
+export function bake_building_wall_circles(building: any): void {
+    // Buildings never move or turn after spawn. Transform wall circles
+    // into world space once and keep that list on the object.
+    if (building == null) {
+        return;
+    }
+    if (!py_bool(building.bounding_circles)) {
+        building.world_wall_circles = [];
+        return;
     }
     const rotation = Number(building.rotation_angle) || 0;
     const wx = building.world_coords[0];
     const wy = building.world_coords[1];
-    if (
-        building._world_wall_circles
-        && building._world_wall_rot === rotation
-        && building._world_wall_x === wx
-        && building._world_wall_y === wy
-    ) {
-        return building._world_wall_circles;
-    }
-    const circles: number[][] = [];
     const angle_rad = math.radians(rotation);
     const sin_a = math.sin(angle_rad);
     const cos_a = math.cos(angle_rad);
+    const circles: number[][] = [];
     for (let i = 0; i < building.bounding_circles.length; i++) {
         const circle = building.bounding_circles[i];
         const lx = circle[0][0];
@@ -729,11 +739,15 @@ export function world_wall_circles(building: any): number[][] {
             circle[1],
         ]);
     }
-    building._world_wall_circles = circles;
-    building._world_wall_rot = rotation;
-    building._world_wall_x = wx;
-    building._world_wall_y = wy;
-    return circles;
+    building.world_wall_circles = circles;
+}
+
+export function world_wall_circles(building: any): number[][] {
+    // Spawn-time world circles. Collision checks read this list as stored.
+    if (building == null || building.world_wall_circles == null) {
+        return [];
+    }
+    return building.world_wall_circles;
 }
 
 export function building_footprint_radius(building: any): number {
@@ -837,7 +851,10 @@ export function segment_hits_building(p1: number[], p2: number[], building: any)
         return false;
     }
     if (py_bool(building.bounding_circles)) {
-        const circles = world_wall_circles(building);
+        const circles = building.world_wall_circles;
+        if (circles == null) {
+            return false;
+        }
         const dx = p2[0] - p1[0];
         const dy = p2[1] - p1[1];
         const a = dx * dx + dy * dy;

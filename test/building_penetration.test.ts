@@ -428,6 +428,7 @@ test("doorways stay clear at the sprite opening", () => {
     const house_img = decode_png(path.join(ROOT, "code", "images", "village_house_outside.png"));
     const house = place(world, [0, 0], "village_house");
     house.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(house);
     const house_bot = 84.7;
     const house_clear = door_clear_units(house, house_bot);
     assert.ok(house_clear >= 22 && house_clear <= 28, "village house door clear " + house_clear);
@@ -435,11 +436,13 @@ test("doorways stay clear at the sprite opening", () => {
 
     const cottage = place(world, [2000, 0], "wooden_cottage");
     cottage.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(cottage);
     const cottage_clear = door_clear_units(cottage, 69.0);
     assert.ok(cottage_clear >= 18 && cottage_clear <= 24, "wooden cottage door clear " + cottage_clear);
 
     const mill = place(world, [3000, 0], "grain_mill");
     mill.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(mill);
     let mill_clear = 0;
     let mill_run = 0;
     for (let x = -120; x <= 20; x++) {
@@ -454,6 +457,7 @@ test("doorways stay clear at the sprite opening", () => {
 
     const church = place(world, [4000, 0], "village_church");
     church.rotation_angle = 0;
+    math_2d.bake_building_wall_circles(church);
     let church_clear = 0;
     let run = 0;
     for (let x = -180; x <= -120; x++) {
@@ -668,14 +672,18 @@ test("weapon versus wall outcomes match the research table", () => {
     }
 });
 
-test("world wall circles are cached until the building moves or turns", () => {
+test("world wall circles are baked once when the building is spawned", () => {
     const world = new World();
-    const house = place(world, [0, 0], "village_house");
-    house.rotation_angle = 0;
-    const first = math_2d.world_wall_circles(house);
+    const house = place(world, [40, 80], "village_house");
+    assert.ok(house.world_wall_circles.length === house.bounding_circles.length);
+    const first = house.world_wall_circles;
     const second = math_2d.world_wall_circles(house);
     assert.equal(first, second);
-    house.rotation_angle = 90;
-    const turned = math_2d.world_wall_circles(house);
-    assert.notEqual(turned, first);
+    const circle = house.bounding_circles[0];
+    const expected = math_2d.calculate_relative_position(
+        house.world_coords, house.rotation_angle, circle[0]
+    );
+    assert.equal(first[0][0], expected[0]);
+    assert.equal(first[0][1], expected[1]);
+    assert.equal(first[0][2], circle[1]);
 });

@@ -133,6 +133,7 @@ test("wall-circle LOS respects building rotation_angle", () => {
     assert.equal(math_2d.segment_hits_building([0, 220], [0, 80], house), false);
 
     house.rotation_angle = 90;
+    math_2d.bake_building_wall_circles(house);
     // After a quarter turn the south doorway lands on world +X.
     assert.equal(math_2d.segment_hits_building([220, 0], [80, 0], house), false);
     assert.equal(math_2d.segment_hits_building([0, 220], [0, 80], house), true);
@@ -217,6 +218,7 @@ test("vehicle gunner pre-fire LOS re-check stops fire when the target moves behi
     assert.equal(crew.target === target, true);
 
     house.world_coords = [200, 40];
+    math_2d.bake_building_wall_circles(house);
     world.grid_manager.update_wo_object_square(house);
     fired = 0;
     crew.target = target;
