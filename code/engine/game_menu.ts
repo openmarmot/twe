@@ -18,6 +18,7 @@ import * as io from "../ts_compat/io.js";
 import * as world_builder from "./world_builder.js";
 import * as battlegroup_generator from "./battlegroup_generator.js";
 import * as math_2d from "./math_2d.js";
+import * as weather from "./weather.js";
 import {
     dict_get,
     py_bool,
@@ -1516,7 +1517,7 @@ export class GameMenu {
                 ),
                 this.quick_battle_defender_line(),
                 this.quick_battle_map_line(),
-            ],
+            ].concat(weather.format_weather_facts(this.quick_forces)),
         };
 
         const footer = ["[Left] [Right] page"];

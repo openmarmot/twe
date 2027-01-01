@@ -50,6 +50,7 @@ import {
 } from "./vehicle_diagnostics_ui.js";
 import * as world_builder from "./world_builder.js";
 import { World } from "./world.js";
+import * as weather from "./weather.js";
 import {
     STEPPE_GROUND_COLOR,
     STEPPE_GROUND_IMAGE,
@@ -800,7 +801,8 @@ export class Graphics_2D_Pygame {
             player_spawn_faction,
             dict_get(result, "name", "Battle"),
             result["map_objects"],
-            dict_get(result, "defending_faction", "none")
+            dict_get(result, "defending_faction", "none"),
+            result
         );
     }
 
@@ -861,7 +863,8 @@ export class Graphics_2D_Pygame {
     }
 
     load_world(
-        player_spawn_faction: any, map_square_name: any, map_objects: any, defending_faction: any
+        player_spawn_faction: any, map_square_name: any, map_objects: any, defending_faction: any,
+        battle_weather: any = null
     ): void {
         // this is the central load_world function. calls other load_world functions
 
@@ -877,6 +880,7 @@ export class Graphics_2D_Pygame {
         this.world = new World();
         this.world.player_spawn_faction = player_spawn_faction;
         this.world.map_square_name = map_square_name;
+        weather.apply_weather(this.world, battle_weather);
 
         // Start computation in a separate thread
         const thread = new threading.Thread({

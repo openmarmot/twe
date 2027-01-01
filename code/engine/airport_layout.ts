@@ -13,6 +13,7 @@ import * as random from "../ts_compat/random.js";
 import { MapObject } from "./map_object.js";
 import type { AirportBox } from "./road_network.js";
 import * as math_2d from "./math_2d.js";
+import * as weather from "./weather.js";
 
 export const AIRFIELD_TILE = 256;
 export const AIRFIELD_TILES_LONG = 40;
@@ -88,6 +89,7 @@ type FieldFrame = {
     solids: Solid[];
     field_type: AirfieldType;
     soviet_bombs: boolean;
+    wind_direction_deg: number | null;
 };
 
 export function is_airfield_ground_identity(identity: any): boolean {
@@ -664,6 +666,15 @@ function place_dumps(frame: FieldFrame, hangar_across_sign: number): void {
     dump_cluster(frame, ammo_along, ammo_across, "ammo");
 }
 
+function landing_t_heading(frame: FieldFrame): number {
+    // Stem points into the wind when weather is known. Otherwise keep the
+    // runway heading the layout already used.
+    if (frame.wind_direction_deg === null) {
+        return frame.heading;
+    }
+    return weather.landing_t_rotation_deg(frame.wind_direction_deg);
+}
+
 function place_control_post(
     frame: FieldFrame, identity: string, along: number, across: number, face_sign: number
 ): void {
@@ -672,7 +683,7 @@ function place_control_post(
     );
     add_object(
         frame, "landing_t", "landing T",
-        along + 280, across - face_sign * 220, frame.heading
+        along + 280, across - face_sign * 220, landing_t_heading(frame)
     );
     try_solid(
         frame, "windsock", "windsock",
@@ -812,7 +823,7 @@ function generate_fliegerhorst(frame: FieldFrame): void {
         frame, "control_building_brick", "control building",
         400, hangar_across + 1560, rotation_facing_field(frame, 400, hangar_across + 1560, 0)
     );
-    add_object(frame, "landing_t", "landing T", AIRFIELD_HALF_LONG - 500, -200, frame.heading);
+    add_object(frame, "landing_t", "landing T", AIRFIELD_HALF_LONG - 500, -200, landing_t_heading(frame));
     try_solid(frame, "windsock", "windsock", AIRFIELD_HALF_LONG - 360, -280, 0);
 
     const barracks_n = random.randint(3, 5);
@@ -911,7 +922,7 @@ function generate_soviet_strip(frame: FieldFrame): void {
 
     add_object(
         frame, "landing_t", "landing T",
-        AIRFIELD_HALF_LONG - 480, -shelter_sign * 180, frame.heading
+        AIRFIELD_HALF_LONG - 480, -shelter_sign * 180, landing_t_heading(frame)
     );
     place_tree_belt(frame, shelter_sign);
     place_light_flak(frame, random.randint(2, 3));
@@ -934,13 +945,21 @@ function generate_soviet_strip(frame: FieldFrame): void {
 }
 
 export function generate_map_area_airport(
-    world_coords: any, name: any, defending_faction: any = null, forced_type: any = null
+    world_coords: any, name: any, defending_faction: any = null, forced_type: any = null,
+    battle_weather: any = null
 ): any[] {
     const field_type: AirfieldType = forced_type === "luftwaffe_forward"
         || forced_type === "fliegerhorst"
         || forced_type === "soviet_strip"
         ? forced_type
         : pick_airfield_type(defending_faction);
+
+    let wind_direction_deg: number | null = null;
+    if (battle_weather !== null && battle_weather !== undefined
+        && battle_weather.wind_direction_deg !== null
+        && battle_weather.wind_direction_deg !== undefined) {
+        wind_direction_deg = Number(battle_weather.wind_direction_deg);
+    }
 
     const frame: FieldFrame = {
         origin: [world_coords[0], world_coords[1]],
@@ -949,6 +968,7 @@ export function generate_map_area_airport(
         solids: [],
         field_type: field_type,
         soviet_bombs: field_type === "soviet_strip",
+        wind_direction_deg: wind_direction_deg,
     };
 
     if (field_type === "fliegerhorst") {

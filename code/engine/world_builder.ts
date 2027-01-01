@@ -31,6 +31,7 @@ import { OBJECT_REGISTRY } from "./object_registry.js";
 import { WorldObject } from "./world_object.js";
 import * as math_2d from "./math_2d.js";
 import * as log from "./log.js";
+import * as weather from "./weather.js";
 import * as penetration_calculator from "./penetration_calculator.js";
 import { he_fragment_pen_scale } from "./world.js";
 import "./object_defs/components/coffee_grinder.js";
@@ -556,6 +557,7 @@ export function spawn_object(world: any, world_coords: any, object_type: any, sp
         return null;
     }
     z.world_builder_identity = original_type;
+    weather.orient_spawned_weather_object(world, z);
     // set world coords if they weren't already set
     if (coords_are_origin(z.world_coords)) {
         z.world_coords = copy(world_coords);
@@ -1079,6 +1081,7 @@ export function roll_quick_battle_forces(battle_option: any): any {
     const map_areas = random.choice(world_area_options);
 
     const year = random.choice([1944, 1945]);
+    const battle_weather = weather.roll_weather();
 
     // -- initial troops --
     let squads: any[] = [];
@@ -1153,6 +1156,10 @@ export function roll_quick_battle_forces(battle_option: any): any {
         "defending_faction": defending_faction,
         "squads": squads,
         "reinforcement_squads": reinforcement_squads,
+        "month": battle_weather.month,
+        "temperature_c": battle_weather.temperature_c,
+        "wind_direction_deg": battle_weather.wind_direction_deg,
+        "wind_speed_kmh": battle_weather.wind_speed_kmh,
     };
 }
 
@@ -1941,6 +1948,7 @@ export function spawn_shrapnel_cloud(
 export function spawn_smoke_cloud(world: any, world_coords: any, heading: any, amount: number = 30): void {
     // spawn smoke cloud
     // ORIGINATOR - the world object (human?) that is ultimately responsible for throwing/shooting the object that created the shrapnel
+    // TODO: drift smoke with world.wind_direction_deg and world.wind_speed_kmh
 
     for (let x = 0; x < amount; x++) {
         const coords = [
@@ -2503,14 +2511,16 @@ export function parse_map_areas(text: any): string[] {
 }
 
 export function assemble_battle_map_objects(
-    map_areas: any, squads: any, reinforcement_squads: any, defending_faction: any, name: any, year: any
+    map_areas: any, squads: any, reinforcement_squads: any, defending_faction: any, name: any, year: any,
+    battle_weather: any = null
 ): any {
     // Build map objects and a result dict shared by quick battle and scenarios
 
     if (!py_bool(map_areas)) {
         map_areas = ["town"];
     }
-    const map_objects = map_generator.generate_map(map_areas, defending_faction);
+    const rolled = weather.roll_weather(battle_weather);
+    const map_objects = map_generator.generate_map(map_areas, defending_faction, null, rolled);
 
     // main force: [0, 0]. reinforcements: REINFORCEMENT_MAP_COORDS marker
     for (let i = 0; i < squads.length; i++) {
@@ -2536,6 +2546,10 @@ export function assemble_battle_map_objects(
         "defending_faction": defending_faction,
         "name": name,
         "year": year,
+        "month": rolled.month,
+        "temperature_c": rolled.temperature_c,
+        "wind_direction_deg": rolled.wind_direction_deg,
+        "wind_speed_kmh": rolled.wind_speed_kmh,
     };
 }
 
@@ -2559,6 +2573,7 @@ export function load_quick_battle_from_forces(forces: any, result_container: any
         dict_get(forces, "defending_faction", "none"),
         "Quick battle",
         year,
+        forces,
     );
 }
 
@@ -2615,7 +2630,7 @@ export function load_scenario_map_objects(scenario: any, result_container: any):
     );
 
     result_container[0] = assemble_battle_map_objects(
-        map_areas, squads, [], defending_faction, name, year
+        map_areas, squads, [], defending_faction, name, year, scenario
     );
 }
 
@@ -2655,6 +2670,7 @@ export function load_custom_scenario_map_objects(
         defending_faction,
         "Custom scenario",
         year,
+        null,
     );
 }
 
@@ -2666,6 +2682,9 @@ export function load_world(world: any, map_objects: any, defending_faction: any)
     // convert map_objects to world_objects
     // note - this also spawns them and creates the world_area objects
     convert_map_objects_to_world_objects(world, map_objects);
+
+    // windsocks and the landing T follow the weather chosen for this battle
+    weather.apply_weather_objects(world);
 
     // this should be done before we create the dynamic areas as they are not interesting
     const available_areas = world.world_areas.slice();

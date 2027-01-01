@@ -301,7 +301,8 @@ function pick_airport_coords(avoid: number[][], world_size: number): number[] {
 }
 
 export function generate_map(
-    map_areas: any[], defending_faction: any = null, airfield_type: any = null
+    map_areas: any[], defending_faction: any = null, airfield_type: any = null,
+    battle_weather: any = null
 ): any[] {
     // entry point
     // generate a map. return a list of map objects
@@ -334,7 +335,7 @@ export function generate_map(
             const airport_coords = pick_airport_coords(placed_area_coords, world_size);
             placed_area_coords.push(airport_coords);
             const generated = generate_map_area_airport(
-                airport_coords, "airport", defending_faction, airfield_type
+                airport_coords, "airport", defending_faction, airfield_type, battle_weather
             );
             for (let i = 0; i < generated.length; i++) {
                 map_objects.push(generated[i]);
@@ -431,9 +432,10 @@ export function generate_map(
 }
 
 export function generate_map_area_airport(
-    world_coords: any, name: any, defending_faction: any = null, forced_type: any = null
+    world_coords: any, name: any, defending_faction: any = null, forced_type: any = null,
+    battle_weather: any = null
 ): any[] {
-    return layout_airport(world_coords, name, defending_faction, forced_type);
+    return layout_airport(world_coords, name, defending_faction, forced_type, battle_weather);
 }
 
 export function generate_map_area_rail_yard(world_coords: any, name: any): any[] {

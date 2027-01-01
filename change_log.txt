@@ -2,6 +2,8 @@ TWE Project : Change Log
 
 -------------------------------
 December 31 2026
+- quick battles pick a month, a temperature for that month, and a wind direction and speed, show them on the force selection screen, point windsocks downwind, and turn the landing T into the wind
+- campaign saves keep each map square's weather in SQLite, and an older save without that table rolls weather on load
 - village and industrial building wall circles now follow the outside sprites at every rotation, so shots and line of sight hit the visible walls and pass through doorways, courtyards, and ruin gaps
 - barn, factory_hall, freight_depot, grain_mill, hangar, machine_shop, ruined_factory, ruined_house, townhouse_l, village_church, village_house, and wooden_cottage use the sprite-to-engine collision helpers, and each collision_radius covers every wall circle
 - airport maps now generate three 1944-45 field types: a Luftwaffe forward grass field, a paved Fliegerhorst, and a Soviet gravel strip, with mixed ground tiles, dispersal pens, dumps built from real drums, bombs, and crates, and several capturable areas
