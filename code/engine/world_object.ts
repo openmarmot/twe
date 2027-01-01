@@ -85,6 +85,8 @@ export class WorldObject {
     collision: boolean;
     collision_radius: number;
     bounding_circles: any[];
+    wall_material: any;
+    wall_thickness_cm: number;
     render_level: any;
     static_render_level: boolean;
     id: number;
@@ -250,6 +252,10 @@ export class WorldObject {
 
         this.bounding_circles = [];
         // each is [[offset_x,offset_y],radius]
+
+        // buildings, tents, and earthworks. thickness is centimetres.
+        this.wall_material = null;
+        this.wall_thickness_cm = 0;
 
         // render level kind of a 'z' layer
         // see graphics_2d_pygame for the current list of levels

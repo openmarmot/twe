@@ -50,30 +50,31 @@ export function add_sprite_rect_wall_circles(
     half_h: number,
     radius: number,
     door_half: number,
+    door_cx: number = 0,
 ): void {
     const spacing = radius * 1.15;
     const inset = radius * 0.25;
+    const south_y = half_h - inset;
 
-    function push_span(x0: number, y0: number, x1: number, y1: number, skip_door: boolean): void {
+    function push_span(x0: number, y0: number, x1: number, y1: number): void {
         const dx = x1 - x0;
         const dy = y1 - y0;
         const length = Math.sqrt(dx * dx + dy * dy);
         const steps = Math.max(1, Math.round(length / spacing));
         for (let i = 0; i <= steps; i++) {
             const t = i / steps;
-            const x = x0 + dx * t;
-            const y = y0 + dy * t;
-            if (skip_door && Math.abs(x) < door_half && y > 0) {
-                continue;
-            }
-            push_sprite_circle(z, x, y, radius);
+            push_sprite_circle(z, x0 + dx * t, y0 + dy * t, radius);
         }
     }
 
-    push_span(-half_w + inset, -half_h + inset, half_w - inset, -half_h + inset, false);
-    push_span(-half_w + inset, half_h - inset, half_w - inset, half_h - inset, door_half > 0);
-    push_span(-half_w + inset, -half_h + inset, -half_w + inset, half_h - inset, false);
-    push_span(half_w - inset, -half_h + inset, half_w - inset, half_h - inset, false);
+    push_span(-half_w + inset, -half_h + inset, half_w - inset, -half_h + inset);
+    push_span(-half_w + inset, south_y, half_w - inset, south_y);
+    push_span(-half_w + inset, -half_h + inset, -half_w + inset, half_h - inset);
+    push_span(half_w - inset, -half_h + inset, half_w - inset, half_h - inset);
+
+    if (door_half > 0) {
+        cut_sprite_door(z, door_cx, south_y, door_half, radius + 2, radius, true);
+    }
 }
 
 export function add_sprite_circle_wall_circles(
@@ -107,6 +108,96 @@ export function add_sprite_circle_wall_circles(
             cy + Math.sin(ang) * ring_radius,
             radius,
         );
+    }
+}
+
+function circle_in_door(
+    circle: any,
+    sx: number,
+    sy: number,
+    half_along: number,
+    half_across: number,
+    radius: number,
+    along_x: boolean,
+): boolean {
+    const dx = circle[0][1] - sx;
+    const dy = circle[0][0] - sy;
+    if (along_x) {
+        return Math.abs(dx) < half_along + radius && Math.abs(dy) <= half_across;
+    }
+    return Math.abs(dy) < half_along + radius && Math.abs(dx) <= half_across;
+}
+
+export function cut_sprite_doors(
+    z: any,
+    doors: number[][],
+    half_across: number,
+    radius: number,
+    along_x: boolean,
+    jamb_radius: number = radius,
+): void {
+    // doors: [sx, sy, half_along]. Cut every opening first, then add jambs,
+    // so a later door cannot delete an earlier jamb.
+    const kept: any[] = [];
+    for (let i = 0; i < z.bounding_circles.length; i++) {
+        const circle = z.bounding_circles[i];
+        let drop = false;
+        for (let d = 0; d < doors.length; d++) {
+            if (circle_in_door(circle, doors[d][0], doors[d][1], doors[d][2], half_across, radius, along_x)) {
+                drop = true;
+                break;
+            }
+        }
+        if (!drop) {
+            kept.push(circle);
+        }
+    }
+    z.bounding_circles = kept;
+    for (let d = 0; d < doors.length; d++) {
+        const sx = doors[d][0];
+        const sy = doors[d][1];
+        const half_along = doors[d][2];
+        if (along_x) {
+            push_sprite_circle(z, sx - half_along - jamb_radius, sy, jamb_radius);
+            push_sprite_circle(z, sx + half_along + jamb_radius, sy, jamb_radius);
+        } else {
+            push_sprite_circle(z, sx, sy - half_along - jamb_radius, jamb_radius);
+            push_sprite_circle(z, sx, sy + half_along + jamb_radius, jamb_radius);
+        }
+    }
+}
+
+export function cut_sprite_door(
+    z: any,
+    sx: number,
+    sy: number,
+    half_along: number,
+    half_across: number,
+    radius: number,
+    along_x: boolean,
+): void {
+    // Open a sprite-space doorway whose clear gap matches the art.
+    // Only circles whose centers sit in the door band are removed, so
+    // nearby corners stay. Jamb circles then close the wall up to the
+    // door edges.
+    cut_sprite_doors(z, [[sx, sy, half_along]], half_across, radius, along_x);
+}
+
+export function clear_sprite_door(
+    z: any,
+    sx: number,
+    sy: number,
+    half_along_x: number,
+    half_along_y: number,
+): void {
+    // Compatibility wrapper. Prefer cut_sprite_door, which keeps corners
+    // and leaves a clear gap equal to the sprite opening.
+    const along_x = half_along_x >= half_along_y;
+    const radius = 16;
+    if (along_x) {
+        cut_sprite_door(z, sx, sy, half_along_x, half_along_y + radius, radius, true);
+    } else {
+        cut_sprite_door(z, sx, sy, half_along_y, half_along_x + radius, radius, false);
     }
 }
 

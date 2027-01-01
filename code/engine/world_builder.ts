@@ -565,6 +565,11 @@ export function spawn_object(world: any, world_coords: any, object_type: any, sp
 
     // reset render level now that variables are set
     z.reset_render_level();
+    if (z.bounding_circles && z.bounding_circles.length > 0) {
+        // Pose may still change before the object enters the world.
+        // add_object bakes again with the final rotation.
+        math_2d.bake_building_wall_circles(z);
+    }
     if (spawn) {
         z.wo_start();
     }

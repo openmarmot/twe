@@ -2,6 +2,7 @@ import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
 import * as math_2d from "../engine/math_2d.js";
 import * as world_builder from "../engine/world_builder.js";
+import * as swept_collision from "../engine/swept_collision.js";
 
 export class AIThrowable {
     owner: any;
@@ -225,7 +226,6 @@ export class AIThrowable {
     }
 
     update(): void {
-        // overrides base update
         const time_passed = this.owner.world.time_passed_seconds;
 
         if (this.has_fuse) {
@@ -270,13 +270,17 @@ export class AIThrowable {
                 } else {
 
                     // move along path
+                    const previous = copy(this.owner.world_coords);
                     this.owner.world_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, time_passed);
 
                     // give it a little time to get away from the thrower
                     if (this.flightTime > 0.1) {
-                        const objects = this.owner.world.grid_manager.get_projectile_collision_objects(this.owner);
-                        const hit_object = this.owner.world.check_collision_return_object(this.owner, this.ignore_list, objects, true);
+                        const hit = swept_collision.first_swept_hit(
+                            this.owner, previous, this.owner.world_coords, this.ignore_list
+                        );
+                        const hit_object = hit === null ? null : hit.object;
                         if (hit_object !== null) {
+                            this.owner.world_coords = copy(hit.coords);
                             if (this.explode_on_contact) {
                                 if (this.unreliable_contact_fuse) {
                                     if (random.randint(0, 1) === 1) {
@@ -302,12 +306,11 @@ export class AIThrowable {
                                     }
                                 }
 
-                                // just stop the grenade. maybe some spin or reverse movement?
+                                // bounce back off the wall or body and coast for about a second
                                 if (this.redirected === false) {
                                     this.speed = -20;
                                     this.flightTime = this.max_flight_time - 1;
 
-                                    // clear the ignore list so it can collide with anything but what it just hit
                                     this.ignore_list = [hit_object];
 
                                 } else {

@@ -48,6 +48,10 @@ test("infantry inside a building have LOS out, unless a second building interven
     const nearby = observer.ai._get_nearby_buildings(500);
     assert.equal(los_between(observer, outside, nearby), true);
 
+    // Own walls are ignored, matching shots from inside.
+    const through_wall = place(world, [400, 0], "soviet_mosin_nagant");
+    assert.equal(los_between(observer, through_wall, nearby), true);
+
     const blocker = place(world, [0, 200], "wooden_cottage");
     const blocked = observer.ai._get_nearby_buildings(500);
     assert.equal(los_between(observer, outside, blocked), false);
@@ -127,6 +131,7 @@ test("wall-circle LOS respects building rotation_angle", () => {
     assert.equal(math_2d.segment_hits_building([0, 220], [0, 80], house), false);
 
     house.rotation_angle = 90;
+    math_2d.bake_building_wall_circles(house);
     // After a quarter turn the south doorway lands on world +X.
     assert.equal(math_2d.segment_hits_building([220, 0], [80, 0], house), false);
     assert.equal(math_2d.segment_hits_building([0, 220], [0, 80], house), true);
@@ -163,7 +168,7 @@ test("a large building overhanging a grid square still blocks shells and marks i
     assert.equal(hit === hangar, true);
 
     const hall = place(world, [900, 2500], "factory_hall");
-    const hall_occupant = place(world, [1120, 2500], "soviet_mosin_nagant");
+    const hall_occupant = place(world, [1120, 2560], "soviet_mosin_nagant");
     hall_occupant.ai.building_check();
     assert.equal(hall_occupant.grid_square === hall.grid_square, false);
     assert.equal(hall_occupant.ai.in_building, true);
@@ -211,6 +216,7 @@ test("vehicle gunner pre-fire LOS re-check stops fire when the target moves behi
     assert.equal(crew.target === target, true);
 
     house.world_coords = [200, 40];
+    math_2d.bake_building_wall_circles(house);
     world.grid_manager.update_wo_object_square(house);
     fired = 0;
     crew.target = target;
@@ -277,9 +283,9 @@ test("units just outside a building wall do not get LOS through the building", (
     const world = new World();
     const house = place(world, [0, 0], "village_house");
     const observer = place(world, [0, 400], "german_soldier");
-    // Wall centers sit near y=±85. y=-70 is still inside; y=-110 and y=-140
+    // Wall centers sit near y=±85. y=0 is the interior; y=-110 and y=-140
     // are outside the back wall even though they overlap collision_radius.
-    const inside = place(world, [0, -70], "soviet_mosin_nagant");
+    const inside = place(world, [0, 0], "soviet_mosin_nagant");
     const just_outside = place(world, [0, -110], "soviet_mosin_nagant");
     const outside_list = place(world, [0, -140], "soviet_mosin_nagant");
     inside.ai.building_check();
@@ -288,6 +294,7 @@ test("units just outside a building wall do not get LOS through the building", (
 
     const nearby = observer.ai._get_nearby_buildings(600);
     assert.equal(math_2d.point_inside_building(inside.world_coords, house), true);
+    // Observer stands south of the house, so the south doorway still gives LOS.
     assert.equal(los_between(observer, inside, nearby), true);
     assert.equal(math_2d.point_inside_building(just_outside.world_coords, house), false);
     assert.equal(los_between(observer, just_outside, nearby), false);
@@ -302,6 +309,7 @@ test("units just outside a building wall do not get LOS through the building", (
     hangar_behind.ai.building_check();
     const hangar_nearby = hangar_observer.ai._get_nearby_buildings(800);
     assert.equal(math_2d.point_inside_building(hangar_inside.world_coords, hangar), true);
+    // The occupant's own hangar does not block AI line of sight.
     assert.equal(los_between(hangar_observer, hangar_inside, hangar_nearby), true);
     assert.equal(math_2d.point_inside_building(hangar_behind.world_coords, hangar), false);
     assert.equal(los_between(hangar_observer, hangar_behind, hangar_nearby), false);

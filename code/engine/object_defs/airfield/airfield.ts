@@ -14,8 +14,10 @@ import {
     add_sprite_polyline_circles,
     add_sprite_rect_wall_circles,
     add_sprite_u_wall_circles,
+    cut_sprite_door,
     push_sprite_circle,
 } from "../buildings/building_collision.js";
+import { set_wall } from "../../wall_materials.js";
 
 const M_TO_PX = 8.0608 * 3.280839895;
 
@@ -32,6 +34,8 @@ function make_building(
     name: string,
     description: string,
     collision_radius: number,
+    wall_material: string,
+    wall_thickness_cm: number,
     setup: (z: any) => void,
 ): any {
     return register_object(identity)(function create(world: any, world_coords: any): any {
@@ -44,6 +48,7 @@ function make_building(
         z.collision_radius = collision_radius;
         z.weight = 10000;
         z.is_building = true;
+        set_wall(z, wall_material, wall_thickness_cm);
         setup(z);
         return z;
     });
@@ -87,6 +92,8 @@ export const field_hangar_wooden = make_building(
     "wooden field hangar",
     "A Luftwaffe timber field hangar with a wide door on one long side",
     cover_radius(meters(22.5), meters(15), 22),
+    "timber",
+    12,
     (z) => {
         add_sprite_rect_wall_circles(z, meters(22.5), meters(15), 22, meters(14));
     },
@@ -97,6 +104,8 @@ export const tent_hangar = make_building(
     "tent hangar",
     "A canvas aircraft tent with guy ropes and pegs",
     cover_radius(meters(11), meters(9), 16),
+    "canvas",
+    0.4,
     (z) => {
         add_sprite_rect_wall_circles(z, meters(11), meters(9), 16, meters(6));
     },
@@ -107,6 +116,8 @@ export const hangar_camo = make_building(
     "camouflaged hangar",
     "A hangar with an irregular green and brown field camouflage roof",
     cover_radius(390, 236, 22),
+    "concrete",
+    30,
     (z) => {
         // Same sprite footprint and sprite-aligned walls as hangar.
         add_sprite_rect_wall_circles(z, 390, 236, 22, 0);
@@ -118,8 +129,11 @@ export const wooden_barracks_hut = make_building(
     "wooden barracks hut",
     "A three-module Luftwaffe wooden barracks hut with a tarred felt roof",
     cover_radius(meters(15), meters(4.05), 16),
+    "timber",
+    12,
     (z) => {
-        add_sprite_rect_wall_circles(z, meters(15), meters(4.05), 16, 34);
+        // south door is 43 px on the sprite
+        add_sprite_rect_wall_circles(z, meters(15), meters(4.05), 16, 21.5);
     },
 );
 
@@ -128,8 +142,11 @@ export const flight_control_hut = make_building(
     "flight control hut",
     "A Flugleitung post with an observation platform and antenna mast",
     cover_radius(meters(6) + 20, meters(4.5) + 24, 14),
+    "timber",
+    12,
     (z) => {
-        add_sprite_rect_wall_circles(z, meters(6), meters(4.5), 14, 32);
+        // south door is 43 px on the sprite
+        add_sprite_rect_wall_circles(z, meters(6), meters(4.5), 14, 21.5);
     },
 );
 
@@ -138,8 +155,11 @@ export const control_building_brick = make_building(
     "brick control building",
     "A permanent brick operations building with a glazed roof tower",
     cover_radius(meters(10), meters(6), 18),
+    "brick",
+    38,
     (z) => {
-        add_sprite_rect_wall_circles(z, meters(10), meters(6), 18, 44);
+        // south door is 43 px on the sprite
+        add_sprite_rect_wall_circles(z, meters(10), meters(6), 18, 21.5);
     },
 );
 
@@ -148,6 +168,8 @@ export const turf_dugout = make_building(
     "turf dugout",
     "A turf-roofed earth dugout with entrance steps",
     cover_radius(meters(4), meters(2.5), 14),
+    "earth",
+    90,
     (z) => {
         add_sprite_ellipse_wall_circles(z, meters(4) - 4, meters(2.5) - 4, 12, Math.PI / 2, 0.34);
     },
@@ -158,6 +180,8 @@ export const soviet_log_shelter = make_building(
     "Soviet log shelter",
     "An earth-and-log aircraft shelter with a branch-covered net roof",
     cover_radius(meters(7.5), meters(6.5), 18),
+    "timber",
+    30,
     (z) => {
         const hw = meters(7.5);
         const hh = meters(6.5);
@@ -165,8 +189,8 @@ export const soviet_log_shelter = make_building(
         add_sprite_polyline_circles(z, [[-hw, -hh], [hw, -hh]], 18);
         add_sprite_polyline_circles(z, [[-hw, -hh], [-hw, hh]], 18);
         add_sprite_polyline_circles(z, [[hw, -hh], [hw, hh]], 18);
-        add_sprite_polyline_circles(z, [[-hw, hh], [-door, hh]], 18);
-        add_sprite_polyline_circles(z, [[door, hh], [hw, hh]], 18);
+        add_sprite_polyline_circles(z, [[-hw, hh], [hw, hh]], 18);
+        cut_sprite_door(z, 0, hh, door, 20, 18, true);
     },
 );
 
@@ -184,6 +208,8 @@ export const revetment_fighter = make_static(
         z.collision_radius = cover_radius(half_w, half_h, 22);
         z.weight = 8000;
         z.blocks_los = true;
+        // fighter revetment earth wall, 3.2 m
+        set_wall(z, "earth", 320);
         add_sprite_u_wall_circles(z, half_w, half_h, wall, 22);
     },
 );
@@ -202,6 +228,8 @@ export const revetment_twin = make_static(
         z.collision_radius = cover_radius(half_w, half_h, 24);
         z.weight = 12000;
         z.blocks_los = true;
+        // twin-engine revetment earth wall, 3.6 m
+        set_wall(z, "earth", 360);
         add_sprite_u_wall_circles(z, half_w, half_h, wall, 24);
     },
 );
@@ -251,6 +279,7 @@ export const flak_pit_light = make_static(
         z.collision_radius = cover_radius(meters(4.5), meters(4.5), 16);
         z.weight = 2000;
         z.blocks_los = true;
+        set_wall(z, "sandbag", 90);
         add_sprite_circle_wall_circles(z, 99.2, 16, Math.PI / 2, 0.40);
     },
 );
@@ -264,6 +293,7 @@ export const flak_pit_heavy = make_static(
         z.collision_radius = cover_radius(meters(7.4), meters(7.4), 18);
         z.weight = 4000;
         z.blocks_los = true;
+        set_wall(z, "sandbag", 120);
         add_sprite_circle_wall_circles(z, 164.0, 18, Math.PI / 2, 0.44);
     },
 );

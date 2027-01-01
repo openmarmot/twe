@@ -265,8 +265,8 @@ export class AIHuman {
                 closest_distance = distance;
                 this.closest_building = b;
             }
-            // check if we are in/overlapping any buildings
-            if ((distance < (this.owner.collision_radius + b.collision_radius))) {
+            // only the wall-enclosed interior counts as inside
+            if (math_2d.point_inside_building(this.owner.world_coords, b)) {
                 this.building_list.push(b);
                 this.in_building = true;
             }
@@ -449,6 +449,7 @@ export class AIHuman {
             relative_angle: any,
             penetration: any,
             _: any;
+        const starting_blood = this.blood_pressure;
         bleeding_hit = false;
         hit = random.randint(1, 5);
         if ((hit === 1)) {
@@ -511,6 +512,11 @@ export class AIHuman {
             // do additional damage for large projectiless
             this.blood_pressure -= 30;
             bleeding_hit = true;
+        }
+        const damage_scale = Number(projectile.ai.damage_scale);
+        if (damage_scale > 0 && damage_scale < 1) {
+            const lost = starting_blood - this.blood_pressure;
+            this.blood_pressure = starting_blood - lost * damage_scale;
         }
         if (bleeding_hit) {
             // morale damage
@@ -1081,12 +1087,14 @@ export class AIHuman {
     has_line_of_sight(target: any, buildings: any, origin_coords: any = null) {
         // True if no intervening building wall or earthwork blocks the segment.
         //
-        //         The observer's own building and the target's own building do
-        //         not block: infantry can shoot out of windows, and a spotted
-        //         occupant can be engaged from outside. Any other building
-        //         still blocks when the segment hits a wall circle. Doorways,
-        //         courtyards, and ruin gaps stay open. Revetments and flak pits
-        //         use the same wall-circle test through blocks_los.
+        //         The observer's own building does not block: a soldier inside
+        //         is assumed to find a window, matching generate_ignore_list.
+        //         The target's own building does not block AI line of sight,
+        //         so an outsider can engage a spotted occupant. The shot then
+        //         resolves against that wall. Any other building still blocks
+        //         when the segment hits a wall circle. Doorways, courtyards,
+        //         and ruin gaps stay open. Revetments and flak pits use the
+        //         same wall-circle test through blocks_los.
         let origin: any, dest: any, building: any;
         origin = (origin_coords !== null) ? origin_coords : this.owner.world_coords;
         dest = target.world_coords;
@@ -1101,6 +1109,14 @@ export class AIHuman {
                 if (this._building_contains_endpoint(building, origin, this.owner)) {
                     continue;
                 }
+                if (
+                    this.owner.ai.in_building
+                    && this.owner.ai.building_list.indexOf(building) !== -1
+                ) {
+                    continue;
+                }
+                // An outsider can see a spotted soldier inside. The shot
+                // still resolves against that building's walls.
                 if (this._building_contains_endpoint(building, dest, target)) {
                     continue;
                 }
@@ -1996,7 +2012,11 @@ export class AIHuman {
         // simple way of preventing repeats
         if (!((what === this.last_speak))) {
             this.last_speak = what;
-            distance = math_2d.get_distance(this.owner.world_coords, this.owner.world.player.world_coords);
+            const player = this.owner.world.player;
+            if (player === null || player === undefined || player.world_coords == null) {
+                return;
+            }
+            distance = math_2d.get_distance(this.owner.world_coords, player.world_coords);
             if ((distance < 400)) {
                 s = (("[" + this.owner.name) + "] ");
                 if ((what === "status")) {

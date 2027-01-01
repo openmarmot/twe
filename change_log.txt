@@ -1,7 +1,20 @@
 TWE Project : Change Log
 
 -------------------------------
+January 1 2027
+- outsiders keep line of sight to a spotted soldier inside a building; the shot still resolves against that building's walls, and a soldier inside still ignores only that building
+- the ricochet and prone checks are deterministic, and speak() does nothing when the world has no player
+- swept collision skips wall tests when a building's radius misses the path, and avoids repeat footprint work and per-frame allocations
+
+-------------------------------
 December 31 2026
+- projectiles, explosions, and throwables now use building wall material and thickness, with separate armor-equivalent factors for rifle/MG, AP/HE, and HEAT rounds
+- swept collision tests the path travelled each frame and resolves the nearest wall, vehicle, or soldier first, so fast rounds no longer skip walls at 30 fps and entrance and exit walls are separate tests
+- soldiers count as inside a building only when they stand in the wall-enclosed interior; a soldier inside ignores that building's own walls, matching AI line of sight, while other buildings still block
+- HE bursts on the outside wall unless large HE breaches thin timber or canvas; APHE and breaching bursts spawn just past the wall exit; blast weakens only when a wall stands between the burst and the target
+- grenades still bounce off walls and can enter through a doorway, doorway collision gaps match the sprite openings, the church northwest tower corner stays solid, and soldier pass-through stays at the master rates
+- prone soldiers are checked once per bullet, vehicle ricochets follow the deflected heading, and PzGr_30_HEAT is labeled copper
+- building wall circles are transformed into world space once at spawn, projectile candidates still come from the existing grid square lists, and a building is skipped when its overall radius misses the swept path
 - windsock and landing T rotation follow the renderer counterclockwise turn, so the sock points downwind and the landing T cross arm sits upwind
 - quick battles pick a month, a temperature for that month, and a wind direction and speed, show them on the force selection screen, point windsocks downwind, and turn the landing T into the wind
 - campaign saves keep each map square's weather in SQLite, and an older save without that table rolls weather on load
