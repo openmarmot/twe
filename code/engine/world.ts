@@ -22,6 +22,7 @@ import * as world_radio from "./world_radio.js";
 import { WorldGridManager } from "./world_grid_manager.js";
 import * as self_debug_world from "./self_debug_world.js";
 import { VehicleCrewAction } from "../ai/ai_human_vehicle_crew_action.js";
+import * as weather from "./weather.js";
 void self_debug_world;
 void VehicleCrewAction;
 
@@ -285,6 +286,11 @@ export class World {
     zoom_levels: number[];
     scale_limit: number[];
     scale: number;
+    month: number;
+    temperature_c: number;
+    wind_direction_deg: number;
+    wind_speed_kmh: number;
+    weather_ready: boolean;
 
     constructor() {
         // initialize world
@@ -398,6 +404,14 @@ export class World {
 
         // air density in kg/m^3. good default is 1.225
         this.air_density = 1.225;
+
+        // month, temperature, and wind. battle load overwrites these.
+        const start_weather = weather.default_weather();
+        this.month = start_weather.month;
+        this.temperature_c = start_weather.temperature_c;
+        this.wind_direction_deg = start_weather.wind_direction_deg;
+        this.wind_speed_kmh = start_weather.wind_speed_kmh;
+        this.weather_ready = false;
 
         // seconds that the world has existed for
         // can be used by other classes for time keeping
@@ -1498,6 +1512,7 @@ export class World {
 
         this.debug_text_queue = [];
         this.debug_text_queue.push("World scale: " + py_float_str(this.scale));
+        this.debug_text_queue.push(weather.format_weather_debug_line(this));
         this.debug_text_queue.push(
             "Grid Square Count: " + this.grid_manager.index_map.size
         );

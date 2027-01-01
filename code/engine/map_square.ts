@@ -4,6 +4,7 @@
 import { MapObject } from "./map_object.js";
 import * as log from "./log.js";
 import * as world_builder from "./world_builder.js";
+import * as weather_mod from "./weather.js";
 
 void MapObject;
 
@@ -31,6 +32,11 @@ export class MapSquare {
     civilian_count: number;
     hostile_count: number;
     map_objects: any[];
+    month: number;
+    temperature_c: number;
+    wind_direction_deg: number;
+    wind_speed_kmh: number;
+    weather_saved: boolean;
 
     constructor(name: any, screen_coords: any) {
         this.name = name;
@@ -68,6 +74,13 @@ export class MapSquare {
         // array of MapObject(s) for this map
         // a MapObject is a world_object in a compressed form that is used for saving and loading
         this.map_objects = [];
+
+        const start_weather = weather_mod.default_weather();
+        this.month = start_weather.month;
+        this.temperature_c = start_weather.temperature_c;
+        this.wind_direction_deg = start_weather.wind_direction_deg;
+        this.wind_speed_kmh = start_weather.wind_speed_kmh;
+        this.weather_saved = false;
     }
 
     update_hostile_count(): void {

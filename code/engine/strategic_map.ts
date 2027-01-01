@@ -25,6 +25,7 @@ import { MapObject } from "./map_object.js";
 import { AIFactionStrategic } from "../ai/ai_faction_strategic.js";
 import { AIBank } from "../ai/ai_bank.js";
 import * as map_generator from "./map_generator.js";
+import * as weather from "./weather.js";
 
 const ASCII_LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS = "0123456789";
@@ -360,6 +361,10 @@ export class StrategicMap {
 
         run_create(cursor, conn, create_table_sql);
 
+        // weather for each map square. older saves lack this table.
+        create_table_sql = "\n        CREATE TABLE IF NOT EXISTS world_weather (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            map_name TEXT,\n            month TEXT,\n            temperature_c TEXT,\n            wind_direction_deg TEXT,\n            wind_speed_kmh TEXT\n        );\n        ";
+        run_create(cursor, conn, create_table_sql);
+
         conn.close();
     }
 
@@ -469,7 +474,10 @@ export class StrategicMap {
                 map_areas.push("town");
             }
 
-            const generated = map_generator.generate_map(map_areas, map.map_control);
+            const rolled = weather.roll_weather();
+            weather.write_weather(map, rolled);
+            map.weather_saved = true;
+            const generated = map_generator.generate_map(map_areas, map.map_control, null, rolled);
             for (let j = 0; j < generated.length; j++) {
                 map.map_objects.push(generated[j]);
             }
@@ -635,6 +643,8 @@ export class StrategicMap {
 
         this.update_map_data();
 
+        this.load_world_weather(cursor, conn);
+
         // -- load bank data --
         this.banks = {};
         cursor.execute("SELECT * FROM banks;");
@@ -722,7 +732,74 @@ export class StrategicMap {
         // holds the areas, or none/contested leave them unassigned on purpose.
         const defending_faction = random.choice(world_builder.CAMPAIGN_DEFENDING_FACTIONS);
 
-        this.graphics_engine.load_world(spawn_faction, map_square.name, map_square.map_objects, defending_faction);
+        this.graphics_engine.load_world(
+            spawn_faction, map_square.name, map_square.map_objects, defending_faction, map_square
+        );
+    }
+
+    ensure_world_weather_table(cursor: any, conn: any): void {
+        const create_table_sql = "\n        CREATE TABLE IF NOT EXISTS world_weather (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            map_name TEXT,\n            month TEXT,\n            temperature_c TEXT,\n            wind_direction_deg TEXT,\n            wind_speed_kmh TEXT\n        );\n        ";
+        run_create(cursor, conn, create_table_sql);
+    }
+
+    load_world_weather(cursor: any, conn: any): void {
+        // Older saves have no weather table. Roll once and keep going.
+        this.ensure_world_weather_table(cursor, conn);
+        const by_name: Record<string, any> = {};
+        try {
+            cursor.execute("SELECT * FROM world_weather;");
+            const rows = cursor.fetchall();
+            for (let ri = 0; ri < rows.length; ri++) {
+                const row = rows[ri];
+                by_name[row[1]] = {
+                    "month": row[2],
+                    "temperature_c": row[3],
+                    "wind_direction_deg": row[4],
+                    "wind_speed_kmh": row[5],
+                };
+            }
+        } catch (_err) {
+            // Missing table or unreadable rows: re-roll below.
+        }
+        for (let i = 0; i < this.map_squares.length; i++) {
+            const map = this.map_squares[i];
+            const stored = weather.weather_from_source(by_name[map.name]);
+            if (stored === null) {
+                weather.write_weather(map, weather.roll_weather());
+            } else {
+                weather.write_weather(map, stored);
+            }
+            map.weather_saved = true;
+        }
+    }
+
+    save_world_weather(): void {
+        const conn = sqlite_connect(this.save_file_name);
+        const cursor = conn.cursor();
+        this.ensure_world_weather_table(cursor, conn);
+        cursor.execute("DELETE FROM world_weather;");
+        conn.commit();
+        const insert_sql = "\n            INSERT INTO world_weather (map_name, month, temperature_c, wind_direction_deg, wind_speed_kmh)\n            VALUES (?, ?, ?, ?, ?)\n            ";
+        const rows = [];
+        for (let i = 0; i < this.map_squares.length; i++) {
+            const map = this.map_squares[i];
+            if (map.weather_saved !== true) {
+                weather.write_weather(map, weather.roll_weather());
+                map.weather_saved = true;
+            }
+            rows.push([
+                map.name,
+                py_str(map.month),
+                py_str(map.temperature_c),
+                py_str(map.wind_direction_deg),
+                py_str(map.wind_speed_kmh),
+            ]);
+        }
+        if (rows.length > 0) {
+            cursor.executemany(insert_sql, rows);
+            conn.commit();
+        }
+        conn.close();
     }
 
     save_all_maps(): void {
@@ -895,6 +972,7 @@ export class StrategicMap {
         this.save_all_maps();
         this.save_banks();
         this.save_strategic_ai();
+        this.save_world_weather();
     }
 
     save_strategic_ai(): void {
@@ -979,6 +1057,8 @@ export class StrategicMap {
         } else {
             // unload world objects into the map square
             world_builder.convert_world_objects_to_map_objects(this.graphics_engine.world, map_square);
+            weather.write_weather(map_square, weather.weather_from_world(this.graphics_engine.world));
+            map_square.weather_saved = true;
 
             // process objects that left the map
 

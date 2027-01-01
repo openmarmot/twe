@@ -117,6 +117,7 @@ export class AIAnimatedSprite {
 
                 if (this.alive_time < this.move_time_max) {
                     this.owner.world_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, time_passed);
+                    // TODO: drift smoke with world.wind_direction_deg and world.wind_speed_kmh
                 }
             }
         }
