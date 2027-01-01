@@ -63,7 +63,14 @@ export function add_sprite_rect_wall_circles(
             const t = i / steps;
             const x = x0 + dx * t;
             const y = y0 + dy * t;
-            if (skip_door && Math.abs(x) < door_half && y > 0) {
+            // Omit any circle whose disk overlaps the door opening so the
+            // clear gap matches door_half * 2, not door_half * 2 - 2*radius.
+            if (
+                skip_door
+                && y > 0
+                && (x + radius) > -door_half
+                && (x - radius) < door_half
+            ) {
                 continue;
             }
             push_sprite_circle(z, x, y, radius);
@@ -108,6 +115,29 @@ export function add_sprite_circle_wall_circles(
             radius,
         );
     }
+}
+
+export function clear_sprite_door(
+    z: any,
+    sx: number,
+    sy: number,
+    half_along_x: number,
+    half_along_y: number,
+): void {
+    // Drop wall circles whose disks overlap a sprite-space door rectangle.
+    const local = sprite_to_local(sx, sy);
+    const kept: any[] = [];
+    for (let i = 0; i < z.bounding_circles.length; i++) {
+        const circle = z.bounding_circles[i];
+        const dx = Math.abs(circle[0][0] - local[0]);
+        const dy = Math.abs(circle[0][1] - local[1]);
+        const radius = circle[1];
+        if (dx < half_along_x + radius && dy < half_along_y + radius) {
+            continue;
+        }
+        kept.push(circle);
+    }
+    z.bounding_circles = kept;
 }
 
 export function offset_sprite_circles(

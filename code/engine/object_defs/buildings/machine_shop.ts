@@ -2,6 +2,7 @@ import { WorldObject } from "../../world_object.js";
 import { AIBuilding } from "../../../ai/ai_building.js";
 import { register_object } from "../../object_registry.js";
 import { add_sprite_polyline_circles } from "./building_collision.js";
+import { set_wall } from "../../wall_materials.js";
 
 export const create = register_object("machine_shop")(function create(world: any, world_coords: any): any {
     void world_coords;
@@ -13,6 +14,8 @@ export const create = register_object("machine_shop")(function create(world: any
     z.collision_radius = 251;
     z.weight = 10000;
     z.is_building = true;
+    // brick motor-pool workshop, about 32 cm
+    set_wall(z, "brick", 32);
     const hw = 193.5;
     const hh = 120.9;
     add_sprite_polyline_circles(z, [[-hw, -hh], [hw, -hh]], 18);

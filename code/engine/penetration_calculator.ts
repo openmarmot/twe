@@ -17,6 +17,7 @@ import * as math from "../ts_compat/math.js";
 import * as log from "./log.js";
 import { py_int, py_floordiv, py_round, PyError } from "../ts_compat/python_semantics.js";
 import { select_projectile_rows } from "../data/sqlite_data.js";
+import * as wall_materials from "./wall_materials.js";
 
 // velocity is in feet per second
 // note velocity doesn't make sense here - it should be per weapon per projectile type
@@ -212,6 +213,13 @@ export function calculate_penetration(projectile: any, distance: number, armor_t
         }
     }
 
+    // A round that already punched a wall keeps only residual penetration.
+    if (typeof projectile.ai.penetration_remaining === "number") {
+        if (projectile.ai.penetration_remaining < max_penetration) {
+            max_penetration = projectile.ai.penetration_remaining;
+        }
+    }
+
     // evaluate spaced armor effects (tumbling/destabilization)
     const spaced = evaluate_spaced_armor(
         projectile.ai.projectile_type, max_penetration, spaced_armor);
@@ -253,41 +261,106 @@ export function calculate_penetration(projectile: any, distance: number, armor_t
     }
 }
 
-export function check_passthrough(projectile: any, target: any): boolean {
-    // returns bool as to whether or not a projectile passed through (over pen) an object
-    let passthrough = false;
-    if (target.is_building) {
-        passthrough = get_building_passthrough(projectile, target);
-    } else if (target.is_human) {
-        passthrough = get_human_passthrough(projectile, target);
+export function projectile_penetration_at_distance(projectile: any, distance: number): number {
+    // Same range table as vehicle armor. Distance columns are game units
+    // (1000 units = 500 m). HEAT jets use their own high table value.
+    const row = projectile_data[projectile.ai.projectile_type];
+    if (row == null) {
+        return 0;
     }
-
-    return passthrough;
+    if (distance < 0) {
+        distance = 0;
+    }
+    let max_penetration = 0;
+    if (distance >= max_distance) {
+        max_penetration = column(row, String(max_distance));
+    } else {
+        const lower_distance = py_int(py_floordiv(distance, 500) * 500);
+        let upper_distance = py_int(lower_distance + 500);
+        if (upper_distance > max_distance) {
+            upper_distance = max_distance;
+        }
+        const lower_penetration = column(row, String(lower_distance));
+        if (upper_distance <= lower_distance) {
+            max_penetration = lower_penetration;
+        } else {
+            const upper_penetration = column(row, String(upper_distance));
+            const t = (distance - lower_distance) / (upper_distance - lower_distance);
+            max_penetration = py_round(lower_penetration + t * (upper_penetration - lower_penetration), 2);
+        }
+    }
+    if (projectile.ai.projectile_type === "shrapnel") {
+        const scale = Number(projectile.ai.fragment_pen_scale);
+        if (scale > 0 && scale !== 1) {
+            max_penetration = max_penetration * scale;
+        }
+    }
+    if (typeof projectile.ai.penetration_remaining === "number") {
+        if (projectile.ai.penetration_remaining < max_penetration) {
+            max_penetration = projectile.ai.penetration_remaining;
+        }
+    }
+    return max_penetration;
 }
 
-export function get_building_passthrough(PROJECTILE: any, TARGET: any): boolean {
-    void TARGET;
-    const proj_material = projectile_data[PROJECTILE.ai.projectile_type]["projectile_material"];
-    let passthrough = false;
-    if (proj_material === "mild_steel") {
-        if (random.randint(1, 100) < 40) {
-            passthrough = true;
-        }
-    } else if (proj_material === "hard_steel") {
-        if (random.randint(1, 100) < 60) {
-            passthrough = true;
-        }
-    } else if (proj_material === "tungsten") {
-        if (random.randint(1, 100) < 80) {
-            passthrough = true;
-        }
-    } else {
-        // everything else - mostly lead
-        if (random.randint(1, 100) < 20) {
-            passthrough = true;
-        }
+export function ensure_projectile_penetration(projectile: any): number {
+    if (typeof projectile.ai.penetration_remaining === "number") {
+        return projectile.ai.penetration_remaining;
     }
-    return passthrough;
+    let distance = 0;
+    if (projectile.ai.starting_coords !== null && projectile.world_coords !== null) {
+        const dx = projectile.world_coords[0] - projectile.ai.starting_coords[0];
+        const dy = projectile.world_coords[1] - projectile.ai.starting_coords[1];
+        distance = Math.sqrt(dx * dx + dy * dy);
+    }
+    const pen = projectile_penetration_at_distance(projectile, distance);
+    projectile.ai.penetration_remaining = pen;
+    projectile.ai.penetration_start = pen;
+    if (typeof projectile.ai.damage_scale !== "number") {
+        projectile.ai.damage_scale = 1;
+    }
+    return pen;
+}
+
+export function check_wall_penetration(projectile: any, wall: any): [boolean, number, number] {
+    // Compare residual projectile penetration with wall armor-equivalent.
+    // Returns (penetrated, pen_value, armor_value).
+    const pen_value = ensure_projectile_penetration(projectile);
+    const armor_eq = wall_materials.wall_armor_equivalent(
+        wall.wall_material, wall.wall_thickness_cm
+    );
+    const armor_value = wall_materials.wall_spread_armor(armor_eq);
+    if (pen_value > armor_value) {
+        return [true, pen_value, armor_value];
+    }
+    return [false, pen_value, armor_value];
+}
+
+export function apply_wall_residual(projectile: any, pen_value: number, armor_value: number): void {
+    // Rounds that pass keep reduced penetration, damage, and speed.
+    let remaining = pen_value - armor_value;
+    if (remaining < 0) {
+        remaining = 0;
+    }
+    projectile.ai.penetration_remaining = remaining;
+    const start = Number(projectile.ai.penetration_start) || pen_value;
+    if (start > 0) {
+        projectile.ai.damage_scale = Math.max(0.15, remaining / start);
+    } else {
+        projectile.ai.damage_scale = 0.15;
+    }
+    const speed = Number(projectile.ai.speed) || 0;
+    if (speed > 0) {
+        projectile.ai.speed = speed * Math.max(0.55, projectile.ai.damage_scale);
+    }
+}
+
+export function check_passthrough(projectile: any, target: any): boolean {
+    // returns bool as to whether or not a projectile passed through a human
+    if (target.is_human) {
+        return get_human_passthrough(projectile, target);
+    }
+    return false;
 }
 
 export function get_human_passthrough(PROJECTILE: any, TARGET: any): boolean {

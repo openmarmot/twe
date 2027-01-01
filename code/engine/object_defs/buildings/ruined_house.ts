@@ -2,6 +2,7 @@ import { WorldObject } from "../../world_object.js";
 import { AIBuilding } from "../../../ai/ai_building.js";
 import { register_object } from "../../object_registry.js";
 import { add_sprite_polyline_circles } from "./building_collision.js";
+import { set_wall } from "../../wall_materials.js";
 
 export const create = register_object("ruined_house")(function create(world: any, world_coords: any): any {
     void world_coords;
@@ -13,6 +14,8 @@ export const create = register_object("ruined_house")(function create(world: any
     z.collision_radius = 175;
     z.weight = 10000;
     z.is_building = true;
+    // ruin keeps the original brick village-house walls, about 38 cm
+    set_wall(z, "brick", 38);
     const hw = 129.0;
     const hh = 88.7;
     // remaining wall runs, with gaps where the shell opened the south-east corner

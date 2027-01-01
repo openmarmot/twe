@@ -285,8 +285,10 @@ export function checkCollisionCircleOneResult(wo: any, collision_list: any[], ig
     // collision_list - (list[worldobject] a list of all possible objects that
     // list of objects to ignore (should include wo)
 
-    // returns the first result only
+    // returns the nearest hit, not the first object in list order
 
+    let best = null;
+    let best_distance = Infinity;
     for (const b of collision_list) {
         if (b.is_vehicle) {
             // no collision on disabled vehicles
@@ -297,18 +299,21 @@ export function checkCollisionCircleOneResult(wo: any, collision_list: any[], ig
         if (wo !== b && ignore_list.indexOf(b) === -1) {
             const distance = get_distance(wo.world_coords, b.world_coords);
             if (distance < (wo.collision_radius + b.collision_radius)) {
+                let hit = false;
                 if (py_bool(b.bounding_circles)) {
-                    if (check_collision_bounding_circles(wo.world_coords, b)) {
-                        return b;
-                    }
+                    hit = check_collision_bounding_circles(wo.world_coords, b);
                 } else {
-                    return b;
+                    hit = true;
+                }
+                if (hit && distance < best_distance) {
+                    best = b;
+                    best_distance = distance;
                 }
             }
         }
     }
 
-    return null;
+    return best;
 }
 
 export function checkCollisionCircleCoordsAllResults(world_coords: number[], collision_range: number, collision_list: any[], ignore_list: any[]): any[] {
@@ -425,6 +430,171 @@ export function segment_intersects_circle(p1: number[], p2: number[], center: nu
     const closest_x = p1[0] + t * dx - center[0];
     const closest_y = p1[1] + t * dy - center[1];
     return (closest_x * closest_x + closest_y * closest_y) <= radius_sq;
+}
+
+export function segment_circle_interval(
+    p1: number[],
+    p2: number[],
+    center: number[],
+    radius: number,
+): number[] | null {
+    // Entry and exit t in [0, 1] where segment p1-p2 overlaps a circle.
+    // Returns null on a miss. A start inside the circle has entry 0.
+    if (radius <= 0) {
+        return null;
+    }
+    const dx = p2[0] - p1[0];
+    const dy = p2[1] - p1[1];
+    const fx = p1[0] - center[0];
+    const fy = p1[1] - center[1];
+    const radius_sq = radius * radius;
+    const a = dx * dx + dy * dy;
+    if (a < 1e-12) {
+        if ((fx * fx + fy * fy) <= radius_sq) {
+            return [0, 0];
+        }
+        return null;
+    }
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - radius_sq;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) {
+        return null;
+    }
+    const sqrt_disc = math.sqrt(disc);
+    let t0 = (-b - sqrt_disc) / (2 * a);
+    let t1 = (-b + sqrt_disc) / (2 * a);
+    if (t1 < 0 || t0 > 1) {
+        return null;
+    }
+    if (t0 < 0) {
+        t0 = 0;
+    }
+    if (t1 > 1) {
+        t1 = 1;
+    }
+    return [t0, t1];
+}
+
+export function building_wall_crossings(p1: number[], p2: number[], building: any): number[][] {
+    // Merged wall crossings along p1-p2. Overlapping wall circles of the
+    // same wall become one interval, so entrance and exit stay separate.
+    const footprint = building_footprint_radius(building);
+    if (footprint <= 0) {
+        return [];
+    }
+    if (segment_intersects_circle(p1, p2, building.world_coords, footprint) === false) {
+        return [];
+    }
+    const intervals: number[][] = [];
+    if (py_bool(building.bounding_circles)) {
+        const rotation = Number(building.rotation_angle) || 0;
+        for (const circle of building.bounding_circles) {
+            const center = calculate_relative_position(
+                building.world_coords, rotation, circle[0]
+            );
+            const hit = segment_circle_interval(p1, p2, center, circle[1]);
+            if (hit !== null) {
+                intervals.push(hit);
+            }
+        }
+    } else {
+        const hit = segment_circle_interval(
+            p1, p2, building.world_coords, building.collision_radius
+        );
+        if (hit !== null) {
+            intervals.push(hit);
+        }
+    }
+    if (intervals.length === 0) {
+        return [];
+    }
+    intervals.sort((a, b) => a[0] - b[0]);
+    const merged: number[][] = [];
+    let current = [intervals[0][0], intervals[0][1]];
+    for (let i = 1; i < intervals.length; i++) {
+        if (intervals[i][0] <= current[1] + 1e-6) {
+            if (intervals[i][1] > current[1]) {
+                current[1] = intervals[i][1];
+            }
+        } else {
+            merged.push(current);
+            current = [intervals[i][0], intervals[i][1]];
+        }
+    }
+    merged.push(current);
+    return merged;
+}
+
+export function object_segment_entry_t(p1: number[], p2: number[], obj: any): number {
+    // First t in [0, 1] where the segment hits this object, or Infinity.
+    if (obj == null) {
+        return Infinity;
+    }
+    if (obj.is_building || obj.blocks_los || py_bool(obj.bounding_circles)) {
+        const crossings = building_wall_crossings(p1, p2, obj);
+        if (crossings.length === 0) {
+            return Infinity;
+        }
+        return crossings[0][0];
+    }
+    const radius = Number(obj.collision_radius) || 0;
+    const hit = segment_circle_interval(p1, p2, obj.world_coords, radius);
+    if (hit === null) {
+        return Infinity;
+    }
+    return hit[0];
+}
+
+export function collect_swept_hits(
+    p1: number[],
+    p2: number[],
+    collision_list: any[],
+    ignore_list: any[],
+    mover: any,
+): any[] {
+    // Hits along the segment, nearest first. Buildings and earthworks
+    // contribute one event per wall crossing so entrance and exit are
+    // separate tests. Disabled vehicles stay invisible.
+    const hits: any[] = [];
+    for (const b of collision_list) {
+        if (b === mover) {
+            continue;
+        }
+        if (ignore_list.indexOf(b) !== -1) {
+            continue;
+        }
+        if (b.is_vehicle && b.ai.vehicle_disabled) {
+            continue;
+        }
+        if (b.is_building || b.blocks_los || (object_has_wall_circles(b) && b.wall_material)) {
+            const crossings = building_wall_crossings(p1, p2, b);
+            for (let i = 0; i < crossings.length; i++) {
+                hits.push({
+                    "object": b,
+                    "t": crossings[i][0],
+                    "t_exit": crossings[i][1],
+                    "wall": true,
+                });
+            }
+            continue;
+        }
+        const t = object_segment_entry_t(p1, p2, b);
+        if (t !== Infinity) {
+            hits.push({
+                "object": b,
+                "t": t,
+                "t_exit": t,
+                "wall": false,
+            });
+        }
+    }
+    hits.sort((a, b) => a.t - b.t);
+    return hits;
+}
+
+function object_has_wall_circles(obj: any): boolean {
+    return py_bool(obj.bounding_circles);
 }
 
 export function ensure_building_collision_cache(building: any): void {

@@ -472,6 +472,16 @@ export class WorldGridManager {
         return wo_object.grid_square.get_projectile_collision_objects();
     }
 
+    get_projectile_collision_objects_at(coords: number[]): any[] {
+        // Same candidate list as get_projectile_collision_objects, looked up
+        // from world coords so a swept shot can query both ends of the step.
+        const square = this.get_grid_square_for_world_coords(coords);
+        if (square === null || square === undefined) {
+            return [];
+        }
+        return square.get_projectile_collision_objects();
+    }
+
     update_world_objects(): void {
         // update the world objects in the grid
         const objects = this.get_all_wo_update();

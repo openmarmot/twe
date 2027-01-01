@@ -163,7 +163,7 @@ test("a large building overhanging a grid square still blocks shells and marks i
     assert.equal(hit === hangar, true);
 
     const hall = place(world, [900, 2500], "factory_hall");
-    const hall_occupant = place(world, [1120, 2500], "soviet_mosin_nagant");
+    const hall_occupant = place(world, [1120, 2560], "soviet_mosin_nagant");
     hall_occupant.ai.building_check();
     assert.equal(hall_occupant.grid_square === hall.grid_square, false);
     assert.equal(hall_occupant.ai.in_building, true);

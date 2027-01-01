@@ -19,25 +19,20 @@ export class AIBuilding {
     }
 
     update(): void {
-        // overrides base update
-
         const time_passed = this.owner.world.time_passed_seconds;
         this.time_since_vis_update += time_passed;
 
         if (this.time_since_vis_update > this.vis_update_interval) {
             this.time_since_vis_update = 0;
-            // check distance to player
             if (this.owner.world.player === null) {
                 return;
             }
             const b = math_2d.get_distance(this.owner.world_coords, this.owner.world.player.world_coords);
             if (b < this.show_interior_distance) {
-                // show the inside
                 this.owner.image_index = 1;
                 this.owner.reset_image = true;
                 this.owner.render_level = 1;
             } else {
-                // show the outside
                 this.owner.image_index = 0;
                 this.owner.reset_image = true;
                 this.owner.render_level = 6;
@@ -48,22 +43,14 @@ export class AIBuilding {
     event_collision(event_data: any): void {
         if (event_data.is_projectile) {
             world_builder.spawn_object(this.owner.world, event_data.world_coords, "dirt", true);
-        } else if (event_data.is_grenade) {
-            console.log("The mighty building laughs at your puny grenade");
         }
     }
 
-    handle_event(EVENT: string, event_data: any): void {
-        // overrides base handle_event
-        // EVENT - text describing event
-        // event_data - most likely a world_object but could be anything
-
-        if (EVENT === "add_inventory") {
-            // pass
-        } else if (EVENT === "collision") {
+    handle_event(event: string, event_data: any): void {
+        if (event === "collision") {
             this.event_collision(event_data);
         } else {
-            console.log("Error: " + this.owner.name + " cannot handle event " + EVENT);
+            console.log("Error: " + this.owner.name + " cannot handle event " + event);
         }
     }
 }

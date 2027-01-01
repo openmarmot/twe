@@ -22,6 +22,7 @@ import * as world_radio from "./world_radio.js";
 import { WorldGridManager } from "./world_grid_manager.js";
 import * as self_debug_world from "./self_debug_world.js";
 import { VehicleCrewAction } from "../ai/ai_human_vehicle_crew_action.js";
+import * as wall_materials from "./wall_materials.js";
 import * as weather from "./weather.js";
 void self_debug_world;
 void VehicleCrewAction;
@@ -497,6 +498,21 @@ export class World {
         world_object.spawn_time = this.world_seconds;
     }
 
+    blast_cover_scale(burst: number[], target: number[], cover: any[]): number {
+        // Walls between the burst and the target cut blast by material.
+        let scale = 1;
+        for (let i = 0; i < cover.length; i++) {
+            const wall = cover[i];
+            if (!wall_materials.object_has_wall(wall)) {
+                continue;
+            }
+            if (math_2d.segment_hits_building(burst, target, wall)) {
+                scale = scale * wall_materials.wall_blast_factor(wall);
+            }
+        }
+        return scale;
+    }
+
     check_collision_return_object(
         collider: any, ignore_list: any, objects: any, consider_prone: boolean = false
     ): any {
@@ -506,8 +522,6 @@ export class World {
         // collider - worldobject doing the colliding
         // ignore_list - list of objects to ignore
         // objects - array of objects to check collision against
-
-        // this logic should just fold into the math2d function
 
         // note - this function skips collision on disabled vehicles
         let collided = math_2d.checkCollisionCircleOneResult(
@@ -633,12 +647,17 @@ export class World {
             world_coords, explosion_radius, true, true
         );
 
+        const cover = this.grid_manager.scan_nearby_buildings(
+            world_coords, explosion_radius
+        );
+
         for (const b of possible) {
             const distance = math_2d.get_distance(world_coords, b.world_coords);
             if (distance < explosion_radius) {
-                const power = explosion_power(
+                let power = explosion_power(
                     distance, explosion_radius, lethal_radius, edge_power, he_filler_grams
                 );
+                power = power * this.blast_cover_scale(world_coords, b.world_coords, cover);
                 if (b.is_human && !b.ai.in_vehicle()) {
                     // Outside the burst and the lethal-radius cap return ints
                     // (0 and 100). The two division curves return floats,
@@ -779,11 +798,9 @@ export class World {
                 }
             }
 
-            if (obj.ai.in_building) {
-                // add possible buildings the equipper is in.
-                // assuming they are shooting out windows so should not hit the building
-                ignore_list.push(...obj.ai.building_list);
-            }
+            // Soldiers inside a building are not given a free pass through
+            // their own walls. Doorways and other openings stay clear because
+            // the wall-circle test misses those gaps.
         } else {
             log.add_data(
                 "error", "world.generate_ignore_list obj is not human" + obj.name, true

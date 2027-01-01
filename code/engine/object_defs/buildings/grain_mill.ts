@@ -7,6 +7,7 @@ import {
     add_sprite_rect_wall_circles,
     offset_sprite_circles,
 } from "./building_collision.js";
+import { set_wall } from "../../wall_materials.js";
 
 export const create = register_object("grain_mill")(function create(world: any, world_coords: any): any {
     void world_coords;
@@ -18,11 +19,13 @@ export const create = register_object("grain_mill")(function create(world: any, 
     z.collision_radius = 277;
     z.weight = 10000;
     z.is_building = true;
+    // brick mill house, about 45 cm. south door is 22 px on the sprite.
+    set_wall(z, "brick", 45);
     // mill house occupies the west 38 ft of the 56x34 ft sprite.
     const mill_hw = 153.2;
     const mill_hh = 137.0;
     const mill_cx = -72.6;
-    add_sprite_rect_wall_circles(z, mill_hw, mill_hh, 16, 14);
+    add_sprite_rect_wall_circles(z, mill_hw, mill_hh, 16, 11);
     offset_sprite_circles(z, mill_cx, 0);
     const silo_r = 65.3;
     const silo_cx = 141.9;
