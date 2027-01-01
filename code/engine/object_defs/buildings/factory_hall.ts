@@ -3,7 +3,7 @@ import { AIBuilding } from "../../../ai/ai_building.js";
 import { register_object } from "../../object_registry.js";
 import {
     add_sprite_polyline_circles,
-    clear_sprite_door,
+    cut_sprite_doors,
 } from "./building_collision.js";
 import { set_wall } from "../../wall_materials.js";
 
@@ -17,18 +17,15 @@ export const create = register_object("factory_hall")(function create(world: any
     z.collision_radius = 360;
     z.weight = 10000;
     z.is_building = true;
-    // brick factory hall, about 38 cm. east/west doors follow the sprite.
+    // brick factory hall, about 38 cm. east and west doors are 56 px.
     set_wall(z, "brick", 38);
     const hw = 290.2;
     const hh = 169.3;
-    const door = 29;
-    add_sprite_polyline_circles(z, [[-hw, -hh], [hw, -hh]], 20);
-    add_sprite_polyline_circles(z, [[-hw, hh], [hw, hh]], 20);
-    add_sprite_polyline_circles(z, [[-hw, -hh], [-hw, -door]], 20);
-    add_sprite_polyline_circles(z, [[-hw, door], [-hw, hh]], 20);
-    add_sprite_polyline_circles(z, [[hw, -hh], [hw, -door]], 20);
-    add_sprite_polyline_circles(z, [[hw, door], [hw, hh]], 20);
-    clear_sprite_door(z, -hw, 0, 29, 10);
-    clear_sprite_door(z, hw, 0, 29, 10);
+    const radius = 20;
+    add_sprite_polyline_circles(z, [[-hw, -hh], [hw, -hh]], radius);
+    add_sprite_polyline_circles(z, [[-hw, hh], [hw, hh]], radius);
+    add_sprite_polyline_circles(z, [[-hw, -hh], [-hw, hh]], radius);
+    add_sprite_polyline_circles(z, [[hw, -hh], [hw, hh]], radius);
+    cut_sprite_doors(z, [[-hw, 0, 28], [hw, 0, 28]], radius + 2, radius, false);
     return z;
 });

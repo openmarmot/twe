@@ -506,7 +506,7 @@ export class World {
             if (!wall_materials.object_has_wall(wall)) {
                 continue;
             }
-            if (math_2d.segment_hits_building(burst, target, wall)) {
+            if (math_2d.wall_lies_between(burst, target, wall)) {
                 scale = scale * wall_materials.wall_blast_factor(wall);
             }
         }
@@ -798,9 +798,12 @@ export class World {
                 }
             }
 
-            // Soldiers inside a building are not given a free pass through
-            // their own walls. Doorways and other openings stay clear because
-            // the wall-circle test misses those gaps.
+            if (obj.ai.in_building) {
+                // A soldier inside is assumed to find a window, so a shot
+                // from inside ignores that building's own walls. Walls of
+                // every other building still count.
+                ignore_list.push(...obj.ai.building_list);
+            }
         } else {
             log.add_data(
                 "error", "world.generate_ignore_list obj is not human" + obj.name, true

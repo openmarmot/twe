@@ -13,12 +13,14 @@ import * as wall_materials from "./wall_materials.js";
 import * as world_builder from "./world_builder.js";
 
 export function union_collision_objects(world: any, coords_a: number[], coords_b: number[]): any[] {
+    const list_a = world.grid_manager.get_projectile_collision_objects_at(coords_a);
+    const list_b = world.grid_manager.get_projectile_collision_objects_at(coords_b);
+    if (list_a === list_b) {
+        return list_a;
+    }
     const seen = new Set();
     const out: any[] = [];
-    const lists = [
-        world.grid_manager.get_projectile_collision_objects_at(coords_a),
-        world.grid_manager.get_projectile_collision_objects_at(coords_b),
-    ];
+    const lists = [list_a, list_b];
     for (let li = 0; li < lists.length; li++) {
         const list = lists[li];
         for (let i = 0; i < list.length; i++) {
@@ -44,11 +46,39 @@ function projectile_removed(world: any, projectile: any): boolean {
     return world.remove_queue.indexOf(projectile) !== -1;
 }
 
-function burst_inside_wall(projectile: any, hit_coords: number[]): void {
+function burst_past_wall_exit(projectile: any, wall: any, hit_coords: number[]): void {
+    // Walk forward until the shot has left the wall circles, then a short
+    // step farther so fragments spawn on the exit side of thick walls.
+    let pos = copy(hit_coords);
     const heading = projectile.heading;
-    projectile.world_coords = math_2d.moveAlongVector(
-        24, hit_coords, heading, 1
-    );
+    for (let i = 0; i < 160; i++) {
+        pos = math_2d.moveAlongVector(3, pos, heading, 1);
+        if (!math_2d.check_collision_bounding_circles(pos, wall)) {
+            projectile.world_coords = math_2d.moveAlongVector(4, pos, heading, 1);
+            return;
+        }
+    }
+    projectile.world_coords = pos;
+}
+
+function prone_blocks_hit(mover: any, soldier: any): boolean {
+    // One prone roll per bullet per soldier. A miss ignores that soldier
+    // for the rest of the flight so later frames cannot reroll.
+    if (mover.ai.prone_checked == null) {
+        mover.ai.prone_checked = [];
+    }
+    const checked = mover.ai.prone_checked;
+    if (checked.indexOf(soldier) !== -1) {
+        return mover.ai.ignore_list.indexOf(soldier) !== -1;
+    }
+    checked.push(soldier);
+    if (random.randint(0, 3) !== 0) {
+        if (mover.ai.ignore_list.indexOf(soldier) === -1) {
+            mover.ai.ignore_list.push(soldier);
+        }
+        return true;
+    }
+    return false;
 }
 
 export function resolve_wall_hit(projectile: any, wall: any, hit_coords: number[]): boolean {
@@ -72,7 +102,7 @@ export function resolve_wall_hit(projectile: any, wall: any, hit_coords: number[
 
     if (explosive) {
         if (wall_materials.large_he_can_breach(diameter, wall)) {
-            burst_inside_wall(projectile, hit_coords);
+            burst_past_wall_exit(projectile, wall, hit_coords);
         }
         projectile.ai.contact_effect();
         return false;
@@ -84,14 +114,14 @@ export function resolve_wall_hit(projectile: any, wall: any, hit_coords: number[
     const armor_value = result[2];
 
     if (!penetrated) {
-        world_builder.spawn_object(projectile.world, hit_coords, "dirt", true);
+        // Building collision already spawned the dirt puff.
         projectile.world.remove_queue.push(projectile);
         return false;
     }
 
     penetration_calculator.apply_wall_residual(projectile, pen_value, armor_value);
     if (internal) {
-        burst_inside_wall(projectile, hit_coords);
+        burst_past_wall_exit(projectile, wall, hit_coords);
         const row = penetration_calculator.projectile_data[projectile.ai.projectile_type];
         projectile.world.create_explosion(
             projectile.world_coords,
@@ -125,12 +155,19 @@ export function resolve_swept_projectile(
     );
 
     const inside_wall = projectile.ai.inside_wall;
-    const start_still_in_wall = (
-        inside_wall
-        && math_2d.check_collision_bounding_circles(p1, inside_wall)
-    );
-    if (!start_still_in_wall) {
-        projectile.ai.inside_wall = null;
+    let start_still_in_wall = false;
+    if (inside_wall !== null) {
+        start_still_in_wall = math_2d.check_collision_bounding_circles(p1, inside_wall);
+        if (!start_still_in_wall) {
+            projectile.ai.inside_wall = null;
+        }
+    }
+
+    if (hits.length === 0) {
+        if (!projectile_removed(world, projectile)) {
+            projectile.world_coords = p2;
+        }
+        return;
     }
 
     for (let i = 0; i < hits.length; i++) {
@@ -162,8 +199,7 @@ export function resolve_swept_projectile(
                     "vehicle_role"
                 ].vehicle;
             } else if (collide_obj.ai.prone) {
-                const chance = random.randint(0, 3);
-                if (chance !== 0) {
+                if (prone_blocks_hit(projectile, collide_obj)) {
                     continue;
                 }
             }
@@ -194,9 +230,21 @@ export function resolve_swept_projectile(
         }
 
         projectile.world_coords = copy(hit_coords);
+        const heading_x = projectile.heading[0];
+        const heading_y = projectile.heading[1];
+        const rotation_before = projectile.rotation_angle;
         collide_obj.ai.handle_event("collision", projectile);
         if (hit_vehicle) {
             if (projectile_removed(world, projectile)) {
+                return;
+            }
+            // A ricochet changes heading. Stop this sweep so the next
+            // update travels along the deflected path.
+            if (
+                projectile.rotation_angle !== rotation_before
+                || projectile.heading[0] !== heading_x
+                || projectile.heading[1] !== heading_y
+            ) {
                 return;
             }
             continue;
@@ -229,8 +277,7 @@ export function first_swept_hit(
             if (obj.ai.in_vehicle()) {
                 obj = obj.ai.memory["task_vehicle_crew"]["vehicle_role"].vehicle;
             } else if (obj.ai.prone) {
-                const chance = random.randint(0, 3);
-                if (chance !== 0) {
+                if (prone_blocks_hit(mover, obj)) {
                     continue;
                 }
             }

@@ -322,12 +322,33 @@ export function ensure_projectile_penetration(projectile: any): number {
     return pen;
 }
 
+export function round_class(projectile: any): wall_materials.RoundClass {
+    // HEAT jets and warheads use the shaped-charge column. Rifle and MG
+    // rounds up to 20 mm use SA. Everything larger uses AP, including HE.
+    const projectile_type = String(projectile.ai.projectile_type || "");
+    const row = projectile_data[projectile_type];
+    const contact = row ? String(row["contact_effect"] || "") : "";
+    if (
+        projectile_type.indexOf("HEAT") !== -1
+        || contact.indexOf("HEAT") !== -1
+    ) {
+        return "HEAT";
+    }
+    const diameter = row ? Number(row["diameter"]) || 0 : 0;
+    if (diameter > 0 && diameter <= 20) {
+        return "SA";
+    }
+    return "AP";
+}
+
 export function check_wall_penetration(projectile: any, wall: any): [boolean, number, number] {
     // Compare residual projectile penetration with wall armor-equivalent.
     // Returns (penetrated, pen_value, armor_value).
     const pen_value = ensure_projectile_penetration(projectile);
     const armor_eq = wall_materials.wall_armor_equivalent(
-        wall.wall_material, wall.wall_thickness_cm
+        wall.wall_material,
+        wall.wall_thickness_cm,
+        round_class(projectile),
     );
     const armor_value = wall_materials.wall_spread_armor(armor_eq);
     if (pen_value > armor_value) {

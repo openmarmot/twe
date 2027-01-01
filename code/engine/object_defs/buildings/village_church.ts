@@ -3,7 +3,7 @@ import { AIBuilding } from "../../../ai/ai_building.js";
 import { register_object } from "../../object_registry.js";
 import {
     add_sprite_polyline_circles,
-    clear_sprite_door,
+    cut_sprite_doors,
 } from "./building_collision.js";
 import { set_wall } from "../../wall_materials.js";
 
@@ -17,34 +17,25 @@ export const create = register_object("village_church")(function create(world: a
     z.collision_radius = 268;
     z.weight = 10000;
     z.is_building = true;
-    // stone church, about 80 cm. west tower door is 27 px; east nave door ~24 px.
+    // stone church, about 80 cm. tower south door is 24 px; east nave door 20 px.
     set_wall(z, "stone", 80);
     const hw = 217.6;
     const hh = 112.9;
     const tower = 64.5;
-    const west_door_lo = -53;
-    const west_door_hi = -25;
-    const east_door_half = 12;
+    const radius = 18;
     add_sprite_polyline_circles(z, [
         [-hw, -tower],
         [-hw + tower * 2, -tower],
         [-hw + tower * 2, -hh],
         [hw, -hh],
-        [hw, -east_door_half],
-    ], 18);
-    add_sprite_polyline_circles(z, [
-        [hw, east_door_half],
         [hw, hh],
         [-hw + tower * 2, hh],
         [-hw + tower * 2, tower],
         [-hw, tower],
-        [-hw, west_door_hi],
-    ], 18);
-    add_sprite_polyline_circles(z, [
-        [-hw, west_door_lo],
         [-hw, -tower],
-    ], 18);
-    clear_sprite_door(z, -hw, -39, 14, 10);
-    clear_sprite_door(z, hw, 0, 12, 10);
+    ], radius);
+    // West tower door sits on the south face of the tower, not the west wall.
+    cut_sprite_doors(z, [[-153, tower, 12]], radius + 2, radius, true);
+    cut_sprite_doors(z, [[hw, 0, 10]], radius + 2, radius, false);
     return z;
 });

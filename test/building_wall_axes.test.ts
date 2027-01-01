@@ -245,15 +245,15 @@ function features_for(identity: string, img: { w: number, h: number, rgba: Buffe
         add_px(cx, top + 4, true, "north wall");
         add_px(left + 4, cy, true, "west wall");
         add_px(right - 4, cy, true, "east wall");
-        add_px(cx - 96, cy + 116, false, "south bay");
-        add_px(cx + 48, cy + 116, true, "south pier");
+        add_px(cx - 69.5, cy + 116, false, "south bay");
+        add_px(cx + 35, cy + 116, true, "south pier");
         add_px(cx, cy - 20, false, "interior");
         return features;
     }
     if (identity === "grain_mill") {
         const mill_cx = cx - 72.6;
         add_px(mill_cx, first_opaque_from_top(img, mill_cx) + 4, true, "mill north wall");
-        add_px(mill_cx, first_opaque_from_bottom(img, mill_cx) - 4, false, "mill south door");
+        add_px(cx - 44.5, first_opaque_from_bottom(img, cx - 44.5) - 4, false, "mill south door");
         add_px(cx + 141.9, cy - 63.3, false, "north silo interior");
         add_px(cx + 141.9 + 60, cy - 63.3, true, "north silo wall");
         add_px(mill_cx, cy, false, "mill interior");
@@ -269,6 +269,7 @@ function features_for(identity: string, img: { w: number, h: number, rgba: Buffe
     if (identity === "village_church") {
         add_px(cx + 40, first_opaque_from_top(img, cx + 40) + 4, true, "nave north wall");
         add_px(first_opaque_from_left(img, cy) + 4, cy, true, "tower west wall");
+        add_px(cx - 153, first_opaque_from_bottom(img, cx - 153) - 4, false, "tower south door");
         add_px(cx + 40, cy, false, "nave interior");
         add_px(cx - 150, cy, false, "tower interior");
         return features;

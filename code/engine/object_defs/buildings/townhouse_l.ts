@@ -3,7 +3,7 @@ import { AIBuilding } from "../../../ai/ai_building.js";
 import { register_object } from "../../object_registry.js";
 import {
     add_sprite_polyline_circles,
-    clear_sprite_door,
+    cut_sprite_door,
 } from "./building_collision.js";
 import { set_wall } from "../../wall_materials.js";
 
@@ -23,8 +23,6 @@ export const create = register_object("townhouse_l")(function create(world: any,
     const hw = 169.3;
     const hh = 145.1;
     const wing = 145.1;
-    const door_lo = 28;
-    const door_hi = 42;
     add_sprite_polyline_circles(z, [
         [-hw, -hh],
         [hw, -hh],
@@ -32,12 +30,9 @@ export const create = register_object("townhouse_l")(function create(world: any,
         [-hw + wing, -hh + wing],
         [-hw + wing, hh],
         [-hw, hh],
-        [-hw, door_hi],
-    ], 16);
-    add_sprite_polyline_circles(z, [
-        [-hw, door_lo],
         [-hw, -hh],
     ], 16);
-    clear_sprite_door(z, -hw, 35, 8, 10);
+    // west door is 15 px on the interior sprite, centered at y=35
+    cut_sprite_door(z, -hw, 35, 7.5, 18, 16, false);
     return z;
 });

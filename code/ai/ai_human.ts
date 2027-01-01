@@ -1087,10 +1087,10 @@ export class AIHuman {
     has_line_of_sight(target: any, buildings: any, origin_coords: any = null) {
         // True if no intervening building wall or earthwork blocks the segment.
         //
-        //         The observer's own building and the target's own building do
-        //         not block: infantry can shoot out of windows, and a spotted
-        //         occupant can be engaged from outside. Any other building
-        //         still blocks when the segment hits a wall circle. Doorways,
+        //         The observer's own building does not block: a soldier inside
+        //         is assumed to find a window, matching generate_ignore_list.
+        //         Every other building still blocks when the segment hits a
+        //         wall circle, including the target's building. Doorways,
         //         courtyards, and ruin gaps stay open. Revetments and flak pits
         //         use the same wall-circle test through blocks_los.
         let origin: any, dest: any, building: any;
@@ -1107,7 +1107,10 @@ export class AIHuman {
                 if (this._building_contains_endpoint(building, origin, this.owner)) {
                     continue;
                 }
-                if (this._building_contains_endpoint(building, dest, target)) {
+                if (
+                    this.owner.ai.in_building
+                    && this.owner.ai.building_list.indexOf(building) !== -1
+                ) {
                     continue;
                 }
             }

@@ -2,7 +2,6 @@ import * as math_2d from "../engine/math_2d.js";
 import * as penetration_calculator from "../engine/penetration_calculator.js";
 import * as world_builder from "../engine/world_builder.js";
 import * as swept_collision from "../engine/swept_collision.js";
-import { copy } from "../ts_compat/copy.js";
 import * as random from "../ts_compat/random.js";
 
 export class AIProjectile {
@@ -95,7 +94,7 @@ export class AIProjectile {
                 this.owner.world.remove_queue.push(this.owner);
             }
         } else {
-            const previous = copy(this.owner.world_coords);
+            const previous = [this.owner.world_coords[0], this.owner.world_coords[1]];
             this.owner.world_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, time_passed);
 
             if (this.indirect_fire_mode) {

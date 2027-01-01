@@ -14,6 +14,7 @@ import {
     add_sprite_polyline_circles,
     add_sprite_rect_wall_circles,
     add_sprite_u_wall_circles,
+    cut_sprite_door,
     push_sprite_circle,
 } from "../buildings/building_collision.js";
 import { set_wall } from "../../wall_materials.js";
@@ -132,7 +133,7 @@ export const wooden_barracks_hut = make_building(
     12,
     (z) => {
         // south door is 43 px on the sprite
-        add_sprite_rect_wall_circles(z, meters(15), meters(4.05), 16, 22);
+        add_sprite_rect_wall_circles(z, meters(15), meters(4.05), 16, 21.5);
     },
 );
 
@@ -145,7 +146,7 @@ export const flight_control_hut = make_building(
     12,
     (z) => {
         // south door is 43 px on the sprite
-        add_sprite_rect_wall_circles(z, meters(6), meters(4.5), 14, 22);
+        add_sprite_rect_wall_circles(z, meters(6), meters(4.5), 14, 21.5);
     },
 );
 
@@ -158,7 +159,7 @@ export const control_building_brick = make_building(
     38,
     (z) => {
         // south door is 43 px on the sprite
-        add_sprite_rect_wall_circles(z, meters(10), meters(6), 18, 22);
+        add_sprite_rect_wall_circles(z, meters(10), meters(6), 18, 21.5);
     },
 );
 
@@ -188,8 +189,8 @@ export const soviet_log_shelter = make_building(
         add_sprite_polyline_circles(z, [[-hw, -hh], [hw, -hh]], 18);
         add_sprite_polyline_circles(z, [[-hw, -hh], [-hw, hh]], 18);
         add_sprite_polyline_circles(z, [[hw, -hh], [hw, hh]], 18);
-        add_sprite_polyline_circles(z, [[-hw, hh], [-door, hh]], 18);
-        add_sprite_polyline_circles(z, [[door, hh], [hw, hh]], 18);
+        add_sprite_polyline_circles(z, [[-hw, hh], [hw, hh]], 18);
+        cut_sprite_door(z, 0, hh, door, 20, 18, true);
     },
 );
 

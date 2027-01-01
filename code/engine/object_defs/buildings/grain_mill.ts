@@ -25,7 +25,8 @@ export const create = register_object("grain_mill")(function create(world: any, 
     const mill_hw = 153.2;
     const mill_hh = 137.0;
     const mill_cx = -72.6;
-    add_sprite_rect_wall_circles(z, mill_hw, mill_hh, 16, 11);
+    // south door is 22 px, centered 28 px east of the mill-house center
+    add_sprite_rect_wall_circles(z, mill_hw, mill_hh, 16, 11, 28);
     offset_sprite_circles(z, mill_cx, 0);
     const silo_r = 65.3;
     const silo_cx = 141.9;

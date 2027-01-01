@@ -10,9 +10,11 @@ import zlib from "node:zlib";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import * as random from "../code/ts_compat/random.js";
 import * as log from "../code/engine/log.js";
 import * as math_2d from "../code/engine/math_2d.js";
 import * as penetration from "../code/engine/penetration_calculator.js";
+import * as swept_collision from "../code/engine/swept_collision.js";
 import * as wall_materials from "../code/engine/wall_materials.js";
 import { World } from "../code/engine/world.js";
 import * as world_builder from "../code/engine/world_builder.js";
@@ -130,42 +132,24 @@ test("every building, tent, and earthwork has wall material and thickness", () =
     }
 });
 
-test("rifle rounds stop in brick and stone, and only sometimes pass thin timber", () => {
+test("rifle rounds stop in brick and stone, and pass thin timber", () => {
     const brick = pass_rate("village_house", "7.92x57_SME", 40, [40, 220], [40, 40]);
     const stone = pass_rate("village_church", "7.92x57_SME", 24, [40, 260], [40, 40]);
-    const timber = pass_rate("wooden_cottage", "7.92x57_SME", 50, [40, 200], [40, 20]);
+    const timber = pass_rate("wooden_cottage", "7.92x57_SME", 40, [40, 200], [40, 20]);
     assert.equal(brick, 0);
     assert.equal(stone, 0);
-    assert.ok(timber > 0.05 && timber < 0.95, "timber pass rate " + timber);
+    assert.equal(timber, 1);
 });
 
-test("75 mm AP passes timber and brick, and 88 mm passes more often than 75 mm", () => {
+test("75 mm and 88 mm AP pass timber, brick, and 80 cm stone", () => {
     const timber75 = pass_rate("wooden_cottage", "PzGr39_75_L48", 16, [40, 200], [40, 20]);
     const brick75 = pass_rate("village_house", "PzGr39_75_L48", 16, [40, 220], [40, 40]);
+    const stone75 = pass_rate("village_church", "PzGr39_75_L48", 16, [40, 260], [40, 40]);
+    const stone88 = pass_rate("village_church", "PzGr39_88_L56", 16, [40, 260], [40, 40]);
     assert.equal(timber75, 1);
     assert.equal(brick75, 1);
-
-    let pass75 = 0;
-    let pass88 = 0;
-    const shots = 40;
-    for (let i = 0; i < shots; i++) {
-        const world75 = new World();
-        const church75 = place(world75, [0, 0], "village_church");
-        church75.wall_thickness_cm = 110;
-        const r75 = fire_shot(world75, [280, 40], [-40, 40], "PzGr39_75_L48", 1 / 60, 40);
-        if (r75.shot.world_coords[0] < 215) {
-            pass75 += 1;
-        }
-
-        const world88 = new World();
-        const church88 = place(world88, [0, 0], "village_church");
-        church88.wall_thickness_cm = 110;
-        const r88 = fire_shot(world88, [280, 40], [-40, 40], "PzGr39_88_L56", 1 / 60, 40);
-        if (r88.shot.world_coords[0] < 215) {
-            pass88 += 1;
-        }
-    }
-    assert.ok(pass88 > pass75, "88 mm passes " + pass88 + " vs 75 mm " + pass75);
+    assert.equal(stone75, 1);
+    assert.equal(stone88, 1);
 });
 
 test("a round that passes the first wall keeps reduced penetration", () => {
@@ -197,7 +181,7 @@ test("an occupant behind a penetrated wall can be hit", () => {
     assert.ok(hits > 0, "occupant hits " + hits);
 });
 
-test("an outside shooter cannot fire through a wall, and an inside shooter can fire out a doorway", () => {
+test("an outside shooter cannot fire through a wall, and an inside shooter ignores that building", () => {
     const world = new World();
     world.player = { world_coords: [10000, 10000] };
     const house = place(world, [0, 0], "village_house");
@@ -213,9 +197,57 @@ test("an outside shooter cannot fire through a wall, and an inside shooter can f
     inside.ai.wearable_head = null;
     inside.ai.wearable_upper_body = null;
     inside.ai.building_check();
+    inside.ai.squad = {
+        members: [inside],
+        faction_tactical: { allied_humans: [], allied_crewed_vehicles: [] },
+    };
     assert.equal(inside.ai.in_building, true);
-    const door_shot = fire_shot(world, [0, 20], [0, 220], "7.92x57_SME", 1 / 60, 20);
-    assert.equal(door_shot.stopped, false);
+    const ignore = world.generate_ignore_list(inside);
+    assert.equal(ignore.includes(house), true);
+
+    const through_wall = world_builder.spawn_object(world, [30, 20], "projectile", false);
+    through_wall.ai.projectile_type = "7.92x57_SME";
+    through_wall.ai.speed = 1000;
+    through_wall.ai.maxTime = 5;
+    through_wall.ai.starting_coords = [30, 20];
+    through_wall.rotation_angle = math_2d.get_rotation([30, 20], [30, -180]);
+    through_wall.heading = math_2d.get_heading_vector([30, 20], [30, -180]);
+    through_wall.ai.ignore_list = ignore;
+    world.add_object(through_wall);
+    world.time_passed_seconds = 1 / 60;
+    for (let i = 0; i < 20; i++) {
+        if (world.remove_queue.includes(through_wall) || through_wall.in_world === false) {
+            break;
+        }
+        through_wall.ai.update();
+        flush(world);
+        if (through_wall.grid_square) {
+            world.grid_manager.update_wo_object_square(through_wall);
+        }
+    }
+    assert.equal(through_wall.in_world !== false && through_wall.world_coords[1] < -100, true);
+
+    place(world, [30, -260], "village_church");
+    const other = world_builder.spawn_object(world, [30, 20], "projectile", false);
+    other.ai.projectile_type = "7.92x57_SME";
+    other.ai.speed = 1000;
+    other.ai.maxTime = 5;
+    other.ai.starting_coords = [30, 20];
+    other.rotation_angle = math_2d.get_rotation([30, 20], [30, -320]);
+    other.heading = math_2d.get_heading_vector([30, 20], [30, -320]);
+    other.ai.ignore_list = world.generate_ignore_list(inside);
+    world.add_object(other);
+    for (let i = 0; i < 30; i++) {
+        if (world.remove_queue.includes(other) || other.in_world === false) {
+            break;
+        }
+        other.ai.update();
+        flush(world);
+        if (other.grid_square) {
+            world.grid_manager.update_wo_object_square(other);
+        }
+    }
+    assert.equal(other.in_world === false || other.grid_square === null, true);
 });
 
 test("walls are not skipped at 30 fps or 60 fps", () => {
@@ -396,27 +428,254 @@ test("doorways stay clear at the sprite opening", () => {
     const house_img = decode_png(path.join(ROOT, "code", "images", "village_house_outside.png"));
     const house = place(world, [0, 0], "village_house");
     house.rotation_angle = 0;
-    const house_bot = 88.7;
+    const house_bot = 84.7;
     const house_clear = door_clear_units(house, house_bot);
-    assert.ok(house_clear >= 18, "village house door clear " + house_clear);
+    assert.ok(house_clear >= 22 && house_clear <= 28, "village house door clear " + house_clear);
     void house_img;
 
     const cottage = place(world, [2000, 0], "wooden_cottage");
     cottage.rotation_angle = 0;
-    const cottage_clear = door_clear_units(cottage, 72.5);
-    assert.ok(cottage_clear >= 14, "wooden cottage door clear " + cottage_clear);
+    const cottage_clear = door_clear_units(cottage, 69.0);
+    assert.ok(cottage_clear >= 18 && cottage_clear <= 24, "wooden cottage door clear " + cottage_clear);
+
+    const mill = place(world, [3000, 0], "grain_mill");
+    mill.rotation_angle = 0;
+    let mill_clear = 0;
+    let mill_run = 0;
+    for (let x = -120; x <= 20; x++) {
+        if (!math_2d.check_collision_bounding_circles([3000 + x, 137.0], mill)) {
+            mill_run += 1;
+            mill_clear = Math.max(mill_clear, mill_run);
+        } else {
+            mill_run = 0;
+        }
+    }
+    assert.ok(mill_clear >= 20 && mill_clear <= 26, "grain mill door clear " + mill_clear);
 
     const church = place(world, [4000, 0], "village_church");
     church.rotation_angle = 0;
     let church_clear = 0;
     let run = 0;
-    for (let y = -70; y <= 70; y++) {
-        if (!math_2d.check_collision_bounding_circles([4000 - 217.6, y], church)) {
+    for (let x = -180; x <= -120; x++) {
+        if (!math_2d.check_collision_bounding_circles([4000 + x, 64.5], church)) {
             run += 1;
             church_clear = Math.max(church_clear, run);
         } else {
             run = 0;
         }
     }
-    assert.ok(church_clear >= 16, "church west door clear " + church_clear);
+    assert.ok(church_clear >= 20 && church_clear <= 28, "church tower door clear " + church_clear);
+    assert.equal(
+        math_2d.check_collision_bounding_circles([4000 - 217.6, -64.5], church),
+        true,
+        "church northwest tower corner stays solid",
+    );
+    assert.equal(
+        math_2d.check_collision_bounding_circles([4000 - 217.6, 0], church),
+        true,
+        "church west tower wall stays solid",
+    );
+});
+
+test("a blast touching a wall does not attenuate targets on the same side", () => {
+    const open = new World();
+    open.player = { world_coords: [10000, 10000] };
+    const open_target = place(open, [40, -150], "german_soldier");
+    open_target.ai.prone = false;
+    const open_before = open_target.ai.blood_pressure;
+    open.create_explosion([40, -100], 150, 0, open_target, null, 0, 0, null, null, 0, 75, 650);
+    const open_loss = open_before - open_target.ai.blood_pressure;
+
+    const same = new World();
+    same.player = { world_coords: [10000, 10000] };
+    place(same, [0, 0], "village_house");
+    const same_target = place(same, [40, -150], "german_soldier");
+    same_target.ai.prone = false;
+    const same_before = same_target.ai.blood_pressure;
+    // Burst sits on the north face of the house; the target is also north of it.
+    same.create_explosion([40, -100], 150, 0, same_target, null, 0, 0, null, null, 0, 75, 650);
+    const same_loss = same_before - same_target.ai.blood_pressure;
+    assert.ok(
+        Math.abs(same_loss - open_loss) < 1,
+        "same-side blast " + same_loss + " open " + open_loss,
+    );
+    assert.equal(math_2d.wall_lies_between([40, -100], [40, -150], same.grid_manager.get_all_objects().find((o: any) => o.is_building)), false);
+});
+
+test("APHE bursts just past the wall exit so fragments are not swallowed", () => {
+    const world = new World();
+    world.player = { world_coords: [10000, 10000] };
+    const church = place(world, [0, 0], "village_church");
+    const occupant = place(world, [40, 0], "german_soldier");
+    occupant.ai.prone = false;
+    occupant.ai.wearable_head = null;
+    occupant.ai.wearable_upper_body = null;
+    const before = occupant.ai.blood_pressure;
+    const result = fire_shot(world, [40, 260], [40, 0], "PzGr39_75_L48", 1 / 60, 30);
+    assert.equal(result.stopped, true);
+    assert.equal(
+        math_2d.check_collision_bounding_circles(result.shot.world_coords, church),
+        false,
+        "burst stayed inside the wall at " + result.shot.world_coords,
+    );
+    assert.ok(
+        occupant.ai.blood_pressure < before || result.shot.world_coords[1] < 120,
+        "APHE burst should land inside the church",
+    );
+});
+
+test("prone miss chance is rolled once per bullet per soldier", () => {
+    const world = new World();
+    const soldier = place(world, [0, 0], "german_soldier");
+    soldier.ai.prone = true;
+    const shot = world_builder.spawn_object(world, [0, 8], "projectile", false);
+    shot.ai.projectile_type = "7.92x57_SME";
+    shot.ai.starting_coords = [0, 8];
+    shot.ai.shooter = soldier;
+    shot.ai.weapon = { is_gun: true, ai: { rounds_hit: 0 } };
+    shot.ai.ignore_list = [shot];
+    world.add_object(shot);
+
+    swept_collision.resolve_swept_projectile(shot, [0, 8], [0, 0]);
+    const checked_once = shot.ai.prone_checked.length;
+    shot.world_coords = [0, 4];
+    swept_collision.resolve_swept_projectile(shot, [0, 4], [0, -4]);
+    shot.world_coords = [0, 0];
+    swept_collision.resolve_swept_projectile(shot, [0, 0], [0, -8]);
+    assert.equal(checked_once, 1);
+    assert.equal(shot.ai.prone_checked.length, 1);
+    assert.equal(shot.ai.prone_checked[0], soldier);
+});
+
+test("a vehicle ricochet leaves along the deflected heading", () => {
+    const world = new World();
+    const tank = place(world, [0, 0], "soviet_t34_76_model_1943");
+    const shot = world_builder.spawn_object(world, [0, 80], "projectile", false);
+    shot.ai.projectile_type = "7.92x57_SME";
+    shot.ai.speed = 800;
+    shot.heading = [0, -1];
+    shot.rotation_angle = 180;
+    shot.ai.ignore_list = [shot];
+    world.add_object(shot);
+
+    let bounced = false;
+    for (let i = 0; i < 40; i++) {
+        tank.ai.projectile_bounce(shot);
+        if (shot.heading[1] !== -1 || shot.heading[0] !== 0) {
+            bounced = true;
+            break;
+        }
+        shot.heading = [0, -1];
+        shot.rotation_angle = 180;
+    }
+    assert.equal(bounced, true);
+    const heading = [shot.heading[0], shot.heading[1]];
+    shot.world_coords = [0, 40];
+    swept_collision.resolve_swept_projectile(shot, [0, 80], [0, -40]);
+    assert.equal(shot.heading[0], heading[0]);
+    assert.equal(shot.heading[1], heading[1]);
+    // After the bounce the sweep must not snap the shot onto the original end point.
+    assert.notEqual(shot.world_coords[1], -40);
+});
+
+test("PzGr_30_HEAT is copper, and relabeled AP rounds keep master soldier pass-through", () => {
+    assert.equal(penetration.projectile_data["PzGr_30_HEAT"]["projectile_material"], "copper");
+    assert.equal(penetration.projectile_data["PzGr39_88_L56"]["projectile_material"], "steel");
+    assert.equal(penetration.projectile_data["BR-240"]["projectile_material"], "steel");
+
+    const fake = { ai: { projectile_type: "PzGr39_88_L56" } };
+    let passed = 0;
+    const trials = 4000;
+    for (let i = 0; i < trials; i++) {
+        if (penetration.get_human_passthrough(fake, { is_human: true })) {
+            passed += 1;
+        }
+    }
+    const rate = passed / trials;
+    assert.ok(rate > 0.16 && rate < 0.23, "steel pass-through " + rate);
+});
+
+test("wall factors follow round class", () => {
+    assert.equal(wall_materials.wall_armor_equivalent("brick", 38, "SA"), 38 * 0.60);
+    assert.equal(wall_materials.wall_armor_equivalent("brick", 38, "AP"), 38 * 0.45);
+    assert.equal(wall_materials.wall_armor_equivalent("stone", 80, "HEAT"), 80 * 5.0);
+    assert.equal(penetration.round_class({ ai: { projectile_type: "7.92x57_SME" } }), "SA");
+    assert.equal(penetration.round_class({ ai: { projectile_type: "50_BMG_M2" } }), "SA");
+    assert.equal(penetration.round_class({ ai: { projectile_type: "37x252_AP-T" } }), "AP");
+    assert.equal(penetration.round_class({ ai: { projectile_type: "panzerfaust_60_HEAT" } }), "HEAT");
+});
+
+test("weapon versus wall outcomes match the research table", () => {
+    const weapons = [
+        ["rifle", "7.92x57_SME"],
+        [".50", "50_BMG_M2"],
+        ["37mm", "37x252_AP-T"],
+        ["75mm", "PzGr39_75_L48"],
+        ["88mm", "PzGr39_88_L56"],
+        ["faust", "panzerfaust_60_HEAT"],
+    ];
+    const walls = [
+        ["canvas", "tent_hangar", [0, 280], [0, 40]],
+        ["timber", "wooden_cottage", [40, 200], [40, 20]],
+        ["brick", "village_house", [40, 220], [40, 40]],
+        ["stone", "village_church", [40, 260], [40, 40]],
+        ["concrete", "hangar", [0, 300], [0, 40]],
+        ["earth", "revetment_fighter", [0, -280], [0, -40]],
+        ["sandbag", "flak_pit_light", [0, 180], [0, 20]],
+    ];
+    const expected: Record<string, Record<string, string>> = {
+        "canvas": { "rifle": "pass", ".50": "pass", "37mm": "pass", "75mm": "pass", "88mm": "pass", "faust": "pass" },
+        "timber": { "rifle": "pass", ".50": "pass", "37mm": "pass", "75mm": "pass", "88mm": "pass", "faust": "pass" },
+        "brick": { "rifle": "stop", ".50": "pass", "37mm": "pass", "75mm": "pass", "88mm": "pass", "faust": "pass" },
+        "stone": { "rifle": "stop", ".50": "stop", "37mm": "stop", "75mm": "pass", "88mm": "pass", "faust": "stop" },
+        "concrete": { "rifle": "stop", ".50": "stop", "37mm": "pass", "75mm": "pass", "88mm": "pass", "faust": "pass" },
+        "earth": { "rifle": "stop", ".50": "stop", "37mm": "stop", "75mm": "pass", "88mm": "pass", "faust": "stop" },
+        "sandbag": { "rifle": "stop", ".50": "pass", "37mm": "pass", "75mm": "pass", "88mm": "pass", "faust": "stop" },
+    };
+
+    console.log("weapon-vs-wall pass rates");
+    for (let w = 0; w < walls.length; w++) {
+        const [material, identity, from, to] = walls[w] as [string, string, number[], number[]];
+        const row: string[] = [material];
+        for (let g = 0; g < weapons.length; g++) {
+            const [label, projectile_type] = weapons[g];
+            const world = new World();
+            const wall = place(world, [0, 0], identity);
+            let passed = 0;
+            const shots = 24;
+            for (let i = 0; i < shots; i++) {
+                const shot = world_builder.spawn_object(world, [0, 200], "projectile", false);
+                shot.ai.projectile_type = projectile_type;
+                shot.ai.starting_coords = [0, 200];
+                shot.world_coords = [0, 200];
+                const result = penetration.check_wall_penetration(shot, wall);
+                if (result[0]) {
+                    passed += 1;
+                }
+            }
+            const rate = passed / shots;
+            row.push(label + "=" + rate.toFixed(2));
+            const want = expected[material][label];
+            if (want === "pass") {
+                assert.ok(rate >= 0.75, material + " " + label + " pass rate " + rate);
+            } else {
+                assert.ok(rate <= 0.25, material + " " + label + " pass rate " + rate);
+            }
+            void from;
+            void to;
+        }
+        console.log(row.join(" "));
+    }
+});
+
+test("world wall circles are cached until the building moves or turns", () => {
+    const world = new World();
+    const house = place(world, [0, 0], "village_house");
+    house.rotation_angle = 0;
+    const first = math_2d.world_wall_circles(house);
+    const second = math_2d.world_wall_circles(house);
+    assert.equal(first, second);
+    house.rotation_angle = 90;
+    const turned = math_2d.world_wall_circles(house);
+    assert.notEqual(turned, first);
 });
