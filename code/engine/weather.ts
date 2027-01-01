@@ -99,21 +99,24 @@ export function compass_name_from_game_deg(game_deg: any): string {
 }
 
 export function windsock_rotation_deg(wind_direction_deg: any): number {
-    // Sprite at rotation 0 points the sock east (+X). Positive rotation is
-    // clockwise. The sock points downwind, opposite the FROM heading.
-    // Wind from north (0) blows south, so the sock rotation is 90.
-    return math_2d.get_normalized_angle(90 - Number(wind_direction_deg));
+    // Sprite at rotation 0 points the sock east (+X). pygame.transform.rotozoom
+    // turns the sprite counterclockwise as rotation_angle grows.
+    // The sock points downwind, opposite the FROM heading.
+    // Wind from north (0) blows south, so the sock rotation is 270.
+    return math_2d.get_normalized_angle(Number(wind_direction_deg) - 90);
 }
 
 export function landing_t_rotation_deg(wind_direction_deg: any): number {
-    // Landing T stem is sprite +Y, which points south at rotation 0.
-    // The stem points into the wind so landings are into the wind.
-    return math_2d.get_normalized_angle(Number(wind_direction_deg) - 180);
+    // Landing T cross arm is sprite -Y, which points north at rotation 0.
+    // Aircraft land along the stem toward the cross arm, into the wind, so
+    // the cross arm sits on the upwind side. Rotation matches the FROM heading.
+    return math_2d.get_normalized_angle(Number(wind_direction_deg));
 }
 
 export function sock_points_game_deg(rotation_angle: any): number {
-    // Game heading the windsock cloth points toward, after rotation.
-    return math_2d.get_normalized_angle(270 - Number(rotation_angle));
+    // Game heading the windsock cloth points toward after a counterclockwise
+    // render rotation. Rotation 0 points east, which is game heading 270.
+    return math_2d.get_normalized_angle(270 + Number(rotation_angle));
 }
 
 function clamp_int(value: any, lo: number, hi: number, fallback: number): number {

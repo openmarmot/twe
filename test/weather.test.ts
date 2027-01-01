@@ -16,6 +16,7 @@ import { World } from "../code/engine/world.js";
 import * as world_builder from "../code/engine/world_builder.js";
 import * as random from "../code/ts_compat/random.js";
 import { sqlite_connect } from "../code/ts_compat/io.js";
+import * as math_2d from "../code/engine/math_2d.js";
 
 const temps: string[] = [];
 
@@ -85,23 +86,52 @@ test("quick battle roll includes stable weather for that battle", () => {
     assert.equal(again.wind_speed_kmh, forces.wind_speed_kmh);
 });
 
-test("windsock rotation points the sock downwind", () => {
-    const cases = [
-        [0, 90],
-        [90, 0],
-        [180, 270],
-        [270, 180],
-        [45, 45],
+function render_rotate_sprite_vector(vec: number[], rotation_deg: number): number[] {
+    // pygame.transform.rotozoom(angle) calls canvas rotate(-angle). Canvas
+    // positive rotation is clockwise, so a positive game angle is
+    // counterclockwise in Y-down screen space.
+    const radians = rotation_deg * Math.PI / 180;
+    const cosine = Math.cos(radians);
+    const sine = Math.sin(radians);
+    return [
+        vec[0] * cosine + vec[1] * sine,
+        -vec[0] * sine + vec[1] * cosine,
     ];
-    for (let i = 0; i < cases.length; i++) {
-        const from_deg = cases[i][0];
+}
+
+function rendered_game_deg(vec: number[]): number {
+    return math_2d.get_rotation([0, 0], vec);
+}
+
+const EIGHT_WINDS = [
+    ["N", 0],
+    ["NE", 315],
+    ["E", 270],
+    ["SE", 225],
+    ["S", 180],
+    ["SW", 135],
+    ["W", 90],
+    ["NW", 45],
+];
+
+test("windsock rotation points the sock downwind", () => {
+    // Unrotated sock cloth extends east from the mast, sprite vector [1, 0].
+    const sock_sprite = [1, 0];
+    for (let i = 0; i < EIGHT_WINDS.length; i++) {
+        const label = EIGHT_WINDS[i][0];
+        const from_deg = EIGHT_WINDS[i][1] as number;
         const rotation = weather.windsock_rotation_deg(from_deg);
-        assert.equal(rotation, cases[i][1], "wind from " + from_deg);
+        const rendered = render_rotate_sprite_vector(sock_sprite, rotation);
         const downwind = (from_deg + 180) % 360;
+        assert.equal(
+            rendered_game_deg(rendered),
+            downwind,
+            "rendered sock downwind for wind from " + label
+        );
         assert.equal(
             weather.sock_points_game_deg(rotation),
             downwind,
-            "sock downwind for " + from_deg
+            "sock heading downwind for wind from " + label
         );
     }
 
@@ -115,7 +145,7 @@ test("windsock rotation points the sock downwind", () => {
     const sock = world_builder.spawn_object(world, [0, 0], "windsock", true);
     world.process_add_remove_queue();
     weather.apply_weather_objects(world);
-    assert.equal(sock.rotation_angle, 90);
+    assert.equal(sock.rotation_angle, 270);
     weather.apply_weather(world, {
         "month": 1,
         "temperature_c": -8,
@@ -125,10 +155,20 @@ test("windsock rotation points the sock downwind", () => {
     assert.equal(sock.rotation_angle, 180);
 });
 
-test("landing T stem points into the wind", () => {
-    assert.equal(weather.landing_t_rotation_deg(180), 0);
-    assert.equal(weather.landing_t_rotation_deg(0), 180);
-    assert.equal(weather.landing_t_rotation_deg(90), 270);
+test("landing T cross arm sits upwind so aircraft land into the wind", () => {
+    // Cross arm is sprite -Y, north at rotation 0. Aircraft fly toward it.
+    const cross_arm = [0, -1];
+    for (let i = 0; i < EIGHT_WINDS.length; i++) {
+        const label = EIGHT_WINDS[i][0];
+        const from_deg = EIGHT_WINDS[i][1] as number;
+        const rotation = weather.landing_t_rotation_deg(from_deg);
+        const rendered = render_rotate_sprite_vector(cross_arm, rotation);
+        assert.equal(
+            rendered_game_deg(rendered),
+            from_deg,
+            "cross arm upwind for wind from " + label
+        );
+    }
 });
 
 test("weather text names the month, temperature, and wind", () => {
