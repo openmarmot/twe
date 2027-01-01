@@ -1,6 +1,12 @@
 TWE Project : Change Log
 
 -------------------------------
+January 1 2027
+- outsiders keep line of sight to a spotted soldier inside a building; the shot still resolves against that building's walls, and a soldier inside still ignores only that building
+- the ricochet and prone checks are deterministic, and speak() does nothing when the world has no player
+- swept collision skips wall tests when a building's radius misses the path, and avoids repeat footprint work and per-frame allocations
+
+-------------------------------
 December 31 2026
 - projectiles, explosions, and throwables now use building wall material and thickness, with separate armor-equivalent factors for rifle/MG, AP/HE, and HEAT rounds
 - swept collision tests the path travelled each frame and resolves the nearest wall, vehicle, or soldier first, so fast rounds no longer skip walls at 30 fps and entrance and exit walls are separate tests

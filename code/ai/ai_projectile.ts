@@ -20,6 +20,7 @@ export class AIProjectile {
     damage_scale: number;
     fragment_pen_scale: any;
     inside_wall: any;
+    sweep_from: number[];
 
     constructor(owner: any) {
         this.owner = owner;
@@ -52,6 +53,7 @@ export class AIProjectile {
         this.damage_scale = 1;
         this.fragment_pen_scale = 1;
         this.inside_wall = null;
+        this.sweep_from = [0, 0];
     }
 
     contact_effect(): void {
@@ -94,7 +96,8 @@ export class AIProjectile {
                 this.owner.world.remove_queue.push(this.owner);
             }
         } else {
-            const previous = [this.owner.world_coords[0], this.owner.world_coords[1]];
+            this.sweep_from[0] = this.owner.world_coords[0];
+            this.sweep_from[1] = this.owner.world_coords[1];
             this.owner.world_coords = math_2d.moveAlongVector(this.speed, this.owner.world_coords, this.owner.heading, time_passed);
 
             if (this.indirect_fire_mode) {
@@ -102,7 +105,7 @@ export class AIProjectile {
             }
 
             swept_collision.resolve_swept_projectile(
-                this.owner, previous, this.owner.world_coords
+                this.owner, this.sweep_from, this.owner.world_coords
             );
         }
     }

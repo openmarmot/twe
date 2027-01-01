@@ -1089,10 +1089,12 @@ export class AIHuman {
         //
         //         The observer's own building does not block: a soldier inside
         //         is assumed to find a window, matching generate_ignore_list.
-        //         Every other building still blocks when the segment hits a
-        //         wall circle, including the target's building. Doorways,
-        //         courtyards, and ruin gaps stay open. Revetments and flak pits
-        //         use the same wall-circle test through blocks_los.
+        //         The target's own building does not block AI line of sight,
+        //         so an outsider can engage a spotted occupant. The shot then
+        //         resolves against that wall. Any other building still blocks
+        //         when the segment hits a wall circle. Doorways, courtyards,
+        //         and ruin gaps stay open. Revetments and flak pits use the
+        //         same wall-circle test through blocks_los.
         let origin: any, dest: any, building: any;
         origin = (origin_coords !== null) ? origin_coords : this.owner.world_coords;
         dest = target.world_coords;
@@ -1111,6 +1113,11 @@ export class AIHuman {
                     this.owner.ai.in_building
                     && this.owner.ai.building_list.indexOf(building) !== -1
                 ) {
+                    continue;
+                }
+                // An outsider can see a spotted soldier inside. The shot
+                // still resolves against that building's walls.
+                if (this._building_contains_endpoint(building, dest, target)) {
                     continue;
                 }
             }
@@ -2005,7 +2012,11 @@ export class AIHuman {
         // simple way of preventing repeats
         if (!((what === this.last_speak))) {
             this.last_speak = what;
-            distance = math_2d.get_distance(this.owner.world_coords, this.owner.world.player.world_coords);
+            const player = this.owner.world.player;
+            if (player === null || player === undefined || player.world_coords == null) {
+                return;
+            }
+            distance = math_2d.get_distance(this.owner.world_coords, player.world_coords);
             if ((distance < 400)) {
                 s = (("[" + this.owner.name) + "] ");
                 if ((what === "status")) {

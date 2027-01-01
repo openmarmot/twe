@@ -12,6 +12,8 @@ import * as penetration_calculator from "./penetration_calculator.js";
 import * as wall_materials from "./wall_materials.js";
 import * as world_builder from "./world_builder.js";
 
+const union_seen = new Set();
+
 export function union_collision_objects(world: any, coords_a: number[], coords_b: number[]): any[] {
     // Candidate objects come from the existing 1000-unit grid. Each square
     // list already includes buildings that overhang into that square.
@@ -20,17 +22,17 @@ export function union_collision_objects(world: any, coords_a: number[], coords_b
     if (list_a === list_b) {
         return list_a;
     }
-    const seen = new Set();
+    union_seen.clear();
     const out: any[] = [];
     const lists = [list_a, list_b];
     for (let li = 0; li < lists.length; li++) {
         const list = lists[li];
         for (let i = 0; i < list.length; i++) {
             const obj = list[i];
-            if (seen.has(obj)) {
+            if (union_seen.has(obj)) {
                 continue;
             }
-            seen.add(obj);
+            union_seen.add(obj);
             out.push(obj);
         }
     }

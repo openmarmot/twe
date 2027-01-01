@@ -58,26 +58,24 @@ test("infantry inside a building have LOS out, unless a second building interven
     void blocker;
 });
 
-test("outsiders have LOS to infantry inside only through a doorway or opening", () => {
+test("outsiders have LOS to spotted infantry inside a building, unless another building intervenes", () => {
     const world = new World();
     const house = place(world, [0, 300], "village_house");
-    house.rotation_angle = 0;
     const observer = place(world, [0, 0], "german_soldier");
     const occupant = place(world, [0, 300], "soviet_mosin_nagant");
     occupy(occupant, house);
     occupant.ai.recent_noise_or_move = true;
 
     const nearby = observer.ai._get_nearby_buildings(500);
-    // Observer is north of the house, so the north wall stands between them.
-    assert.equal(los_between(observer, occupant, nearby), false);
+    assert.equal(los_between(observer, occupant, nearby), true);
 
-    const door_observer = place(world, [0, 520], "german_soldier");
-    const door_nearby = door_observer.ai._get_nearby_buildings(500);
-    assert.equal(los_between(door_observer, occupant, door_nearby), true);
+    const vehicle_observer = place(world, [-40, 0], "german_soldier");
+    vehicle_observer.ai.memory["current_task"] = "task_vehicle_crew";
+    assert.equal(los_between(vehicle_observer, occupant, nearby), true);
 
-    place(world, [0, 430], "wooden_cottage");
-    const blocked = door_observer.ai._get_nearby_buildings(500);
-    assert.equal(los_between(door_observer, occupant, blocked), false);
+    place(world, [0, 150], "wooden_cottage");
+    const blocked = observer.ai._get_nearby_buildings(500);
+    assert.equal(los_between(observer, occupant, blocked), false);
 });
 
 test("wall-circle LOS is clear through a doorway, courtyard, and ruin gap", () => {
@@ -311,8 +309,8 @@ test("units just outside a building wall do not get LOS through the building", (
     hangar_behind.ai.building_check();
     const hangar_nearby = hangar_observer.ai._get_nearby_buildings(800);
     assert.equal(math_2d.point_inside_building(hangar_inside.world_coords, hangar), true);
-    // Hangar walls are closed, so an outsider cannot see an occupant through them.
-    assert.equal(los_between(hangar_observer, hangar_inside, hangar_nearby), false);
+    // The occupant's own hangar does not block AI line of sight.
+    assert.equal(los_between(hangar_observer, hangar_inside, hangar_nearby), true);
     assert.equal(math_2d.point_inside_building(hangar_behind.world_coords, hangar), false);
     assert.equal(los_between(hangar_observer, hangar_behind, hangar_nearby), false);
 

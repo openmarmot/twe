@@ -10,7 +10,6 @@ import zlib from "node:zlib";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import * as random from "../code/ts_compat/random.js";
 import * as log from "../code/engine/log.js";
 import * as math_2d from "../code/engine/math_2d.js";
 import * as penetration from "../code/engine/penetration_calculator.js";
@@ -530,6 +529,7 @@ test("APHE bursts just past the wall exit so fragments are not swallowed", () =>
 
 test("prone miss chance is rolled once per bullet per soldier", () => {
     const world = new World();
+    world.player = { world_coords: [10000, 10000] };
     const soldier = place(world, [0, 0], "german_soldier");
     soldier.ai.prone = true;
     const shot = world_builder.spawn_object(world, [0, 8], "projectile", false);
@@ -551,35 +551,45 @@ test("prone miss chance is rolled once per bullet per soldier", () => {
     assert.equal(shot.ai.prone_checked[0], soldier);
 });
 
+test("speak does not throw when the world has no player", () => {
+    const world = new World();
+    world.player = null;
+    const soldier = place(world, [0, 0], "german_soldier");
+    soldier.ai.speak("react to being shot");
+    assert.equal(soldier.ai.last_speak, "react to being shot");
+});
+
 test("a vehicle ricochet leaves along the deflected heading", () => {
     const world = new World();
+    world.player = { world_coords: [10000, 10000] };
     const tank = place(world, [0, 0], "soviet_t34_76_model_1943");
     const shot = world_builder.spawn_object(world, [0, 80], "projectile", false);
     shot.ai.projectile_type = "7.92x57_SME";
     shot.ai.speed = 800;
+    shot.ai.maxTime = 5;
+    shot.ai.starting_coords = [0, 80];
     shot.heading = [0, -1];
     shot.rotation_angle = 180;
     shot.ai.ignore_list = [shot];
+    shot.ai.weapon = { is_gun: true, ai: { rounds_hit: 0 } };
     world.add_object(shot);
+    world.process_add_remove_queue();
+    tank.ai.check_if_vehicle_is_occupied = () => true;
 
-    let bounced = false;
-    for (let i = 0; i < 40; i++) {
-        tank.ai.projectile_bounce(shot);
-        if (shot.heading[1] !== -1 || shot.heading[0] !== 0) {
-            bounced = true;
-            break;
-        }
-        shot.heading = [0, -1];
-        shot.rotation_angle = 180;
-    }
-    assert.equal(bounced, true);
-    const heading = [shot.heading[0], shot.heading[1]];
-    shot.world_coords = [0, 40];
+    // Force the ricochet so the result does not depend on the shared RNG.
+    // The old sweep kept the original heading and snapped the shot to the
+    // far end of the segment after this deflection.
+    tank.ai.projectile_bounce = (projectile: any) => {
+        projectile.rotation_angle = 0;
+        projectile.heading = [0, 1];
+        projectile.ai.ignore_list = [tank];
+    };
     swept_collision.resolve_swept_projectile(shot, [0, 80], [0, -40]);
-    assert.equal(shot.heading[0], heading[0]);
-    assert.equal(shot.heading[1], heading[1]);
-    // After the bounce the sweep must not snap the shot onto the original end point.
+    assert.equal(world.remove_queue.includes(shot), false);
+    assert.equal(shot.heading[0], 0);
+    assert.equal(shot.heading[1], 1);
     assert.notEqual(shot.world_coords[1], -40);
+    assert.ok(shot.world_coords[1] > 0, "ricochet position " + shot.world_coords);
 });
 
 test("PzGr_30_HEAT is copper, and relabeled AP rounds keep master soldier pass-through", () => {
